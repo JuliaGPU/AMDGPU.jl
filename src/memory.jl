@@ -588,7 +588,24 @@ end
 
 function _pool_free(managed::Managed)
     buf = managed.mem
-    AMDGPU.context!(() -> Mem.free(buf; stream=free_stream(managed)), buf.ctx)
+    AMDGPU.context!(buf.ctx) do
+        stream = free_stream(managed)
+        if !managed.captured && HIP.is_capturing(stream)
+            # a free of memory allocated outside the capture can't be enqueued on a capturing
+            # stream: HIP either rejects it or records it into the graph (#1123). capturing
+            # disables the GC, but finalizers a collection left pending still run whenever a
+            # thread leaves its outermost lock, on any thread. finalizers can't switch tasks,
+            # so free after the capture.
+            @async begin
+                while AMDGPU.context!(() -> HIP.is_capturing(stream), stream.ctx)
+                    sleep(0.01)
+                end
+                AMDGPU.context!(() -> Mem.free(buf; stream), buf.ctx)
+            end
+        else
+            Mem.free(buf; stream)
+        end
+    end
 end
 
 function free_stream(managed::Managed)
@@ -596,7 +613,7 @@ function free_stream(managed::Managed)
         return AMDGPU.default_stream()
     elseif recycled(managed) && !GC.in_finalizer()
         # the stream now belongs to another task, which may be capturing it.
-        # finalizers can keep using it, because capturing disables the GC.
+        # finalizers keep using it: _pool_free waits for a capture to end before freeing.
         return AMDGPU.stream()
     else
         return managed.stream

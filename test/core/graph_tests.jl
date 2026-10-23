@@ -69,4 +69,29 @@ using GPUArrays
         AMDGPU.launch(graph)
         @test sum(z) == 16 * 3
     end
+
+    @testset "finalizers left pending by a collection run during a capture" begin
+        z = AMDGPU.zeros(Float32, 1024)
+        for _ in 1:16
+            AMDGPU.zeros(Float32, 1024)
+        end
+        AMDGPU.synchronize()
+        freed = AMDGPU.alloc_stats.free_count
+        # the collection leaves the arrays' finalizers pending; enabling finalizers again
+        # (as leaving the outermost lock does) runs them inside the capture
+        GC.disable_finalizers()
+        GC.gc(true)
+        graph = AMDGPU.capture() do
+            z .+= 1.0f0
+            GC.enable_finalizers()
+            z .+= 1.0f0
+        end
+        exec = AMDGPU.instantiate(graph)
+        AMDGPU.launch(exec)
+        AMDGPU.synchronize()
+        @test all(==(2.0f0), Array(z))
+        # the 16 deferred frees succeed once the capture has ended
+        timedwait(() -> AMDGPU.alloc_stats.free_count - freed >= 16, 10.0)
+        @test AMDGPU.alloc_stats.free_count - freed >= 16
+    end
 end
