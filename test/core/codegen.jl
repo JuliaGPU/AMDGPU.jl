@@ -191,6 +191,29 @@ end
     @test occursin("cmpswap", asm)
 end
 
+@testset "Local memory under --check-bounds=no" begin
+    # `--check-bounds=no` keeps `Base.aligned_sizeof` from being folded, so a
+    # `ROCDeviceArray` built in device code (local memory) read the element type's
+    # layout from host memory and faulted
+    code = """
+    using AMDGPU
+    function lds_kernel!(a)
+        i = workitemIdx().x
+        s = @ROCStaticLocalArray(Float32, 64)
+        s[i] = a[i]
+        sync_workgroup()
+        a[i] = s[i] + 1f0
+        return
+    end
+    a = AMDGPU.ones(Float32, 64)
+    @roc groupsize=64 lds_kernel!(a)
+    print(sum(Array(a)))
+    """
+    cmd = `$(Base.julia_cmd()) --check-bounds=no --project=$(Base.active_project()) -e $code`
+    out = read(cmd, String)
+    @test out == "128.0"
+end
+
 @testset "Atomic metadata" begin
     function rmw_kernel(p, x, op, scope)
         UnsafeAtomics.modify!(p, op, x, UnsafeAtomics.monotonic, scope)
