@@ -5,18 +5,31 @@ using DocumenterVitepress
 const deploy_url = "https://amdgpu.juliagpu.org/"
 const repo = "https://github.com/JuliaGPU/AMDGPU.jl"
 
+# DocumenterVitepress bakes the deployment folder into the site, so it has to be decided
+# while building. On Buildkite (which has no deploy key) we decide from its environment;
+# .github/workflows/Documentation.yml then deploys only what GitHub's data agrees with.
+function buildkite_deploy_decision()
+    tag = get(ENV, "BUILDKITE_TAG", "")
+    branch = get(ENV, "BUILDKITE_BRANCH", "")
+    pr = get(ENV, "BUILDKITE_PULL_REQUEST", "false")
+    subfolder = if occursin(r"^v\d", tag)
+        tag
+    elseif pr != "false"
+        "previews/PR$pr"
+    elseif branch == "main"
+        "dev"
+    else
+        ""  # e.g. `ci/pr-*` builds of fork PRs: built, never deployed
+    end
+    return Documenter.DeployDecision(; all_ok=!isempty(subfolder), branch="gh-pages", repo,
+                                     subfolder, is_preview=startswith(subfolder, "previews/"))
+end
+
 function main()
     ci = get(ENV, "CI", "") == "true"
     DocMeta.setdocmeta!(AMDGPU, :DocTestSetup, :(using AMDGPU); recursive=true)
 
-    deploy_config = Documenter.auto_detect_deploy_system()
-    deploy_decision = Documenter.deploy_folder(
-        deploy_config;
-        repo,
-        devbranch="main",
-        devurl="dev",
-        push_preview=true,
-    )
+    deploy_decision = buildkite_deploy_decision()
 
     makedocs(;
         modules=[AMDGPU],
@@ -71,14 +84,6 @@ function main()
         doctest=true,
         warnonly=[:missing_docs],
     )
-    if ci
-        @info "Deploying to GitHub"
-        DocumenterVitepress.deploydocs(;
-            repo="github.com/JuliaGPU/AMDGPU.jl.git",
-            push_preview=true,
-            target="build",
-            devbranch="main",
-        )
-    end
+    # deployment happens in .github/workflows/Documentation.yml
 end
 isinteractive() || main()
