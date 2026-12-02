@@ -78,9 +78,9 @@ end
     err = throw_at(2; debug_level=2)
     @test err.site.name == "BoundsError"
     @test (err.workgroup, err.workitem) == ((1, 1, 1), (2, 1, 1))
-    frame = last(err.site.frames)
-    @test occursin("throw_at_kernel", frame.func)
-    @test frame.line == line + 2
+    @test occursin("throw_at_kernel", last(err.site.frames).func)
+    # JuliaLowering (Julia ≥ 1.14) puts the line in a `macro expansion` frame
+    @test any(frame -> frame.file == (@__FILE__) && frame.line == line + 2, err.site.frames)
     @test occursin("Stacktrace:", sprint(showerror, err))
 end
 
