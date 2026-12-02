@@ -1,0 +1,44 @@
+name: GPU-less
+
+# AMDGPU.jl has to load on a system without an AMD GPU or ROCm, and report itself as
+# non-functional. GitHub's hosted runners are such a system, so this runs here instead of
+# occupying one of the Buildkite agents.
+on:
+  push:
+    branches: [main]
+    tags: ["*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: GPU-less environment
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: "1.10"
+      - uses: julia-actions/cache@v3
+      # Julia 1.10 doesn't support [sources], so the subpackages have to be developed
+      - name: Instantiate
+        run: |
+          julia --project -e '
+            using Pkg
+            Pkg.develop([PackageSpec(path="ROCm_Runtime"), PackageSpec(path="ROCm_Runtime_Discovery")])
+            Pkg.instantiate()'
+      - name: Load without a GPU
+        run: |
+          julia --project -e '
+            using AMDGPU
+            @assert !AMDGPU.functional()'

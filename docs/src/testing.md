@@ -64,7 +64,7 @@ The last command serves the built site locally; open the printed URL in a browse
 
 ## Continuous integration
 
-Pull requests are tested on [Buildkite](https://buildkite.com/julialang/amdgpu-dot-jl), and by external CI providers. The step selection below applies to Buildkite only.
+Pull requests are tested on [Buildkite](https://buildkite.com/julialang/amdgpu-dot-jl), and by external CI providers. The step selection below applies to Buildkite only. That AMDGPU.jl loads on a system without a GPU is checked on GitHub Actions, for every pull request.
 
 ### Pull requests
 
@@ -72,7 +72,7 @@ To save CI time on the shared GPU runners, pull requests are only tested on the 
 
 ### Draft pull requests
 
-Draft pull requests are only tested on the newest Julia release. The other steps (the oldest Julia release, the local ROCm installation, Enzyme, the GPU-less environment, the documentation and the benchmarks) run once the pull request is marked ready for review.
+Draft pull requests are only tested on the newest Julia release. The other steps (the oldest Julia release, the local ROCm installation, Enzyme, the documentation and the benchmarks) run once the pull request is marked ready for review.
 
 !!! warning "Marking a pull request ready does not start a build"
     Buildkite does not start a new build when a draft is marked ready for review. Push a new commit afterwards to run the remaining steps, otherwise the pull request can show a green status with only the newest release tested. An empty commit is enough:
@@ -88,11 +88,10 @@ Tags in the message of the most recently pushed commit select which steps run: `
 
 | Tag          | Steps                                                      |
 |:-------------|:-----------------------------------------------------------|
-| `tests`      | all tests, i.e. `julia`, `nightly`, `enzyme` and `special` |
+| `tests`      | all tests, i.e. `julia`, `nightly` and `enzyme`            |
 | `julia`      | tests on Julia releases and the upcoming release           |
 | `nightly`    | tests on Julia nightly                                     |
 | `enzyme`     | Enzyme tests                                               |
-| `special`    | tests in a GPU-less environment                            |
 | `docs`       | documentation build                                        |
 | `benchmarks` | benchmarks                                                 |
 

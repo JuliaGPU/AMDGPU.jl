@@ -3,7 +3,7 @@
 # requests below.
 #
 # Commit message tags `[only X]` and `[skip X]` select steps, where X is a comma-separated
-# list of: `tests`, `julia`, `nightly`, `enzyme`, `special`, `docs`, `benchmarks`. Pull
+# list of: `tests`, `julia`, `nightly`, `enzyme`, `docs`, `benchmarks`. Pull
 # requests only test the oldest and newest Julia release, the others (including nightly)
 # are tested on branch builds. Drafts only run the newest release, and marking ready does
 # not start a new build.
@@ -203,27 +203,6 @@ steps:
   #     JULIA_NUM_THREADS: 4
   #     JULIA_AMDGPU_CORE_MUST_LOAD: "1"
   #     JULIA_AMDGPU_HIP_MUST_LOAD: "1"
-
-  # see the Julia 1.10 step for why this doesn't use the julia-test plugin
-  - label: "GPU-less environment"
-    plugins:
-      - JuliaCI/julia#v1:
-          version: "1.10"
-    command: |
-      julia --project -e '
-        using Pkg
-        Pkg.develop([PackageSpec(path="ROCm_Runtime"), PackageSpec(path="ROCm_Runtime_Discovery")])
-        Pkg.instantiate()'
-      julia --project -e '
-        using AMDGPU
-        @assert !AMDGPU.functional()'
-    agents:
-      queue: "oneapi"
-    if: |
-      build.message !~ /\[skip [^\]]*(tests|special)/ &&
-      (build.message =~ /\[only [^\]]*(tests|special)/ ||
-       build.message !~ /\[only / && !build.pull_request.draft)
-    timeout_in_minutes: 10
 
   # the label determines the commit status context .github/workflows/Benchmark.yml reacts to
   - label: ":racehorse: Benchmarks"
