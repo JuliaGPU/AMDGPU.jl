@@ -24,10 +24,8 @@ import PrettyTables
 # - Base.sizeof is the size of an object in memory
 # - Base.aligned_sizeof is the size of an object in an array/inline alloced
 # Both of them are equivalent for immutable objects, but differ for mutable singtons and Symbol
-# We use `aligned_sizeof` since we care about the size of a type in an array.
-# Generated, so that it is a constant even where `Base.aligned_sizeof` is not folded
-# (`--check-bounds=no` disables that), which would read the type's layout from host memory
-# in device code.
+# We use `aligned_sizeof` since we care about the size of a type in an array
+# Generated so it stays a constant under `--check-bounds=no`
 @generated function aligned_sizeof(::Type{T}) where T
     return :($(Base.aligned_sizeof(T)))
 end

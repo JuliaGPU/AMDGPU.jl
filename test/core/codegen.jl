@@ -192,9 +192,7 @@ end
 end
 
 @testset "Local memory under --check-bounds=no" begin
-    # `--check-bounds=no` keeps `Base.aligned_sizeof` from being folded, so a
-    # `ROCDeviceArray` built in device code (local memory) read the element type's
-    # layout from host memory and faulted
+    # local memory used to fault when `aligned_sizeof` wasn't constant-folded
     code = """
     using AMDGPU
     function lds_kernel!(a)
