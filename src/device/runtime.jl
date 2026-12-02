@@ -68,3 +68,17 @@ end
 function report_oom(sz::Csize_t)
     return
 end
+
+# GPUCompiler's reporting from before throw sites, still emitted by code generated outside
+# of them, e.g. Enzyme's errors, which then call `signal_exception`
+function report_exception(ex::Ptr{Cchar})
+    return
+end
+
+function report_exception_name(ex::Ptr{Cchar})
+    return
+end
+
+function report_exception_frame(idx::Cint, func::Ptr{Cchar}, file::Ptr{Cchar}, line::Cint)
+    return
+end

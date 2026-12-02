@@ -5,8 +5,8 @@
 # Commit message tags `[only X]` and `[skip X]` select steps, where X is a comma-separated
 # list of: `tests`, `julia`, `nightly`, `enzyme`, `special`, `docs`, `benchmarks`. Pull
 # requests only test the oldest and newest Julia release, the others (including nightly)
-# are tested on branch builds. Drafts only run the newest release, and marking ready does
-# not start a new build.
+# and Enzyme are tested on branch builds. Drafts only run the newest release, and marking
+# ready does not start a new build.
 # See "Continuous integration" in docs/src/testing.md.
 #
 # AMDGPU.jl chooses between the ROCm_Runtime artifacts and a local ROCm through
@@ -171,38 +171,34 @@ steps:
        build.message !~ /\[only / && build.pull_request.id == null && build.branch !~ /^ci\/pr-/)
     soft_fail: true
 
-  # Disabled: has failed on every build since at least 2026-09-16, because Enzyme does not
-  # support LLVM.jl 10 yet, which AMDGPU requires ("Unsatisfiable requirements detected for
-  # package Enzyme"). Re-enable once Enzyme is compatible; a 1.10 variant can't use the
-  # julia-test plugin, see the Julia 1.10 step.
-  #
-  # - label: "Julia {{matrix.version}} Enzyme (ROCm artifacts)"
-  #   matrix:
-  #     setup:
-  #       version:
-  #         - "1.11"
-  #   plugins:
-  #     - JuliaCI/julia#v1:
-  #         version: "{{matrix.version}}"
-  #     - JuliaCI/julia-test#v1:
-  #         test_args: "enzyme"
-  #   agents:
-  #     queue: "rocm"
-  #     rocmgpu: "*"
-  #   if: |
-  #     build.message !~ /\[skip [^\]]*(tests|enzyme)/ &&
-  #     (build.message =~ /\[only [^\]]*(tests|enzyme)/ ||
-  #      build.message !~ /\[only / && !build.pull_request.draft)
-  #   command: |
-  #     printf '[ROCm_Runtime]\nlocal = false\n' > LocalPreferences.toml
-  #     julia --project -e 'using Pkg; Pkg.update()'
-  #     julia --project -e 'using AMDGPU; AMDGPU.local_rocm && error("this step selected the ROCm artifacts, but AMDGPU resolved to a local ROCm")'
-  #   timeout_in_minutes: 45
-  #   soft_fail: true
-  #   env:
-  #     JULIA_NUM_THREADS: 4
-  #     JULIA_AMDGPU_CORE_MUST_LOAD: "1"
-  #     JULIA_AMDGPU_HIP_MUST_LOAD: "1"
+  # AMDGPU's Enzyme rules (ext/AMDGPUEnzymeCoreExt), which Enzyme.jl's own AMDGPU tests don't
+  # reach, on the newest release; not tested on pull requests
+  - label: "Julia {{matrix.version}} Enzyme (ROCm artifacts)"
+    matrix:
+      setup:
+        version:
+          - "1.13"
+    plugins:
+      - JuliaCI/julia#v1:
+          version: "{{matrix.version}}"
+      - JuliaCI/julia-test#v1:
+          test_args: "enzyme"
+    agents:
+      queue: "rocm"
+      rocmgpu: "*"
+    if: |
+      build.message !~ /\[skip [^\]]*(tests|enzyme)/ &&
+      (build.message =~ /\[only [^\]]*(tests|enzyme)/ ||
+       build.message !~ /\[only / && build.pull_request.id == null && build.branch !~ /^ci\/pr-/)
+    command: |
+      printf '[ROCm_Runtime]\nlocal = false\n' > LocalPreferences.toml
+      julia --project -e 'using Pkg; Pkg.update()'
+      julia --project -e 'using AMDGPU; AMDGPU.local_rocm && error("this step selected the ROCm artifacts, but AMDGPU resolved to a local ROCm")'
+    timeout_in_minutes: 45
+    env:
+      JULIA_NUM_THREADS: 4
+      JULIA_AMDGPU_CORE_MUST_LOAD: "1"
+      JULIA_AMDGPU_HIP_MUST_LOAD: "1"
 
   # see the Julia 1.10 step for why this doesn't use the julia-test plugin
   - label: "GPU-less environment"
