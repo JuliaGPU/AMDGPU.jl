@@ -72,14 +72,15 @@ GPUArrays.blas_herk!(
     uplo::AbstractChar, trans::AbstractChar, α::Real, A::ROCMatrix{T}, β::Real, C::ROCMatrix{T},
 ) where T <: ROCBLASComplex = herk!(uplo, trans, real(T)(α), A, real(T)(β), C)
 GPUArrays.blas_geam!(
-    tA::AbstractChar, tB::AbstractChar, α::Union{Real,T}, A::ROCMatrix{T},
-    β::Union{Real,T}, B::ROCMatrix{T}, C::ROCMatrix{T},
+    tA::AbstractChar, tB::AbstractChar, α::Union{Real,T,real(T)}, A::ROCMatrix{T},
+    β::Union{Real,T,real(T)}, B::ROCMatrix{T}, C::ROCMatrix{T},
 ) where T <: ROCBLASFloat = geam!(tA, tB, T(α), A, T(β), B, C)
 GPUArrays.blas_dgmm!(
     side::AbstractChar, A::StridedROCMatrix{T}, x::StridedROCVector{T}, C::StridedROCMatrix{T},
 ) where T <: ROCBLASFloat = dgmm!(side, A, x, C)
 
 # the level 1 wrappers take dense arrays and an increment
+# no blas_nrm2: rocBLAS' nrm2 doesn't rescale (ROCm/rocm-libraries#16703), so norm uses GPUArrays' generic kernel
 GPUArrays.blas_scal!(α::Number, x::ROCArray{T}) where T <: ROCBLASFloat =
     scal!(length(x), convert(T, α), x, 1)
 GPUArrays.blas_scal!(α::Real, x::ROCArray{T}) where T <: ROCBLASComplex =
