@@ -38,9 +38,29 @@ function release_plan!(plan)
     push!(destroy, IDLE_HANDLES, key, value)
 end
 
+# Lengths with a prime factor > 17 use Bluestein's algorithm, which overflows Float16.
+function has_rocfft_kernels(n::Integer)
+    n == 0 && return true
+    for p in (2, 3, 5, 7, 11, 13, 17)
+        while n % p == 0
+            n ÷= p
+        end
+    end
+    return n == 1
+end
+
 function create_plan(xtype::rocfft_transform_type, xdims, T, inplace, region)
-    precision = (real(T) == Float64) ?
-        rocfft_precision_double : rocfft_precision_single
+    precision = real(T) == Float64 ? rocfft_precision_double :
+                real(T) == Float32 ? rocfft_precision_single :
+                rocfft_precision_half
+    if precision == rocfft_precision_half
+        for d in region
+            has_rocfft_kernels(xdims[d]) || throw(ArgumentError(
+                "rocFFT half-precision transforms require lengths whose prime factors are at most 17 " *
+                "(rocFFT computes other lengths with Bluestein's algorithm, whose intermediate values " *
+                "overflow Float16); got length $(xdims[d]) in dimension $d. Convert the data to Float32."))
+        end
+    end
     placement = inplace ?
         rocfft_placement_inplace : rocfft_placement_notinplace
 

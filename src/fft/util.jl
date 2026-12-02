@@ -1,9 +1,8 @@
-const rocfftComplexes = Union{ComplexF32, ComplexF64}
-const rocfftReals = Union{Float32, Float64}
+const rocfftComplexes = Union{ComplexF16, ComplexF32, ComplexF64}
+const rocfftReals = Union{Float16, Float32, Float64}
 
 rocfftfloat(x) = _rocfftfloat(float(x))
 _rocfftfloat(::Type{T}) where T <: rocfftReals = T
-_rocfftfloat(::Type{Float16}) = Float32 # TODO FP16 should be available
 _rocfftfloat(::Type{Complex{T}}) where T = Complex{_rocfftfloat(T)}
 _rocfftfloat(::Type{T}) where T = error("type $T not supported")
 _rocfftfloat(x::T) where T = _rocfftfloat(T)(x)
