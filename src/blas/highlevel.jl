@@ -72,8 +72,8 @@ GPUArrays.blas_herk!(
     uplo::AbstractChar, trans::AbstractChar, α::Real, A::ROCMatrix{T}, β::Real, C::ROCMatrix{T},
 ) where T <: ROCBLASComplex = herk!(uplo, trans, real(T)(α), A, real(T)(β), C)
 GPUArrays.blas_geam!(
-    tA::AbstractChar, tB::AbstractChar, α::Union{Real,T,real(T)}, A::ROCMatrix{T},
-    β::Union{Real,T,real(T)}, B::ROCMatrix{T}, C::ROCMatrix{T},
+    tA::AbstractChar, tB::AbstractChar, α::Union{Real,T}, A::ROCMatrix{T},
+    β::Union{Real,T}, B::ROCMatrix{T}, C::ROCMatrix{T},
 ) where T <: ROCBLASFloat = geam!(tA, tB, T(α), A, T(β), B, C)
 GPUArrays.blas_dgmm!(
     side::AbstractChar, A::StridedROCMatrix{T}, x::StridedROCVector{T}, C::StridedROCMatrix{T},
