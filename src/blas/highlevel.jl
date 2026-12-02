@@ -1,5 +1,3 @@
-rocblas_size(t::Char, M::ROCVecOrMat) = (size(M, t=='N' ? 1 : 2), size(M, t=='N' ? 2 : 1))
-
 #
 # BLAS 2
 #
