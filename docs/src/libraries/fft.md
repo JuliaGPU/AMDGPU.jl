@@ -18,6 +18,8 @@ xr = AMDGPU.rand(Float32, 1024)
 yr = rfft(xr)       # length 513 complex output
 ```
 
+Transforms run in the precision of the input (`Float16`, `Float32`, `Float64` or their complex counterparts): unlike FFTW, `Float16` data stays in half precision, e.g. `rfft` of a `ROCArray{Float16}` returns a `ROCArray{ComplexF16}`. Half-precision transform lengths must not have prime factors larger than 17, and long transforms can exceed the `Float16` range: scale before an inverse transform, e.g. `brfft(S .* Float16(1/N), N)` instead of `irfft(S, N)`.
+
 ## Plans
 
 For repeated transforms of the same size, create a plan once and reuse it to amortize setup cost. Both out-of-place and in-place plans are supported:

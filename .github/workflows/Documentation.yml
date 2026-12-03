@@ -1,0 +1,204 @@
+name: Documentation
+
+# Buildkite builds the documentation (it needs a GPU) and uploads it as an artifact; this
+# workflow deploys it to the gh-pages branch when the documentation step succeeds. Status
+# events always run this workflow as it exists on the default branch, with access to
+# secrets. What gets deployed where is decided from GitHub's data, not Buildkite's: commits
+# on the default branch go to dev/, release tags to their version, and pull requests from
+# this repository to previews/PR<N>. Never run anything from the artifact.
+#
+# DocumenterVitepress decides where the documentation goes while building it (docs/make.jl),
+# and builds one site per folder listed in bases.txt (for a release: e.g. v2.13, v2 and
+# stable). Only folders that agree with what GitHub's data allows are deployed.
+#
+# Maintainers can also deploy a build by hand: run this workflow with the URL of the
+# documentation job.
+on:
+  status:
+  workflow_dispatch:
+    inputs:
+      job_url:
+        description: "Buildkite documentation job, e.g. https://buildkite.com/julialang/amdgpu-dot-jl/builds/123#<job id>"
+        required: true
+
+permissions: {}
+
+jobs:
+  deploy:
+    # One deployment at a time, as they all push to gh-pages. This must be on the job, not
+    # the workflow: every step's commit status starts a run, and a workflow-level group
+    # would let those (otherwise skipped) runs cancel a pending deployment.
+    concurrency:
+      group: documentation-deploy
+      cancel-in-progress: false
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.context == 'buildkite/amdgpu-dot-jl/documentation' &&
+       github.event.state == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write       # push to gh-pages
+      pull-requests: write  # comment with the preview link
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILDKITE_TOKEN: ${{ secrets.BUILDKITE_TOKEN }}
+      REPO: ${{ github.repository }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      PIPELINE: amdgpu-dot-jl
+      ARTIFACT: docs.tar.gz
+      JOB_URL: ${{ github.event.target_url || inputs.job_url }}
+      EVENT_NAME: ${{ github.event_name }}
+      EVENT_SHA: ${{ github.event.sha }}
+    steps:
+      - name: Decide what to deploy and download it
+        id: decide
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          if [ -z "$BUILDKITE_TOKEN" ]; then
+            echo "::warning::No BUILDKITE_TOKEN secret (a read-only Buildkite API token); not deploying."
+            exit 0
+          fi
+
+          pattern="^https://buildkite\.com/julialang/${PIPELINE}/builds/([0-9]+)#([0-9a-f-]+)$"
+          [[ "$JOB_URL" =~ $pattern ]] || { echo "::error::unexpected job URL $JOB_URL"; exit 1; }
+          api="https://api.buildkite.com/v2/organizations/julialang/pipelines/$PIPELINE/builds/${BASH_REMATCH[1]}"
+          job=${BASH_REMATCH[2]}
+          auth="Authorization: Bearer $BUILDKITE_TOKEN"
+          build=$(curl -fsS -H "$auth" "$api")
+          sha=$(jq -r .commit <<<"$build")
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          if [ "$EVENT_NAME" = status ] && [ "$sha" != "$EVENT_SHA" ]; then
+            echo "::error::build $JOB_URL is for $sha, not $EVENT_SHA"; exit 1
+          fi
+          branch=$(jq -r .branch <<<"$build")
+          pr=$(jq -r '.pull_request.id // empty' <<<"$build")
+
+          kind='' tag='' SUBFOLDER=''
+          if [ -n "$pr" ]; then
+            # previews only for pull requests from this repository, at their current head
+            [[ "$pr" =~ ^[0-9]+$ ]]
+            if gh api "repos/$REPO/pulls/$pr" --jq '[.state, .head.repo.full_name, .head.sha] | @tsv' |
+               grep -qxF "$(printf 'open\t%s\t%s' "$REPO" "$sha")"; then
+              kind=preview SUBFOLDER="previews/PR$pr"
+            fi
+          elif [ "$branch" = "$DEFAULT_BRANCH" ]; then
+            # the commit must be on the default branch according to GitHub
+            status=$(gh api "repos/$REPO/compare/$sha...$DEFAULT_BRANCH" --jq .status)
+            if [ "$status" = identical ] || [ "$status" = ahead ]; then
+              kind=dev SUBFOLDER=dev
+            fi
+          elif [[ "$branch" =~ ^v[0-9][0-9A-Za-z.+-]*$ ]]; then
+            # a release tag, which must point at this commit according to GitHub
+            if [ "$(gh api "repos/$REPO/commits/refs/tags/$branch" --jq .sha 2>/dev/null)" = "$sha" ]; then
+              kind=tag tag=$branch
+            fi
+          fi
+          if [ -z "$kind" ]; then
+            echo "::notice::Not deploying the documentation of $branch at $sha."
+            exit 0
+          fi
+
+          url=$(curl -fsS -H "$auth" "$api/jobs/$job/artifacts" |
+                jq -r --arg path "$ARTIFACT" '.[] | select(.path == $path) | .download_url')
+          [ -n "$url" ] || { echo "::error::no $ARTIFACT in $JOB_URL"; exit 1; }
+          curl -fsSL --max-filesize 500000000 -H "$auth" -o docs.tar.gz "$url"
+          mkdir -p site/build
+          tar -xzf docs.tar.gz --no-same-owner --no-same-permissions -C site/build
+          find site/build -type l -delete
+
+          if [ "$kind" = tag ]; then
+            version=${tag%%+*}
+            [[ "$version" =~ ^(v[0-9]+)\.([0-9]+)\.[0-9]+ ]] || { echo "::error::unexpected tag $tag"; exit 1; }
+            allowed=("$version" "${BASH_REMATCH[1]}.${BASH_REMATCH[2]}" "${BASH_REMATCH[1]}" stable)
+          else
+            allowed=("$SUBFOLDER")
+          fi
+          [ -f site/build/bases.txt ] || { echo "::error::no bases.txt in $ARTIFACT"; exit 1; }
+          bases=()
+          while IFS= read -r base; do
+            if [ -z "$base" ]; then
+              echo "::notice::$JOB_URL was built without a deployment folder; not deploying."
+              exit 0
+            fi
+            ok=false
+            for a in "${allowed[@]}"; do [ "$base" = "$a" ] && ok=true; done
+            $ok || { echo "::error::$JOB_URL was built for $base, but only ${allowed[*]} may be deployed"; exit 1; }
+            bases+=("$base")
+            [ -d "site/build/${#bases[@]}" ] || { echo "::error::no site for $base in $ARTIFACT"; exit 1; }
+          done < site/build/bases.txt
+          [ ${#bases[@]} -gt 0 ] || { echo "::notice::Nothing to deploy."; exit 0; }
+
+          {
+            echo "kind=$kind"
+            echo "bases=${bases[*]}"
+            echo "pr=$pr"
+            echo "sha=$sha"
+          } >> "$GITHUB_OUTPUT"
+          echo "Deploying $JOB_URL ($kind: ${bases[*]})" >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: julia-actions/setup-julia@v3
+        if: steps.decide.outputs.kind != ''
+        with:
+          version: "1"
+
+      - name: Deploy
+        if: steps.decide.outputs.kind != ''
+        shell: bash
+        env:
+          BASES: ${{ steps.decide.outputs.bases }}
+        run: |
+          # shellcheck disable=SC2016  # Julia code
+          julia --project=@documentation-deploy -e '
+            using Pkg
+            Pkg.add([PackageSpec(name = "Documenter"),
+                     PackageSpec(name = "DocumenterVitepress", version = "0.3")])
+            using Documenter, DocumenterVitepress
+
+            # Deploys one base, pushing with GITHUB_TOKEN.
+            struct Deployment <: Documenter.DeployConfig
+                subfolder::String
+            end
+            Documenter.authentication_method(::Deployment) = Documenter.HTTPS
+            Documenter.authenticated_repo_url(::Deployment) =
+                "https://x-access-token:$(ENV["GH_TOKEN"])@github.com/$(ENV["REPO"]).git"
+            function Documenter.deploy_folder(d::Deployment; repo, branch, kwargs...)
+                # an empty subfolder would replace the whole site
+                isempty(d.subfolder) && error("no subfolder to deploy to")
+                return Documenter.DeployDecision(; all_ok = true, branch, repo, subfolder = d.subfolder,
+                                                 is_preview = startswith(d.subfolder, "previews/"))
+            end
+
+            # what DocumenterVitepress.deploydocs does, with our deployment configuration
+            for (i, base) in enumerate(split(ENV["BASES"]))
+                deploydocs(; root = abspath("site"), repo = "github.com/$(ENV["REPO"]).git",
+                           target = "build/$i", dirname = base,
+                           versions = DocumenterVitepress.BaseVersion(base),
+                           devbranch = ENV["DEFAULT_BRANCH"], devurl = "dev", push_preview = true,
+                           deploy_config = Deployment(base))
+            end'
+
+      - name: Link the preview
+        if: steps.decide.outputs.kind == 'preview'
+        uses: actions/github-script@v9
+        env:
+          PR: ${{ steps.decide.outputs.pr }}
+        with:
+          script: |
+            const {owner, repo} = context.repo;
+            const issue_number = Number(process.env.PR);
+            const files = await github.paginate(github.rest.pulls.listFiles,
+                                                {owner, repo, pull_number: issue_number, per_page: 100});
+            if (!files.some(file => file.filename.startsWith('docs/'))) {
+              return;
+            }
+            const marker = '<!-- documentation-preview -->';
+            const comments = await github.paginate(github.rest.issues.listComments,
+                                                   {owner, repo, issue_number, per_page: 100});
+            if (comments.some(comment => comment.body?.startsWith(marker))) {
+              return;
+            }
+            const url = `https://amdgpu.juliagpu.org/previews/PR${issue_number}/`;
+            await github.rest.issues.createComment({owner, repo, issue_number,
+                                                   body: `${marker}\nDocumentation preview: ${url}`});

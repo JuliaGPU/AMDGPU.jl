@@ -20,6 +20,25 @@ end
     @test isempty(AMDGPU.ROCm_Runtime.foreign_libraries())
 end
 
+@testset "versioninfo path shortening" begin
+    depot = first(Base.DEPOT_PATH)
+    hash = "0123456789abcdef0123456789abcdef01234567"
+    @test AMDGPU._shortpath(joinpath(depot, "artifacts", hash, "lib", "libfoo.so")) ==
+        "@artifacts/01234567…/lib/libfoo.so"
+    @test AMDGPU._shortpath(joinpath(depot, "artifacts", hash)) == "@artifacts/01234567…"
+    uuid = "21141c5a-9bdb-4563-92ae-f87d6854732e"
+    @test AMDGPU._shortpath(joinpath(depot, "scratchspaces", uuid, "device_libs")) ==
+        "@scratchspaces/21141c5a…/device_libs"
+    outside = joinpath(depot, "packages", "Foo", "lib", "libfoo.so")
+    @test AMDGPU._shortpath(outside) == outside
+    @test AMDGPU._shortpath("/opt/rocm/lib/libamdhip64.so") == "/opt/rocm/lib/libamdhip64.so"
+
+    out = sprint(AMDGPU.versioninfo)
+    @test occursin("- ROCm_Runtime: ", out)
+    @test occursin("- ROCm_Runtime_Discovery: ", out)
+    @test AMDGPU.local_rocm || occursin(r"Artifact platform tags: rocm = \S+, rocm_arch = \S+", out)
+end
+
 @testset "versioninfo `_ver` crash guard" begin
     # A library whose version query throws on a broken/mismatched install
     # (e.g. a missing symbol in an ABI-mismatched .so) must not take down
@@ -34,6 +53,53 @@ end
     @test AMDGPU._ver(true, () -> error("boom");
         on_error = e -> push!(errs, :lib => sprint(showerror, e))) == "err"
     @test errs == [:lib => "boom"]
+end
+
+@testset "HIP initialization failure" begin
+    # a failed HIP start flags HIP as not functional, the package still loads (#1249)
+    failing() = throw(HIP.HIPError(HIP.hipErrorNoDevice))
+    try
+        @test (@test_logs (:warn, r"HIP could not be initialized") match_mode=:any AMDGPU.init_hip!(failing)) == false
+        @test !AMDGPU.functional(:hip)
+        @test !AMDGPU.functional()
+        @test !AMDGPU.has_rocm_gpu()
+        out = sprint(AMDGPU.versioninfo)
+        @test occursin("HIP initialization failed: HIPError(code hipErrorNoDevice", out)
+        @test !occursin("AMDGPU devices", out)
+    finally
+        AMDGPU.HIP_INIT_ERROR[] = nothing
+    end
+    @test AMDGPU.functional(:hip)
+
+    # for real: a fresh process without a visible GPU
+    if Sys.islinux()
+        function load(must_load)
+            code = """
+            using AMDGPU
+            print(AMDGPU.functional(:hip), " ", AMDGPU.functional(), " ", AMDGPU.has_rocm_gpu())
+            AMDGPU.versioninfo(devnull)
+            """
+            cmd = `$(Base.julia_cmd()) --project=$(Base.active_project()) -e $code`
+            cmd = addenv(cmd, "ROCR_VISIBLE_DEVICES" => "",
+                "JULIA_AMDGPU_HIP_MUST_LOAD" => must_load)
+            out, err = tempname(), tempname()
+            proc = run(pipeline(cmd; stdout=out, stderr=err); wait=false)
+            timer = Timer(_ -> kill(proc), 600)
+            wait(proc)
+            close(timer)
+            return success(proc), read(out, String), read(err, String)
+        end
+
+        ok, out, err = load("0")
+        @test ok
+        @test out == "false false false"
+        @test occursin("HIP could not be initialized", err)
+
+        # CI asks for the hard error
+        ok, out, err = load("1")
+        @test !ok
+        @test occursin("HIP must load", err)
+    end
 end
 
 @testset "HIPDevice" begin

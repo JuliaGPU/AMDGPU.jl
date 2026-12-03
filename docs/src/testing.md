@@ -64,7 +64,7 @@ The last command serves the built site locally; open the printed URL in a browse
 
 ## Continuous integration
 
-Pull requests are tested on [Buildkite](https://buildkite.com/julialang/amdgpu-dot-jl), and by external CI providers. The step selection below applies to Buildkite only.
+Pull requests are tested on [Buildkite](https://buildkite.com/julialang/amdgpu-dot-jl), and by external CI providers. The step selection below applies to Buildkite only. That AMDGPU.jl loads on a system without a GPU is checked on GitHub Actions, for every pull request.
 
 ### Pull requests
 
@@ -72,7 +72,7 @@ To save CI time on the shared GPU runners, pull requests are only tested on the 
 
 ### Draft pull requests
 
-Draft pull requests are only tested on the newest Julia release. The other steps (the oldest Julia release, the local ROCm installation, Enzyme, the GPU-less environment, the documentation and the benchmarks) run once the pull request is marked ready for review.
+Draft pull requests are only tested on the newest Julia release. The other steps (the oldest Julia release, the local ROCm installation, Enzyme, the documentation and the benchmarks) run once the pull request is marked ready for review.
 
 !!! warning "Marking a pull request ready does not start a build"
     Buildkite does not start a new build when a draft is marked ready for review. Push a new commit afterwards to run the remaining steps, otherwise the pull request can show a green status with only the newest release tested. An empty commit is enough:
@@ -88,11 +88,10 @@ Tags in the message of the most recently pushed commit select which steps run: `
 
 | Tag          | Steps                                                      |
 |:-------------|:-----------------------------------------------------------|
-| `tests`      | all tests, i.e. `julia`, `nightly`, `enzyme` and `special` |
+| `tests`      | all tests, i.e. `julia`, `nightly` and `enzyme`            |
 | `julia`      | tests on Julia releases and the upcoming release           |
 | `nightly`    | tests on Julia nightly                                     |
 | `enzyme`     | Enzyme tests                                               |
-| `special`    | tests in a GPU-less environment                            |
 | `docs`       | documentation build                                        |
 | `benchmarks` | benchmarks                                                 |
 
@@ -100,4 +99,10 @@ For example, `[only nightly]` runs only the nightly tests, and `[skip enzyme, do
 
 The build that starts when a pull request is opened reads the tags from the pull request title, not from the commit message. Builds for later pushes read them from the pushed commit.
 
-Tags are matched anywhere in the message, so quoting one, e.g. when describing a CI change, applies it too. Squash and merge commits on `main` carry the pull request title, so a tag in the title also applies to the build on `main`. [GPUCompiler.jl](https://github.com/JuliaGPU/GPUCompiler.jl) uses the same tags.
+Tags are matched anywhere in the message, so quoting one, e.g. when describing a CI change, applies it too. Squash and merge commits on `main` carry the pull request title, and a squash commit also lists the titles of the commits it combines, so a tag in any of these also applies to the build on `main`, and to the build of a release tagged on that commit. Remove such tags from the commit message when merging. [GPUCompiler.jl](https://github.com/JuliaGPU/GPUCompiler.jl) uses the same tags.
+
+## Releasing
+
+AMDGPU.jl and its subpackages, `ROCm_Runtime` and `ROCm_Runtime_Discovery`, are registered separately with Registrator, the subpackages with `subdir=<name>`. When several are bumped together, register the subpackages first, and AMDGPU once they are in the General registry. TagBot creates the tags.
+
+AMDGPU.jl is bound to one ROCm minor release of `ROCm_Runtime`, which uses the newest ROCm release it ships. A pull request that adds a ROCm minor release therefore also raises that bound and bumps the version of AMDGPU.jl, and both packages are registered. For the same reason AMDGPU.jl is bound to one version of `AMDGPU_LLVM_Backend_jll`, whose version is the LLVM version: a new one is adopted by a pull request that changes that bound, rebuilds of the same version are not held back.

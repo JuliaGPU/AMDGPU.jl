@@ -78,9 +78,9 @@ end
     err = throw_at(2; debug_level=2)
     @test err.site.name == "BoundsError"
     @test (err.workgroup, err.workitem) == ((1, 1, 1), (2, 1, 1))
-    frame = last(err.site.frames)
-    @test occursin("throw_at_kernel", frame.func)
-    @test frame.line == line + 2
+    @test occursin("throw_at_kernel", last(err.site.frames).func)
+    # JuliaLowering (Julia ≥ 1.14) puts the line in a `macro expansion` frame
+    @test any(frame -> frame.file == (@__FILE__) && frame.line == line + 2, err.site.frames)
     @test occursin("Stacktrace:", sprint(showerror, err))
 end
 
@@ -199,6 +199,28 @@ end
     if VERSION < v"1.12-"
         @test err.site.name == expected(() -> -(typemin(Int)//1))
     end
+end
+
+# Base's `power_by_squaring` throws a `DomainError` with a formatted message for a negative
+# power; GPUToolbox overrides `Base.throw_domerr_powbysq` to throw it with a constant one.
+# Integer bases don't get there (AMDGPU overrides `^(::Integer, ::Integer)`), complex ones do.
+@testset "Integer power" begin
+    function pow_kernel(Y, X, P)
+        i = workitemIdx().x
+        Y[i] = X[i] ^ P[i]
+        return
+    end
+
+    X = ROCArray([2 + 1im, 1 + 0im, -1 + 0im])
+    Y = ROCArray(zeros(Complex{Int}, 3))
+    @roc groupsize=3 pow_kernel(Y, X, ROCArray([3, -2, -3]))
+    @test Array(Y) == [2 + 11im, 1 + 0im, -1 + 0im]
+
+    @roc groupsize=3 pow_kernel(Y, X, ROCArray([-1, 1, 1]))
+    err = kernel_exception()
+    @test err isa AMDGPU.KernelException
+    @test err.site.name == "DomainError"
+    @test err.site.reason == "Cannot raise an integer to a negative power"
 end
 
 # GPUToolbox's shared overrides report their exceptions like AMDGPU's own

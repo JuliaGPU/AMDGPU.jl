@@ -192,11 +192,19 @@ function annotate_atomics!(mod::LLVM.Module, job::HIPCompilerJob)
     end
 end
 
+# LLVM version of the external back-end, as `libamdgpu` reports it. Asking the library
+# keeps this independent of how AMDGPU_LLVM_Backend_jll is versioned.
+function external_llvm_version()
+    major, minor, patch = Ref{Cuint}(), Ref{Cuint}(), Ref{Cuint}()
+    @ccall libamdgpu.AMDGPUGetLLVMVersion(major::Ref{Cuint}, minor::Ref{Cuint},
+                                          patch::Ref{Cuint})::Cvoid
+    return VersionNumber(major[], minor[], patch[])
+end
+
 # LLVM 24 renamed the metadata (llvm/llvm-project#217585) and only upgrades the old name
 # when reading IR, which the in-process back-end doesn't do.
 function denormal_metadata_name(target::GCNCompilerTarget)
-    llvm = target.backend === :external ? pkgversion(AMDGPU_LLVM_Backend_jll) :
-                                          Base.libllvm_version
+    llvm = target.backend === :external ? external_llvm_version() : Base.libllvm_version
     llvm >= v"24" ? "atomic.ignore.denormal.mode" : "amdgpu.ignore.denormal.mode"
 end
 
@@ -468,10 +476,14 @@ function find_global_hostcalls(mod::LLVM.Module)
 end
 
 function hipcompile(@nospecialize(job::CompilerJob))
-    # the IR in `meta` is ours: inspect it in here, and dispose of it so that it does not leak
-    obj, entry, late_hostcalls, extinit_globals, relocations, exception_sites = JuliaContext() do ctx
-        image, meta = GPUCompiler.compile(:obj, job)
-        @dispose ir=meta.ir begin
+    # check the arguments before GPUCompiler infers the kernel (slow with unconverted ones)
+    job.config.validate && GPUCompiler.check_invocation(job)
+
+    # the IR is freed when the block returns, and may belong to another LLVM library than
+    # Julia's (with GPUCompiler's llvmgpu toolchain), so inspect it only in here
+    obj, entry, late_hostcalls, extinit_globals, relocations, exception_sites =
+        GPUCompiler.compile(:obj, job) do image, meta
+            ir = meta.ir
             # Filter out extinit global from `relocations` that :patch strategy emits.
             relocated = Set(rec.name for rec in meta.relocations.records)
             extinit = [gv.name for gv in ir.globals
@@ -480,7 +492,6 @@ function hipcompile(@nospecialize(job::CompilerJob))
             image, meta.entry.name, find_global_hostcalls(ir), extinit, meta.relocations,
                 meta.exception_sites
         end
-    end
 
     # Collect early-detected hostcalls written by link_libraries! on this task.
     # Falls back gracefully to empty if link_libraries! was not called.

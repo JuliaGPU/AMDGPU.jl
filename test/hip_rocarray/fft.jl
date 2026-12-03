@@ -14,77 +14,86 @@ N2 = 32
 N3 = 64
 N4 = 8
 
-MYRTOL = 1e-5
-MYATOL = 1e-8
+rtol(::Type{Float16}) = 1e-2
+rtol(::Type{<:Union{Float32,Float64}}) = 1e-5
+rtol(::Type{Complex{T}}) where T = rtol(T)
+atol(::Type{Float16}) = 1e-3
+atol(::Type{<:Union{Float32,Float64}}) = 1e-8
+atol(::Type{Complex{T}}) where T = atol(T)
+
+# FFTW has no Float16 transforms: the reference for Float16 data is computed in Float32.
+widen16(X::AbstractArray{Float16}) = Float32.(X)
+widen16(X::AbstractArray{ComplexF16}) = ComplexF32.(X)
+widen16(X) = X
 
 ## complex
 
 function out_of_place(X::AbstractArray{T,N}) where {T <: Complex,N}
-    fftw_X = fft(X)
+    fftw_X = fft(widen16(X))
 
     dX = ROCArray(X)
     p = @inferred plan_fft(dX)
     dY = p * dX
-    @test isapprox(collect(dY), fftw_X; rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(collect(dY), fftw_X; rtol=rtol(T), atol=atol(T))
     @test X ≈ collect(dX)
 
     Y = collect(dY)
     pinv = plan_ifft(dY)
     dZ = pinv * dY
-    @test isapprox(collect(dZ), X; rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(collect(dZ), X; rtol=rtol(T), atol=atol(T))
     @test Y ≈ collect(dY)
 
     pinv2 = inv(p)
     dZ = pinv2 * dY
-    @test isapprox(collect(dZ), X; rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(collect(dZ), X; rtol=rtol(T), atol=atol(T))
 end
 
 function in_place(X::AbstractArray{T,N}) where {T <: Complex,N}
-    fftw_X = fft(X)
+    fftw_X = fft(widen16(X))
 
     dX = ROCArray(X)
     p = @inferred plan_fft!(dX)
     p * dX
-    @test isapprox(collect(dX), fftw_X; rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(collect(dX), fftw_X; rtol=rtol(T), atol=atol(T))
 
     pinv = plan_ifft!(dX)
     pinv * dX
-    @test isapprox(collect(dX), X; rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(collect(dX), X; rtol=rtol(T), atol=atol(T))
 end
 
 function batched(X::AbstractArray{T,N}, region) where {T <: Complex,N}
-    fftw_X = fft(X, region)
+    fftw_X = fft(widen16(X), region)
 
     dX = ROCArray(X)
     p = @inferred plan_fft!(dX, region)
     p * dX
-    @test isapprox(collect(dX), fftw_X; rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(collect(dX), fftw_X; rtol=rtol(T), atol=atol(T))
 
     pinv = plan_ifft!(dX, region)
     pinv * dX
-    @test isapprox(collect(dX), X; rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(collect(dX), X; rtol=rtol(T), atol=atol(T))
 end
 
 function fftwrapper(X::AbstractArray{T}) where {T <: Complex}
-    fftw_X = fft(X)
+    fftw_X = fft(widen16(X))
 
     dX = ROCArray(X)
     dY = fft(dX)
     @test typeof(dY) <: ROCArray
-    @test isapprox(collect(dY), fftw_X; rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(collect(dY), fftw_X; rtol=rtol(T), atol=atol(T))
 
     dZ = ifft(dY)
     @test typeof(dZ) <: ROCArray
-    @test isapprox(collect(dZ), X, rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(collect(dZ), X, rtol=rtol(T), atol=atol(T))
 
     fft!(dX)
-    @test isapprox(collect(dX), fftw_X; rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(collect(dX), fftw_X; rtol=rtol(T), atol=atol(T))
 
     ifft!(dX)
-    @test isapprox(collect(dX), X; rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(collect(dX), X; rtol=rtol(T), atol=atol(T))
 end
 
-@testset for T in [ComplexF32, ComplexF64]
+@testset for T in [ComplexF16, ComplexF32, ComplexF64]
     @testset "1D" begin
         dims = (N1,)
         X = rand(T, dims)
@@ -176,60 +185,60 @@ end
 ## real
 
 function out_of_place(X::AbstractArray{T,N}) where {T <: Real,N}
-    fftw_X = rfft(X)
+    fftw_X = rfft(widen16(X))
     dX = ROCArray(X)
 
     p = @inferred plan_rfft(dX)
     dY = p * dX
     Y = collect(dY)
-    @test isapprox(Y, fftw_X; rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(Y, fftw_X; rtol=rtol(T), atol=atol(T))
     @test X ≈ collect(dX)
 
     pinv = plan_irfft(dY, size(X, 1))
     dZ = pinv * dY
-    @test isapprox(collect(dZ), X; rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(collect(dZ), X; rtol=rtol(T), atol=atol(T))
     @test Y ≈ collect(dY)
 
     pinv2 = inv(p)
     dZ = pinv2 * dY
-    @test isapprox(collect(dZ), X; rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(collect(dZ), X; rtol=rtol(T), atol=atol(T))
 
     pinv3 = inv(pinv)
     dW = pinv3 * dX
-    @test isapprox(collect(dW), Y; rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(collect(dW), Y; rtol=rtol(T), atol=atol(T))
 end
 
 function batched(X::AbstractArray{T,N},region) where {T <: Real,N}
-    fftw_X = rfft(X,region)
+    fftw_X = rfft(widen16(X), region)
     dX = ROCArray(X)
 
     p = @inferred plan_rfft(dX, region)
     dY = p * dX
-    @test isapprox(collect(dY), fftw_X; rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(collect(dY), fftw_X; rtol=rtol(T), atol=atol(T))
     @test X ≈ collect(dX)
 
     Y = collect(dY)
     pinv = plan_irfft(dY, size(X, region[1]), region)
     dZ = pinv * dY
-    @test isapprox(collect(dZ), X; rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(collect(dZ), X; rtol=rtol(T), atol=atol(T))
     @test Y ≈ collect(dY)
 end
 
 function fftwrapper(X::AbstractArray{T}) where {T <: Real}
-    fftw_X = rfft(X)
+    fftw_X = rfft(widen16(X))
     dX = ROCArray(X)
 
     dY = rfft(dX)
     @test typeof(dY) <: ROCArray
-    @test isapprox(collect(dY), fftw_X; rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(collect(dY), fftw_X; rtol=rtol(T), atol=atol(T))
 
     @test_throws MethodError irfft(dY)
     dZ = irfft(dY, size(X, 1))
     @test typeof(dZ) <: ROCArray
-    @test isapprox(collect(dZ), X; rtol=MYRTOL, atol=MYATOL)
+    @test isapprox(collect(dZ), X; rtol=rtol(T), atol=atol(T))
 end
 
-@testset for T in [Float32, Float64]
+@testset for T in [Float16, Float32, Float64]
     @testset "1D" begin
         X = rand(T, N1)
         out_of_place(X)
@@ -312,17 +321,25 @@ end
 end
 
 @testset "Promoted types" begin
-    @testset for T in (Float32, Float64)
+    @testset for T in (Float16, Float32, Float64)
         X = rand(T, 10, 10)
         d_X = ROCArray(X)
 
+        # Float16 data is transformed in half precision, not promoted (#1259).
         Y = fft(X)
         d_Y = fft(d_X)
-        @test isapprox(collect(d_Y), Y; rtol=MYRTOL, atol=MYATOL)
+        @test eltype(d_Y) == complex(T)
+        @test isapprox(collect(d_Y), Y; rtol=rtol(T), atol=atol(T))
 
         Y = ifft(X)
         d_Y = ifft(d_X)
-        @test isapprox(collect(d_Y), Y; rtol=MYRTOL, atol=MYATOL)
+        @test eltype(d_Y) == complex(T)
+        @test isapprox(collect(d_Y), Y; rtol=rtol(T), atol=atol(T))
+
+        Y = rfft(X)
+        d_Y = rfft(d_X)
+        @test eltype(d_Y) == complex(T)
+        @test isapprox(collect(d_Y), Y; rtol=rtol(T), atol=atol(T))
     end
 
     @testset "Complex{Int}" begin
@@ -331,11 +348,11 @@ end
 
         Y = fft(X)
         d_Y = fft(d_X)
-        @test isapprox(collect(d_Y), Y; rtol=MYRTOL, atol=MYATOL)
+        @test isapprox(collect(d_Y), Y; rtol=rtol(Float64), atol=atol(Float64))
 
         Y = ifft(X)
         d_Y = ifft(d_X)
-        @test isapprox(collect(d_Y), Y; rtol=MYRTOL, atol=MYATOL)
+        @test isapprox(collect(d_Y), Y; rtol=rtol(Float64), atol=atol(Float64))
     end
 
     @testset "Int" begin
@@ -344,8 +361,22 @@ end
 
         Y = rfft(X)
         d_Y = rfft(d_X)
-        @test isapprox(collect(d_Y), Y; rtol=MYRTOL, atol=MYATOL)
+        @test isapprox(collect(d_Y), Y; rtol=rtol(Float64), atol=atol(Float64))
     end
+end
+
+@testset "Float16 lengths" begin
+    # Lengths need not be powers of 2, but lengths with a prime factor larger than 17
+    # (rocFFT's Bluestein path, which overflows Float16) are rejected.
+    X = rand(ComplexF16, 9, 17)
+    @test isapprox(collect(fft(ROCArray(X))), fft(widen16(X)); rtol=rtol(Float16), atol=atol(Float16))
+    X = rand(ComplexF16, 8, 19) # only transformed dimensions count
+    @test isapprox(collect(fft(ROCArray(X), 1)), fft(widen16(X), 1); rtol=rtol(Float16), atol=atol(Float16))
+
+    @test_throws ArgumentError plan_fft(ROCArray(rand(ComplexF16, 19)))
+    @test_throws ArgumentError plan_fft!(ROCArray(rand(ComplexF16, 8, 23)), 2)
+    @test_throws ArgumentError plan_rfft(ROCArray(rand(Float16, 2 * 1009)))
+    @test_throws ArgumentError plan_brfft(ROCArray(rand(ComplexF16, 20)), 38)
 end
 
 @testset "Asynchronous" begin
@@ -373,7 +404,7 @@ end
             @error "Asynchronous FFT failed" iteration=i exception=(err, catch_backtrace())
             nothing
         end
-        @test d_Y !== nothing && isapprox(collect(d_Y), Y; rtol=MYRTOL, atol=MYATOL)
+        @test d_Y !== nothing && isapprox(collect(d_Y), Y; rtol=rtol(Float32), atol=atol(Float32))
     end
 end
 
