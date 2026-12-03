@@ -1,26 +1,10 @@
 @inline function retry_reclaim(f, retry_if)
-  ret = f()
-  if retry_if(ret)
-      return alloc_or_retry!(f, retry_if; stream = stream())
-  else
-    return ret
-  end
-end
-
-@cenum hiptensorStatus_t::UInt32 begin
-    HIPTENSOR_STATUS_SUCCESS = 0
-    HIPTENSOR_STATUS_NOT_INITIALIZED = 1
-    HIPTENSOR_STATUS_ALLOC_FAILED = 3
-    HIPTENSOR_STATUS_INVALID_VALUE = 7
-    HIPTENSOR_STATUS_ARCH_MISMATCH = 8
-    HIPTENSOR_STATUS_EXECUTION_FAILED = 13
-    HIPTENSOR_STATUS_INTERNAL_ERROR = 14
-    HIPTENSOR_STATUS_NOT_SUPPORTED = 15
-    HIPTENSOR_STATUS_CK_ERROR = 17
-    HIPTENSOR_STATUS_HIP_ERROR = 18
-    HIPTENSOR_STATUS_INSUFFICIENT_WORKSPACE = 19
-    HIPTENSOR_STATUS_INSUFFICIENT_DRIVER = 20
-    HIPTENSOR_STATUS_IO_ERROR = 21
+    ret = f()
+    if retry_if(ret)
+        return alloc_or_retry!(f, retry_if; stream=stream())
+    else
+        return ret
+    end
 end
 
 # outlined functionality to avoid GC frame allocation
@@ -41,6 +25,22 @@ end
     if res != HIPTENSOR_STATUS_SUCCESS
         throw_api_error(res)
     end
+end
+
+@cenum hiptensorStatus_t::UInt32 begin
+    HIPTENSOR_STATUS_SUCCESS = 0
+    HIPTENSOR_STATUS_NOT_INITIALIZED = 1
+    HIPTENSOR_STATUS_ALLOC_FAILED = 3
+    HIPTENSOR_STATUS_INVALID_VALUE = 7
+    HIPTENSOR_STATUS_ARCH_MISMATCH = 8
+    HIPTENSOR_STATUS_EXECUTION_FAILED = 13
+    HIPTENSOR_STATUS_INTERNAL_ERROR = 14
+    HIPTENSOR_STATUS_NOT_SUPPORTED = 15
+    HIPTENSOR_STATUS_CK_ERROR = 17
+    HIPTENSOR_STATUS_HIP_ERROR = 18
+    HIPTENSOR_STATUS_INSUFFICIENT_WORKSPACE = 19
+    HIPTENSOR_STATUS_INSUFFICIENT_DRIVER = 20
+    HIPTENSOR_STATUS_IO_ERROR = 21
 end
 
 function hiptensorGetErrorString(error)
@@ -121,8 +121,8 @@ const hiptensorTensorDescriptor_t = Ptr{hiptensorTensorDescriptor}
     HIPTENSOR_C_64U = 27
 end
 
-@checked function hiptensorCreateTensorDescriptor(handle, desc, numModes, lens, strides, dataType,
-                                         alignmentRequirement)
+@checked function hiptensorCreateTensorDescriptor(handle, desc, numModes, lens, strides,
+                                                  dataType, alignmentRequirement)
     @ccall libhiptensor.hiptensorCreateTensorDescriptor(handle::hiptensorHandle_t,
                                                         desc::Ptr{hiptensorTensorDescriptor_t},
                                                         numModes::UInt32, lens::Ptr{Int64},
@@ -185,8 +185,9 @@ end
     HIPTENSOR_COMPUTE_DESC_32I = 512
 end
 
-@checked function hiptensorCreateContraction(handle, desc, descA, modeA, opA, descB, modeB, opB,
-                                    descC, modeC, opC, descD, modeD, descCompute)
+@checked function hiptensorCreateContraction(handle, desc, descA, modeA, opA, descB, modeB,
+                                             opB, descC, modeC, opC, descD, modeD,
+                                             descCompute)
     @ccall libhiptensor.hiptensorCreateContraction(handle::hiptensorHandle_t,
                                                    desc::Ptr{hiptensorOperationDescriptor_t},
                                                    descA::hiptensorTensorDescriptor_t,
@@ -217,7 +218,8 @@ end
     HIPTENSOR_OPERATION_DESCRIPTOR_PADDING_VALUE = 6
 end
 
-@checked function hiptensorOperationDescriptorSetAttribute(handle, desc, attr, buf, sizeInBytes)
+@checked function hiptensorOperationDescriptorSetAttribute(handle, desc, attr, buf,
+                                                           sizeInBytes)
     @ccall libhiptensor.hiptensorOperationDescriptorSetAttribute(handle::hiptensorHandle_t,
                                                                  desc::hiptensorOperationDescriptor_t,
                                                                  attr::hiptensorOperationDescriptorAttribute_t,
@@ -225,7 +227,8 @@ end
                                                                  sizeInBytes::Csize_t)::hiptensorStatus_t
 end
 
-@checked function hiptensorOperationDescriptorGetAttribute(handle, desc, attr, buf, sizeInBytes)
+@checked function hiptensorOperationDescriptorGetAttribute(handle, desc, attr, buf,
+                                                           sizeInBytes)
     @ccall libhiptensor.hiptensorOperationDescriptorGetAttribute(handle::hiptensorHandle_t,
                                                                  desc::hiptensorOperationDescriptor_t,
                                                                  attr::hiptensorOperationDescriptorAttribute_t,
@@ -299,7 +302,7 @@ end
 end
 
 @checked function hiptensorEstimateWorkspaceSize(handle, desc, planPref, workspacePref,
-                                        workspaceSizeEstimate)
+                                                 workspaceSizeEstimate)
     @ccall libhiptensor.hiptensorEstimateWorkspaceSize(handle::hiptensorHandle_t,
                                                        desc::hiptensorOperationDescriptor_t,
                                                        planPref::hiptensorPlanPreference_t,
@@ -308,7 +311,7 @@ end
 end
 
 @checked function hiptensorCreatePermutation(handle, desc, descA, modeA, opA, descB, modeB,
-                                    descCompute)
+                                             descCompute)
     @ccall libhiptensor.hiptensorCreatePermutation(handle::hiptensorHandle_t,
                                                    desc::Ptr{hiptensorOperationDescriptor_t},
                                                    descA::hiptensorTensorDescriptor_t,
@@ -331,13 +334,47 @@ end
     @ccall libhiptensor.hiptensorDestroyPlan(plan::hiptensorPlan_t)::hiptensorStatus_t
 end
 
-@checked function hiptensorContract(handle, plan, alpha, A, B, beta, C, D, workspace, workspaceSize,
-                           stream)
+@checked function hiptensorContract(handle, plan, alpha, A, B, beta, C, D, workspace,
+                                    workspaceSize, stream)
     @ccall libhiptensor.hiptensorContract(handle::hiptensorHandle_t, plan::hiptensorPlan_t,
                                           alpha::Ptr{Cvoid}, A::Ptr{Cvoid}, B::Ptr{Cvoid},
                                           beta::Ptr{Cvoid}, C::Ptr{Cvoid}, D::Ptr{Cvoid},
                                           workspace::Ptr{Cvoid}, workspaceSize::UInt64,
                                           stream::hipStream_t)::hiptensorStatus_t
+end
+
+@checked function hiptensorCreateContractionTrinary(handle, desc, descA, modeA, opA, descB,
+                                                    modeB, opB, descC, modeC, opC, descD,
+                                                    modeD, opD, descE, modeE, descCompute)
+    @ccall libhiptensor.hiptensorCreateContractionTrinary(handle::hiptensorHandle_t,
+                                                          desc::Ptr{hiptensorOperationDescriptor_t},
+                                                          descA::hiptensorTensorDescriptor_t,
+                                                          modeA::Ptr{Int32},
+                                                          opA::hiptensorOperator_t,
+                                                          descB::hiptensorTensorDescriptor_t,
+                                                          modeB::Ptr{Int32},
+                                                          opB::hiptensorOperator_t,
+                                                          descC::hiptensorTensorDescriptor_t,
+                                                          modeC::Ptr{Int32},
+                                                          opC::hiptensorOperator_t,
+                                                          descD::hiptensorTensorDescriptor_t,
+                                                          modeD::Ptr{Int32},
+                                                          opD::hiptensorOperator_t,
+                                                          descE::hiptensorTensorDescriptor_t,
+                                                          modeE::Ptr{Int32},
+                                                          descCompute::hiptensorComputeDescriptor_t)::hiptensorStatus_t
+end
+
+@checked function hiptensorContractTrinary(handle, plan, alpha, A, B, C, beta, D, E,
+                                           workspace, workspaceSize, stream)
+    @ccall libhiptensor.hiptensorContractTrinary(handle::hiptensorHandle_t,
+                                                 plan::hiptensorPlan_t, alpha::Ptr{Cvoid},
+                                                 A::Ptr{Cvoid}, B::Ptr{Cvoid},
+                                                 C::Ptr{Cvoid}, beta::Ptr{Cvoid},
+                                                 D::Ptr{Cvoid}, E::Ptr{Cvoid},
+                                                 workspace::Ptr{Cvoid},
+                                                 workspaceSize::UInt64,
+                                                 stream::hipStream_t)::hiptensorStatus_t
 end
 
 @checked function hiptensorPermute(handle, plan, alpha, A, B, stream)
@@ -346,8 +383,9 @@ end
                                          stream::hipStream_t)::hiptensorStatus_t
 end
 
-@checked function hiptensorCreateElementwiseBinary(handle, desc, descA, modeA, opA, descC, modeC,
-                                          opC, descD, modeD, opAC, descCompute)
+@checked function hiptensorCreateElementwiseBinary(handle, desc, descA, modeA, opA, descC,
+                                                   modeC, opC, descD, modeD, opAC,
+                                                   descCompute)
     @ccall libhiptensor.hiptensorCreateElementwiseBinary(handle::hiptensorHandle_t,
                                                          desc::Ptr{hiptensorOperationDescriptor_t},
                                                          descA::hiptensorTensorDescriptor_t,
@@ -362,7 +400,8 @@ end
                                                          descCompute::hiptensorComputeDescriptor_t)::hiptensorStatus_t
 end
 
-@checked function hiptensorElementwiseBinaryExecute(handle, plan, alpha, A, gamma, C, D, stream)
+@checked function hiptensorElementwiseBinaryExecute(handle, plan, alpha, A, gamma, C, D,
+                                                    stream)
     @ccall libhiptensor.hiptensorElementwiseBinaryExecute(handle::hiptensorHandle_t,
                                                           plan::hiptensorPlan_t,
                                                           alpha::Ptr{Cvoid}, A::Ptr{Cvoid},
@@ -371,9 +410,9 @@ end
                                                           stream::hipStream_t)::hiptensorStatus_t
 end
 
-@checked function hiptensorCreateElementwiseTrinary(handle, desc, descA, modeA, opA, descB, modeB,
-                                           opB, descC, modeC, opC, descD, modeD, opAB,
-                                           opABC, descCompute)
+@checked function hiptensorCreateElementwiseTrinary(handle, desc, descA, modeA, opA, descB,
+                                                    modeB, opB, descC, modeC, opC, descD,
+                                                    modeD, opAB, opABC, descCompute)
     @ccall libhiptensor.hiptensorCreateElementwiseTrinary(handle::hiptensorHandle_t,
                                                           desc::Ptr{hiptensorOperationDescriptor_t},
                                                           descA::hiptensorTensorDescriptor_t,
@@ -392,8 +431,8 @@ end
                                                           descCompute::hiptensorComputeDescriptor_t)::hiptensorStatus_t
 end
 
-@checked function hiptensorElementwiseTrinaryExecute(handle, plan, alpha, A, beta, B, gamma, C, D,
-                                            stream)
+@checked function hiptensorElementwiseTrinaryExecute(handle, plan, alpha, A, beta, B, gamma,
+                                                     C, D, stream)
     @ccall libhiptensor.hiptensorElementwiseTrinaryExecute(handle::hiptensorHandle_t,
                                                            plan::hiptensorPlan_t,
                                                            alpha::Ptr{Cvoid}, A::Ptr{Cvoid},
@@ -403,8 +442,8 @@ end
                                                            stream::hipStream_t)::hiptensorStatus_t
 end
 
-@checked function hiptensorCreateReduction(handle, desc, descA, modeA, opA, descC, modeC, opC, descD,
-                                  modeD, opReduce, descCompute)
+@checked function hiptensorCreateReduction(handle, desc, descA, modeA, opA, descC, modeC,
+                                           opC, descD, modeD, opReduce, descCompute)
     @ccall libhiptensor.hiptensorCreateReduction(handle::hiptensorHandle_t,
                                                  desc::Ptr{hiptensorOperationDescriptor_t},
                                                  descA::hiptensorTensorDescriptor_t,
@@ -419,8 +458,8 @@ end
                                                  descCompute::hiptensorComputeDescriptor_t)::hiptensorStatus_t
 end
 
-@checked function hiptensorReduce(handle, plan, alpha, A, beta, C, D, workspace, workspaceSize,
-                         stream)
+@checked function hiptensorReduce(handle, plan, alpha, A, beta, C, D, workspace,
+                                  workspaceSize, stream)
     @ccall libhiptensor.hiptensorReduce(handle::hiptensorHandle_t, plan::hiptensorPlan_t,
                                         alpha::Ptr{Cvoid}, A::Ptr{Cvoid}, beta::Ptr{Cvoid},
                                         C::Ptr{Cvoid}, D::Ptr{Cvoid}, workspace::Ptr{Cvoid},
@@ -460,17 +499,17 @@ function hiptensorLoggerSetMask(mask)
     @ccall libhiptensor.hiptensorLoggerSetMask(mask::Int32)::hiptensorStatus_t
 end
 
-# no prototype is found for this function at hiptensor.h:578:19, please use with caution
+# no prototype is found for this function at hiptensor.h:698:36, please use with caution
 function hiptensorLoggerForceDisable()
     @ccall libhiptensor.hiptensorLoggerForceDisable()::hiptensorStatus_t
 end
 
-# no prototype is found for this function at hiptensor.h:583:5, please use with caution
+# no prototype is found for this function at hiptensor.h:703:22, please use with caution
 function hiptensorGetHiprtVersion()
     @ccall libhiptensor.hiptensorGetHiprtVersion()::Cint
 end
 
-# no prototype is found for this function at hiptensor.h:589:8, please use with caution
+# no prototype is found for this function at hiptensor.h:709:25, please use with caution
 function hiptensorGetVersion()
     @ccall libhiptensor.hiptensorGetVersion()::Csize_t
 end
@@ -485,64 +524,14 @@ end
     HIPTENSOR_CACHE_MODE_PEDANTIC = 1
 end
 
-# Skipping MacroDefinition: HIP_PUBLIC_API __attribute__ ( ( visibility ( "default" ) ) )
+# Skipping MacroDefinition: HIPTENSOR_EXPORT __attribute__ ( ( visibility ( "default" ) ) )
 
-# Skipping MacroDefinition: HIP_INTERNAL_EXPORTED_API __attribute__ ( ( visibility ( "default" ) ) )
+# Skipping MacroDefinition: HIPTENSOR_NO_EXPORT __attribute__ ( ( visibility ( "hidden" ) ) )
 
-const __HIP_ARCH_HAS_GLOBAL_INT32_ATOMICS__ = 0
-
-const __HIP_ARCH_HAS_GLOBAL_FLOAT_ATOMIC_EXCH__ = 0
-
-const __HIP_ARCH_HAS_SHARED_INT32_ATOMICS__ = 0
-
-const __HIP_ARCH_HAS_SHARED_FLOAT_ATOMIC_EXCH__ = 0
-
-const __HIP_ARCH_HAS_FLOAT_ATOMIC_ADD__ = 0
-
-const __HIP_ARCH_HAS_GLOBAL_INT64_ATOMICS__ = 0
-
-const __HIP_ARCH_HAS_SHARED_INT64_ATOMICS__ = 0
-
-const __HIP_ARCH_HAS_DOUBLES__ = 0
-
-const __HIP_ARCH_HAS_WARP_VOTE__ = 0
-
-const __HIP_ARCH_HAS_WARP_BALLOT__ = 0
-
-const __HIP_ARCH_HAS_WARP_SHUFFLE__ = 0
-
-const __HIP_ARCH_HAS_WARP_FUNNEL_SHIFT__ = 0
-
-const __HIP_ARCH_HAS_THREAD_FENCE_SYSTEM__ = 0
-
-const __HIP_ARCH_HAS_SYNC_THREAD_EXT__ = 0
-
-const __HIP_ARCH_HAS_SURFACE_FUNCS__ = 0
-
-const __HIP_ARCH_HAS_3DGRID__ = 0
-
-const __HIP_ARCH_HAS_DYNAMIC_PARALLEL__ = 0
+# Skipping MacroDefinition: HIPTENSOR_DEPRECATED __attribute__ ( ( __deprecated__ ) )
 
 const HIPTENSOR_MAJOR_VERSION = 2
 
-const HIPTENSOR_MINOR_VERSION = 2
+const HIPTENSOR_MINOR_VERSION = 4
 
 const HIPTENSOR_PATCH_VERSION = 0
-
-const HIP_VERSION_MAJOR = 7
-
-const HIP_VERSION_MINOR = 2
-
-const HIP_VERSION_PATCH = 26015
-
-const HIP_VERSION_GITHASH = "fc0010cf6a"
-
-const HIP_VERSION_BUILD_ID = 0
-
-const HIP_VERSION_BUILD_NAME = ""
-
-const HIP_VERSION = HIP_VERSION_MAJOR * 10000000 + HIP_VERSION_MINOR * 100000 +
-                    HIP_VERSION_PATCH
-
-const __HIP_HAS_GET_PCH = 1
-

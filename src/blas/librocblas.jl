@@ -252,6 +252,30 @@ function rocblas_get_atomics_mode(handle, atomics_mode)
                                                       atomics_mode::Ptr{rocblas_atomics_mode})::rocblas_status)
 end
 
+function rocblas_set_batch_alpha_stride(handle, alpha_stride)
+    AMDGPU.prepare_state()
+    @check @ccall(librocblas.rocblas_set_batch_alpha_stride(handle::rocblas_handle,
+                                                            alpha_stride::rocblas_stride)::rocblas_status)
+end
+
+function rocblas_get_batch_alpha_stride(handle, alpha_stride)
+    AMDGPU.prepare_state()
+    @check @ccall(librocblas.rocblas_get_batch_alpha_stride(handle::rocblas_handle,
+                                                            alpha_stride::Ptr{rocblas_stride})::rocblas_status)
+end
+
+function rocblas_set_batch_beta_stride(handle, beta_stride)
+    AMDGPU.prepare_state()
+    @check @ccall(librocblas.rocblas_set_batch_beta_stride(handle::rocblas_handle,
+                                                           beta_stride::rocblas_stride)::rocblas_status)
+end
+
+function rocblas_get_batch_beta_stride(handle, beta_stride)
+    AMDGPU.prepare_state()
+    @check @ccall(librocblas.rocblas_get_batch_beta_stride(handle::rocblas_handle,
+                                                           beta_stride::Ptr{rocblas_stride})::rocblas_status)
+end
+
 function rocblas_set_math_mode(handle, math_mode)
     AMDGPU.prepare_state()
     @check @ccall(librocblas.rocblas_set_math_mode(handle::rocblas_handle,
@@ -13806,6 +13830,98 @@ function rocblas_zgemm_strided_batched_64(handle, transA, transB, m, n, k, alpha
                                                               batch_count::Int64)::rocblas_status)
 end
 
+function rocblas_sgemm_grouped_batched(handle, transa_array, transb_array, m_array, n_array,
+                                       k_array, alpha_array, Aarray, lda_array, Barray,
+                                       ldb_array, beta_array, Carray, ldc_array,
+                                       group_count, group_size)
+    AMDGPU.prepare_state()
+    @check @ccall(librocblas.rocblas_sgemm_grouped_batched(handle::rocblas_handle,
+                                                           transa_array::Ptr{rocblas_operation},
+                                                           transb_array::Ptr{rocblas_operation},
+                                                           m_array::Ptr{rocblas_int},
+                                                           n_array::Ptr{rocblas_int},
+                                                           k_array::Ptr{rocblas_int},
+                                                           alpha_array::Ptr{Cfloat},
+                                                           Aarray::Ptr{Ptr{Cfloat}},
+                                                           lda_array::Ptr{rocblas_int},
+                                                           Barray::Ptr{Ptr{Cfloat}},
+                                                           ldb_array::Ptr{rocblas_int},
+                                                           beta_array::Ptr{Cfloat},
+                                                           Carray::Ptr{Ptr{Cfloat}},
+                                                           ldc_array::Ptr{rocblas_int},
+                                                           group_count::rocblas_int,
+                                                           group_size::Ptr{rocblas_int})::rocblas_status)
+end
+
+function rocblas_dgemm_grouped_batched(handle, transa_array, transb_array, m_array, n_array,
+                                       k_array, alpha_array, Aarray, lda_array, Barray,
+                                       ldb_array, beta_array, Carray, ldc_array,
+                                       group_count, group_size)
+    AMDGPU.prepare_state()
+    @check @ccall(librocblas.rocblas_dgemm_grouped_batched(handle::rocblas_handle,
+                                                           transa_array::Ptr{rocblas_operation},
+                                                           transb_array::Ptr{rocblas_operation},
+                                                           m_array::Ptr{rocblas_int},
+                                                           n_array::Ptr{rocblas_int},
+                                                           k_array::Ptr{rocblas_int},
+                                                           alpha_array::Ptr{Cdouble},
+                                                           Aarray::Ptr{Ptr{Cdouble}},
+                                                           lda_array::Ptr{rocblas_int},
+                                                           Barray::Ptr{Ptr{Cdouble}},
+                                                           ldb_array::Ptr{rocblas_int},
+                                                           beta_array::Ptr{Cdouble},
+                                                           Carray::Ptr{Ptr{Cdouble}},
+                                                           ldc_array::Ptr{rocblas_int},
+                                                           group_count::rocblas_int,
+                                                           group_size::Ptr{rocblas_int})::rocblas_status)
+end
+
+function rocblas_sgemm_grouped_batched_64(handle, transa_array, transb_array, m_array,
+                                          n_array, k_array, alpha_array, Aarray, lda_array,
+                                          Barray, ldb_array, beta_array, Carray, ldc_array,
+                                          group_count, group_size)
+    AMDGPU.prepare_state()
+    @check @ccall(librocblas.rocblas_sgemm_grouped_batched_64(handle::rocblas_handle,
+                                                              transa_array::Ptr{rocblas_operation},
+                                                              transb_array::Ptr{rocblas_operation},
+                                                              m_array::Ptr{Int64},
+                                                              n_array::Ptr{Int64},
+                                                              k_array::Ptr{Int64},
+                                                              alpha_array::Ptr{Cfloat},
+                                                              Aarray::Ptr{Ptr{Cfloat}},
+                                                              lda_array::Ptr{Int64},
+                                                              Barray::Ptr{Ptr{Cfloat}},
+                                                              ldb_array::Ptr{Int64},
+                                                              beta_array::Ptr{Cfloat},
+                                                              Carray::Ptr{Ptr{Cfloat}},
+                                                              ldc_array::Ptr{Int64},
+                                                              group_count::Int64,
+                                                              group_size::Ptr{Int64})::rocblas_status)
+end
+
+function rocblas_dgemm_grouped_batched_64(handle, transa_array, transb_array, m_array,
+                                          n_array, k_array, alpha_array, Aarray, lda_array,
+                                          Barray, ldb_array, beta_array, Carray, ldc_array,
+                                          group_count, group_size)
+    AMDGPU.prepare_state()
+    @check @ccall(librocblas.rocblas_dgemm_grouped_batched_64(handle::rocblas_handle,
+                                                              transa_array::Ptr{rocblas_operation},
+                                                              transb_array::Ptr{rocblas_operation},
+                                                              m_array::Ptr{Int64},
+                                                              n_array::Ptr{Int64},
+                                                              k_array::Ptr{Int64},
+                                                              alpha_array::Ptr{Cdouble},
+                                                              Aarray::Ptr{Ptr{Cdouble}},
+                                                              lda_array::Ptr{Int64},
+                                                              Barray::Ptr{Ptr{Cdouble}},
+                                                              ldb_array::Ptr{Int64},
+                                                              beta_array::Ptr{Cdouble},
+                                                              Carray::Ptr{Ptr{Cdouble}},
+                                                              ldc_array::Ptr{Int64},
+                                                              group_count::Int64,
+                                                              group_size::Ptr{Int64})::rocblas_status)
+end
+
 function rocblas_sdgmm(handle, side, m, n, A, lda, x, incx, C, ldc)
     AMDGPU.prepare_state()
     @check @ccall(librocblas.rocblas_sdgmm(handle::rocblas_handle, side::rocblas_side,
@@ -14615,6 +14731,74 @@ function rocblas_gemm_strided_batched_ex_64(handle, transA, transB, m, n, k, alp
                                                                 compute_type::rocblas_datatype,
                                                                 algo::rocblas_gemm_algo,
                                                                 solution_index::Int32,
+                                                                flags::UInt32)::rocblas_status)
+end
+
+function rocblas_gemm_grouped_batched_ex(handle, transa_array, transb_array, m_array,
+                                         n_array, k_array, alpha_array, Aarray, a_type,
+                                         lda_array, Barray, b_type, ldb_array, beta_array,
+                                         Carray, c_type, ldc_array, Darray, d_type,
+                                         ldd_array, group_count, group_size, compute_type,
+                                         algo, flags)
+    AMDGPU.prepare_state()
+    @check @ccall(librocblas.rocblas_gemm_grouped_batched_ex(handle::rocblas_handle,
+                                                             transa_array::Ptr{rocblas_operation},
+                                                             transb_array::Ptr{rocblas_operation},
+                                                             m_array::Ptr{rocblas_int},
+                                                             n_array::Ptr{rocblas_int},
+                                                             k_array::Ptr{rocblas_int},
+                                                             alpha_array::Ptr{Cvoid},
+                                                             Aarray::Ptr{Ptr{Cvoid}},
+                                                             a_type::rocblas_datatype,
+                                                             lda_array::Ptr{rocblas_int},
+                                                             Barray::Ptr{Ptr{Cvoid}},
+                                                             b_type::rocblas_datatype,
+                                                             ldb_array::Ptr{rocblas_int},
+                                                             beta_array::Ptr{Cvoid},
+                                                             Carray::Ptr{Ptr{Cvoid}},
+                                                             c_type::rocblas_datatype,
+                                                             ldc_array::Ptr{rocblas_int},
+                                                             Darray::Ptr{Ptr{Cvoid}},
+                                                             d_type::rocblas_datatype,
+                                                             ldd_array::Ptr{rocblas_int},
+                                                             group_count::rocblas_int,
+                                                             group_size::Ptr{rocblas_int},
+                                                             compute_type::rocblas_datatype,
+                                                             algo::rocblas_gemm_algo,
+                                                             flags::UInt32)::rocblas_status)
+end
+
+function rocblas_gemm_grouped_batched_ex_64(handle, transa_array, transb_array, m_array,
+                                            n_array, k_array, alpha_array, Aarray, a_type,
+                                            lda_array, Barray, b_type, ldb_array,
+                                            beta_array, Carray, c_type, ldc_array, Darray,
+                                            d_type, ldd_array, group_count, group_size,
+                                            compute_type, algo, flags)
+    AMDGPU.prepare_state()
+    @check @ccall(librocblas.rocblas_gemm_grouped_batched_ex_64(handle::rocblas_handle,
+                                                                transa_array::Ptr{rocblas_operation},
+                                                                transb_array::Ptr{rocblas_operation},
+                                                                m_array::Ptr{Int64},
+                                                                n_array::Ptr{Int64},
+                                                                k_array::Ptr{Int64},
+                                                                alpha_array::Ptr{Cvoid},
+                                                                Aarray::Ptr{Ptr{Cvoid}},
+                                                                a_type::rocblas_datatype,
+                                                                lda_array::Ptr{Int64},
+                                                                Barray::Ptr{Ptr{Cvoid}},
+                                                                b_type::rocblas_datatype,
+                                                                ldb_array::Ptr{Int64},
+                                                                beta_array::Ptr{Cvoid},
+                                                                Carray::Ptr{Ptr{Cvoid}},
+                                                                c_type::rocblas_datatype,
+                                                                ldc_array::Ptr{Int64},
+                                                                Darray::Ptr{Ptr{Cvoid}},
+                                                                d_type::rocblas_datatype,
+                                                                ldd_array::Ptr{Int64},
+                                                                group_count::Int64,
+                                                                group_size::Ptr{Int64},
+                                                                compute_type::rocblas_datatype,
+                                                                algo::rocblas_gemm_algo,
                                                                 flags::UInt32)::rocblas_status)
 end
 
@@ -15762,8 +15946,12 @@ end
 
 const ROCBLAS_VERSION_MAJOR = 5
 
-const ROCBLAS_VERSION_MINOR = 4
+const ROCBLAS_VERSION_MINOR = 8
 
 const ROCBLAS_VERSION_PATCH = 0
 
-const ROCBLAS_TENSILE_COMMIT_ID = ("f664f44c90ae22e860738f8c9793a019eb1975e1", "")
+const ROCBLAS_VERSION_STRING = "5.8.0.8faffed0f"
+
+const ROCBLAS_COMMIT_ID = "8faffed0f978198ccf6fcfbd57e8db6afc83f35f"
+
+const ROCBLAS_TENSILE_COMMIT_ID = (ROCBLAS_COMMIT_ID, "")

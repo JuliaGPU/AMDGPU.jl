@@ -74,13 +74,13 @@ end
 
 const rocfft_comm_type = rocfft_comm_type_e
 
-# no prototype is found for this function at rocfft.h:150:29, please use with caution
+# no prototype is found for this function at rocfft.h:168:29, please use with caution
 function rocfft_setup()
     AMDGPU.prepare_state()
     @check @ccall(librocfft.rocfft_setup()::rocfft_status)
 end
 
-# no prototype is found for this function at rocfft.h:154:29, please use with caution
+# no prototype is found for this function at rocfft.h:172:29, please use with caution
 function rocfft_cleanup()
     AMDGPU.prepare_state()
     @check @ccall(librocfft.rocfft_cleanup()::rocfft_status)
@@ -155,6 +155,26 @@ function rocfft_plan_description_set_comm(description, comm_type, comm_handle)
     @check @ccall(librocfft.rocfft_plan_description_set_comm(description::rocfft_plan_description,
                                                              comm_type::rocfft_comm_type,
                                                              comm_handle::Ptr{Cvoid})::rocfft_status)
+end
+
+function rocfft_plan_description_set_load_callback(description, symbol_name, bitcode_data,
+                                                   bitcode_len_bytes, shared_mem_bytes)
+    AMDGPU.prepare_state()
+    @check @ccall(librocfft.rocfft_plan_description_set_load_callback(description::rocfft_plan_description,
+                                                                      symbol_name::Ptr{Cchar},
+                                                                      bitcode_data::Ptr{Cvoid},
+                                                                      bitcode_len_bytes::Csize_t,
+                                                                      shared_mem_bytes::Csize_t)::rocfft_status)
+end
+
+function rocfft_plan_description_set_store_callback(description, symbol_name, bitcode_data,
+                                                    bitcode_len_bytes, shared_mem_bytes)
+    AMDGPU.prepare_state()
+    @check @ccall(librocfft.rocfft_plan_description_set_store_callback(description::rocfft_plan_description,
+                                                                       symbol_name::Ptr{Cchar},
+                                                                       bitcode_data::Ptr{Cvoid},
+                                                                       bitcode_len_bytes::Csize_t,
+                                                                       shared_mem_bytes::Csize_t)::rocfft_status)
 end
 
 function rocfft_brick_create(brick, field_lower, field_upper, brick_stride, dim_with_batch,
@@ -244,6 +264,13 @@ function rocfft_execution_info_set_load_callback(info, cb_functions, cb_data,
                                                                     shared_mem_bytes::Csize_t)::rocfft_status)
 end
 
+function rocfft_execution_info_set_load_callback_data(info, cb_data, count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocfft.rocfft_execution_info_set_load_callback_data(info::rocfft_execution_info,
+                                                                         cb_data::Ptr{Ptr{Cvoid}},
+                                                                         count::Csize_t)::rocfft_status)
+end
+
 function rocfft_execution_info_set_store_callback(info, cb_functions, cb_data,
                                                   shared_mem_bytes)
     AMDGPU.prepare_state()
@@ -251,6 +278,13 @@ function rocfft_execution_info_set_store_callback(info, cb_functions, cb_data,
                                                                      cb_functions::Ptr{Ptr{Cvoid}},
                                                                      cb_data::Ptr{Ptr{Cvoid}},
                                                                      shared_mem_bytes::Csize_t)::rocfft_status)
+end
+
+function rocfft_execution_info_set_store_callback_data(info, cb_data, count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocfft.rocfft_execution_info_set_store_callback_data(info::rocfft_execution_info,
+                                                                          cb_data::Ptr{Ptr{Cvoid}},
+                                                                          count::Csize_t)::rocfft_status)
 end
 
 function rocfft_cache_serialize(buffer, buffer_len_bytes)
@@ -280,4 +314,4 @@ const rocfft_version_major = 1
 
 const rocfft_version_minor = 0
 
-const rocfft_version_patch = 37
+const rocfft_version_patch = 41

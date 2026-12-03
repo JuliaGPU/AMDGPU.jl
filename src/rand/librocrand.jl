@@ -270,7 +270,7 @@ function rocrand_get_scramble_constants64(constants)
     @check @ccall(librocrand.rocrand_get_scramble_constants64(constants::Ptr{Ptr{Culonglong}})::rocrand_status)
 end
 
-const ROCRAND_VERSION = 400200
+const ROCRAND_VERSION = 500200
 
 # Skipping MacroDefinition: ROCRANDAPI __attribute__ ( ( visibility ( "default" ) ) )
 
