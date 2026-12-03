@@ -1,10 +1,171 @@
 using CEnum: CEnum, @cenum
 
-struct hipUUID_t
-    bytes::NTuple{16,Cchar}
+mutable struct ihipStream_t end
+
+const hipStream_t = Ptr{ihipStream_t}
+
+@cenum hipLaunchAttributeID::UInt32 begin
+    hipLaunchAttributeIgnore = 0
+    hipLaunchAttributeAccessPolicyWindow = 1
+    hipLaunchAttributeCooperative = 2
+    hipLaunchAttributeSynchronizationPolicy = 3
+    hipLaunchAttributeClusterDimension = 4
+    hipLaunchAttributeClusterSchedulingPolicyPreference = 5
+    hipLaunchAttributePriority = 8
+    hipLaunchAttributeMemSyncDomainMap = 9
+    hipLaunchAttributeMemSyncDomain = 10
+    hipLaunchAttributeExtDynDataPrefetch = 1024
+    hipLaunchAttributeMax = 1025
 end
 
-const hipUUID = hipUUID_t
+struct hipLaunchAttributeValue
+    data::NTuple{64,UInt8}
+end
+
+function Base.getproperty(x::Ptr{hipLaunchAttributeValue}, f::Symbol)
+    f === :pad && return Ptr{NTuple{64,Cchar}}(x + 0)
+    f === :accessPolicyWindow && return Ptr{hipAccessPolicyWindow}(x + 0)
+    f === :cooperative && return Ptr{Cint}(x + 0)
+    f === :priority && return Ptr{Cint}(x + 0)
+    f === :syncPolicy && return Ptr{hipSynchronizationPolicy}(x + 0)
+    f === :memSyncDomainMap && return Ptr{hipLaunchMemSyncDomainMap}(x + 0)
+    f === :memSyncDomain && return Ptr{hipLaunchMemSyncDomain}(x + 0)
+    f === :clusterDim && return Ptr{var"##Ctag#151"}(x + 0)
+    f === :clusterSchedulingPolicyPreference &&
+        return Ptr{hipClusterSchedulingPolicy}(x + 0)
+    f === :dynDataPrefetch && return Ptr{Ptr{hipExtDynDataPrefetchConfig}}(x + 0)
+    return getfield(x, f)
+end
+
+function Base.getproperty(x::hipLaunchAttributeValue, f::Symbol)
+    r = Ref{hipLaunchAttributeValue}(x)
+    ptr = Base.unsafe_convert(Ptr{hipLaunchAttributeValue}, r)
+    fptr = getproperty(ptr, f)
+    GC.@preserve r unsafe_load(fptr)
+end
+
+function Base.setproperty!(x::Ptr{hipLaunchAttributeValue}, f::Symbol, v)
+    return unsafe_store!(getproperty(x, f), v)
+end
+
+function Base.propertynames(x::hipLaunchAttributeValue, private::Bool=false)
+    return (:pad, :accessPolicyWindow, :cooperative, :priority, :syncPolicy,
+            :memSyncDomainMap, :memSyncDomain, :clusterDim,
+            :clusterSchedulingPolicyPreference, :dynDataPrefetch,
+            if private
+                fieldnames(typeof(x))
+            else
+                ()
+            end...)
+end
+
+struct hipLaunchAttribute_st
+    data::NTuple{72,UInt8}
+end
+
+function Base.getproperty(x::Ptr{hipLaunchAttribute_st}, f::Symbol)
+    f === :id && return Ptr{hipLaunchAttributeID}(x + 0)
+    f === :pad && return Ptr{NTuple{4,Cchar}}(x + 4)
+    f === :val && return Ptr{hipLaunchAttributeValue}(x + 8)
+    f === :value && return Ptr{hipLaunchAttributeValue}(x + 8)
+    return getfield(x, f)
+end
+
+function Base.getproperty(x::hipLaunchAttribute_st, f::Symbol)
+    r = Ref{hipLaunchAttribute_st}(x)
+    ptr = Base.unsafe_convert(Ptr{hipLaunchAttribute_st}, r)
+    fptr = getproperty(ptr, f)
+    GC.@preserve r unsafe_load(fptr)
+end
+
+function Base.setproperty!(x::Ptr{hipLaunchAttribute_st}, f::Symbol, v)
+    return unsafe_store!(getproperty(x, f), v)
+end
+
+function Base.propertynames(x::hipLaunchAttribute_st, private::Bool=false)
+    return (:id, :pad, :val, :value, if private
+                fieldnames(typeof(x))
+            else
+                ()
+            end...)
+end
+
+const hipLaunchAttribute = hipLaunchAttribute_st
+
+@cenum hipJitOption::UInt32 begin
+    hipJitOptionMaxRegisters = 0
+    hipJitOptionThreadsPerBlock = 1
+    hipJitOptionWallTime = 2
+    hipJitOptionInfoLogBuffer = 3
+    hipJitOptionInfoLogBufferSizeBytes = 4
+    hipJitOptionErrorLogBuffer = 5
+    hipJitOptionErrorLogBufferSizeBytes = 6
+    hipJitOptionOptimizationLevel = 7
+    hipJitOptionTargetFromContext = 8
+    hipJitOptionTarget = 9
+    hipJitOptionFallbackStrategy = 10
+    hipJitOptionGenerateDebugInfo = 11
+    hipJitOptionLogVerbose = 12
+    hipJitOptionGenerateLineInfo = 13
+    hipJitOptionCacheMode = 14
+    hipJitOptionSm3xOpt = 15
+    hipJitOptionFastCompile = 16
+    hipJitOptionGlobalSymbolNames = 17
+    hipJitOptionGlobalSymbolAddresses = 18
+    hipJitOptionGlobalSymbolCount = 19
+    hipJitOptionLto = 20
+    hipJitOptionFtz = 21
+    hipJitOptionPrecDiv = 22
+    hipJitOptionPrecSqrt = 23
+    hipJitOptionFma = 24
+    hipJitOptionPositionIndependentCode = 25
+    hipJitOptionMinCTAPerSM = 26
+    hipJitOptionMaxThreadsPerBlock = 27
+    hipJitOptionOverrideDirectiveValues = 28
+    hipJitOptionNumOptions = 29
+    hipJitOptionIRtoISAOptExt = 10000
+    hipJitOptionIRtoISAOptCountExt = 10001
+end
+
+@cenum hipJitInputType::UInt32 begin
+    hipJitInputCubin = 0
+    hipJitInputPtx = 1
+    hipJitInputFatBinary = 2
+    hipJitInputObject = 3
+    hipJitInputLibrary = 4
+    hipJitInputNvvm = 5
+    hipJitNumLegacyInputTypes = 6
+    hipJitInputLLVMBitcode = 100
+    hipJitInputLLVMBundledBitcode = 101
+    hipJitInputLLVMArchivesOfBundledBitcode = 102
+    hipJitInputSpirv = 103
+    hipJitNumInputTypes = 10
+end
+
+@cenum hipJitCacheMode::UInt32 begin
+    hipJitCacheOptionNone = 0
+    hipJitCacheOptionCG = 1
+    hipJitCacheOptionCA = 2
+end
+
+@cenum hipJitFallback::UInt32 begin
+    hipJitPreferPTX = 0
+    hipJitPreferBinary = 1
+end
+
+@cenum hipLibraryOption_e::UInt32 begin
+    hipLibraryHostUniversalFunctionAndDataTable = 0
+    hipLibraryBinaryIsPreserved = 1
+end
+
+const hipLibraryOption = hipLibraryOption_e
+
+@cenum var"##Ctag#142"::UInt32 begin
+    HIP_SUCCESS = 0
+    HIP_ERROR_INVALID_VALUE = 1
+    HIP_ERROR_NOT_INITIALIZED = 2
+    HIP_ERROR_LAUNCH_OUT_OF_RESOURCES = 3
+end
 
 struct hipDeviceArch_t
     data::NTuple{4,UInt8}
@@ -87,11 +248,105 @@ function Base.propertynames(x::hipDeviceArch_t, private::Bool=false)
             end...)
 end
 
-struct hipDeviceProp_tR0600
+struct hipUUID_t
+    bytes::NTuple{16,Cchar}
+end
+
+const hipUUID = hipUUID_t
+
+@cenum hipError_t::UInt32 begin
+    hipSuccess = 0
+    hipErrorInvalidValue = 1
+    hipErrorOutOfMemory = 2
+    hipErrorMemoryAllocation = 2
+    hipErrorNotInitialized = 3
+    hipErrorInitializationError = 3
+    hipErrorDeinitialized = 4
+    hipErrorProfilerDisabled = 5
+    hipErrorProfilerNotInitialized = 6
+    hipErrorProfilerAlreadyStarted = 7
+    hipErrorProfilerAlreadyStopped = 8
+    hipErrorInvalidConfiguration = 9
+    hipErrorInvalidPitchValue = 12
+    hipErrorInvalidSymbol = 13
+    hipErrorInvalidDevicePointer = 17
+    hipErrorInvalidMemcpyDirection = 21
+    hipErrorInsufficientDriver = 35
+    hipErrorMissingConfiguration = 52
+    hipErrorPriorLaunchFailure = 53
+    hipErrorInvalidDeviceFunction = 98
+    hipErrorNoDevice = 100
+    hipErrorInvalidDevice = 101
+    hipErrorInvalidImage = 200
+    hipErrorInvalidContext = 201
+    hipErrorContextAlreadyCurrent = 202
+    hipErrorMapFailed = 205
+    hipErrorMapBufferObjectFailed = 205
+    hipErrorUnmapFailed = 206
+    hipErrorArrayIsMapped = 207
+    hipErrorAlreadyMapped = 208
+    hipErrorNoBinaryForGpu = 209
+    hipErrorAlreadyAcquired = 210
+    hipErrorNotMapped = 211
+    hipErrorNotMappedAsArray = 212
+    hipErrorNotMappedAsPointer = 213
+    hipErrorECCNotCorrectable = 214
+    hipErrorUnsupportedLimit = 215
+    hipErrorContextAlreadyInUse = 216
+    hipErrorPeerAccessUnsupported = 217
+    hipErrorInvalidKernelFile = 218
+    hipErrorInvalidGraphicsContext = 219
+    hipErrorInvalidSource = 300
+    hipErrorFileNotFound = 301
+    hipErrorSharedObjectSymbolNotFound = 302
+    hipErrorSharedObjectInitFailed = 303
+    hipErrorOperatingSystem = 304
+    hipErrorInvalidHandle = 400
+    hipErrorInvalidResourceHandle = 400
+    hipErrorIllegalState = 401
+    hipErrorNotFound = 500
+    hipErrorNotReady = 600
+    hipErrorIllegalAddress = 700
+    hipErrorLaunchOutOfResources = 701
+    hipErrorLaunchTimeOut = 702
+    hipErrorPeerAccessAlreadyEnabled = 704
+    hipErrorPeerAccessNotEnabled = 705
+    hipErrorSetOnActiveProcess = 708
+    hipErrorContextIsDestroyed = 709
+    hipErrorAssert = 710
+    hipErrorHostMemoryAlreadyRegistered = 712
+    hipErrorHostMemoryNotRegistered = 713
+    hipErrorLaunchFailure = 719
+    hipErrorCooperativeLaunchTooLarge = 720
+    hipErrorNotPermitted = 800
+    hipErrorNotSupported = 801
+    hipErrorStreamCaptureUnsupported = 900
+    hipErrorStreamCaptureInvalidated = 901
+    hipErrorStreamCaptureMerge = 902
+    hipErrorStreamCaptureUnmatched = 903
+    hipErrorStreamCaptureUnjoined = 904
+    hipErrorStreamCaptureIsolation = 905
+    hipErrorStreamCaptureImplicit = 906
+    hipErrorCapturedEvent = 907
+    hipErrorStreamCaptureWrongThread = 908
+    hipErrorGraphExecUpdateFailure = 910
+    hipErrorInvalidChannelDescriptor = 911
+    hipErrorInvalidTexture = 912
+    hipErrorInvalidResourceType = 914
+    hipErrorInvalidResourceConfiguration = 915
+    hipErrorStreamDetached = 916
+    hipErrorUnknown = 999
+    hipErrorRuntimeMemory = 1052
+    hipErrorRuntimeOther = 1053
+    hipErrorInvalidClusterSize = 1054
+    hipErrorTbd = 1055
+end
+
+struct hipDeviceProp_t
     data::NTuple{1472,UInt8}
 end
 
-function Base.getproperty(x::Ptr{hipDeviceProp_tR0600}, f::Symbol)
+function Base.getproperty(x::Ptr{hipDeviceProp_t}, f::Symbol)
     f === :name && return Ptr{NTuple{256,Cchar}}(x + 0)
     f === :uuid && return Ptr{hipUUID}(x + 256)
     f === :luid && return Ptr{NTuple{8,Cchar}}(x + 272)
@@ -202,18 +457,18 @@ function Base.getproperty(x::Ptr{hipDeviceProp_tR0600}, f::Symbol)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::hipDeviceProp_tR0600, f::Symbol)
-    r = Ref{hipDeviceProp_tR0600}(x)
-    ptr = Base.unsafe_convert(Ptr{hipDeviceProp_tR0600}, r)
+function Base.getproperty(x::hipDeviceProp_t, f::Symbol)
+    r = Ref{hipDeviceProp_t}(x)
+    ptr = Base.unsafe_convert(Ptr{hipDeviceProp_t}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{hipDeviceProp_tR0600}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{hipDeviceProp_t}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-function Base.propertynames(x::hipDeviceProp_tR0600, private::Bool=false)
+function Base.propertynames(x::hipDeviceProp_t, private::Bool=false)
     return (:name, :uuid, :luid, :luidDeviceNodeMask, :totalGlobalMem, :sharedMemPerBlock,
             :regsPerBlock, :warpSize, :memPitch, :maxThreadsPerBlock, :maxThreadsDim,
             :maxGridSize, :clockRate, :totalConstMem, :major, :minor, :textureAlignment,
@@ -255,263 +510,7 @@ function Base.propertynames(x::hipDeviceProp_tR0600, private::Bool=false)
             end...)
 end
 
-@cenum hipError_t::UInt32 begin
-    hipSuccess = 0
-    hipErrorInvalidValue = 1
-    hipErrorOutOfMemory = 2
-    hipErrorMemoryAllocation = 2
-    hipErrorNotInitialized = 3
-    hipErrorInitializationError = 3
-    hipErrorDeinitialized = 4
-    hipErrorProfilerDisabled = 5
-    hipErrorProfilerNotInitialized = 6
-    hipErrorProfilerAlreadyStarted = 7
-    hipErrorProfilerAlreadyStopped = 8
-    hipErrorInvalidConfiguration = 9
-    hipErrorInvalidPitchValue = 12
-    hipErrorInvalidSymbol = 13
-    hipErrorInvalidDevicePointer = 17
-    hipErrorInvalidMemcpyDirection = 21
-    hipErrorInsufficientDriver = 35
-    hipErrorMissingConfiguration = 52
-    hipErrorPriorLaunchFailure = 53
-    hipErrorInvalidDeviceFunction = 98
-    hipErrorNoDevice = 100
-    hipErrorInvalidDevice = 101
-    hipErrorInvalidImage = 200
-    hipErrorInvalidContext = 201
-    hipErrorContextAlreadyCurrent = 202
-    hipErrorMapFailed = 205
-    hipErrorMapBufferObjectFailed = 205
-    hipErrorUnmapFailed = 206
-    hipErrorArrayIsMapped = 207
-    hipErrorAlreadyMapped = 208
-    hipErrorNoBinaryForGpu = 209
-    hipErrorAlreadyAcquired = 210
-    hipErrorNotMapped = 211
-    hipErrorNotMappedAsArray = 212
-    hipErrorNotMappedAsPointer = 213
-    hipErrorECCNotCorrectable = 214
-    hipErrorUnsupportedLimit = 215
-    hipErrorContextAlreadyInUse = 216
-    hipErrorPeerAccessUnsupported = 217
-    hipErrorInvalidKernelFile = 218
-    hipErrorInvalidGraphicsContext = 219
-    hipErrorInvalidSource = 300
-    hipErrorFileNotFound = 301
-    hipErrorSharedObjectSymbolNotFound = 302
-    hipErrorSharedObjectInitFailed = 303
-    hipErrorOperatingSystem = 304
-    hipErrorInvalidHandle = 400
-    hipErrorInvalidResourceHandle = 400
-    hipErrorIllegalState = 401
-    hipErrorNotFound = 500
-    hipErrorNotReady = 600
-    hipErrorIllegalAddress = 700
-    hipErrorLaunchOutOfResources = 701
-    hipErrorLaunchTimeOut = 702
-    hipErrorPeerAccessAlreadyEnabled = 704
-    hipErrorPeerAccessNotEnabled = 705
-    hipErrorSetOnActiveProcess = 708
-    hipErrorContextIsDestroyed = 709
-    hipErrorAssert = 710
-    hipErrorHostMemoryAlreadyRegistered = 712
-    hipErrorHostMemoryNotRegistered = 713
-    hipErrorLaunchFailure = 719
-    hipErrorCooperativeLaunchTooLarge = 720
-    hipErrorNotSupported = 801
-    hipErrorStreamCaptureUnsupported = 900
-    hipErrorStreamCaptureInvalidated = 901
-    hipErrorStreamCaptureMerge = 902
-    hipErrorStreamCaptureUnmatched = 903
-    hipErrorStreamCaptureUnjoined = 904
-    hipErrorStreamCaptureIsolation = 905
-    hipErrorStreamCaptureImplicit = 906
-    hipErrorCapturedEvent = 907
-    hipErrorStreamCaptureWrongThread = 908
-    hipErrorGraphExecUpdateFailure = 910
-    hipErrorInvalidChannelDescriptor = 911
-    hipErrorInvalidTexture = 912
-    hipErrorUnknown = 999
-    hipErrorRuntimeMemory = 1052
-    hipErrorRuntimeOther = 1053
-    hipErrorInvalidClusterSize = 1054
-    hipErrorTbd = 1055
-end
-
-@checked function hipGetDevicePropertiesR0600(prop, deviceId)
-    @gcsafe_ccall(libamdhip64.hipGetDevicePropertiesR0600(prop::Ptr{hipDeviceProp_tR0600},
-                                                     deviceId::Cint)::hipError_t)
-end
-
-@checked function hipChooseDeviceR0600(device, prop)
-    @gcsafe_ccall(libamdhip64.hipChooseDeviceR0600(device::Ptr{Cint},
-                                              prop::Ptr{hipDeviceProp_tR0600})::hipError_t)
-end
-
-mutable struct ihipStream_t end
-
-const hipStream_t = Ptr{ihipStream_t}
-
-@cenum hipLaunchAttributeID::UInt32 begin
-    hipLaunchAttributeIgnore = 0
-    hipLaunchAttributeAccessPolicyWindow = 1
-    hipLaunchAttributeCooperative = 2
-    hipLaunchAttributeSynchronizationPolicy = 3
-    hipLaunchAttributeClusterDimension = 4
-    hipLaunchAttributeClusterSchedulingPolicyPreference = 5
-    hipLaunchAttributePriority = 8
-    hipLaunchAttributeMemSyncDomainMap = 9
-    hipLaunchAttributeMemSyncDomain = 10
-    hipLaunchAttributeMax = 11
-end
-
-struct hipLaunchAttributeValue
-    data::NTuple{64,UInt8}
-end
-
-function Base.getproperty(x::Ptr{hipLaunchAttributeValue}, f::Symbol)
-    f === :pad && return Ptr{NTuple{64,Cchar}}(x + 0)
-    f === :accessPolicyWindow && return Ptr{hipAccessPolicyWindow}(x + 0)
-    f === :cooperative && return Ptr{Cint}(x + 0)
-    f === :priority && return Ptr{Cint}(x + 0)
-    f === :syncPolicy && return Ptr{hipSynchronizationPolicy}(x + 0)
-    f === :memSyncDomainMap && return Ptr{hipLaunchMemSyncDomainMap}(x + 0)
-    f === :memSyncDomain && return Ptr{hipLaunchMemSyncDomain}(x + 0)
-    f === :clusterDim && return Ptr{var"##Ctag#241"}(x + 0)
-    f === :clusterSchedulingPolicyPreference &&
-        return Ptr{hipClusterSchedulingPolicy}(x + 0)
-    return getfield(x, f)
-end
-
-function Base.getproperty(x::hipLaunchAttributeValue, f::Symbol)
-    r = Ref{hipLaunchAttributeValue}(x)
-    ptr = Base.unsafe_convert(Ptr{hipLaunchAttributeValue}, r)
-    fptr = getproperty(ptr, f)
-    GC.@preserve r unsafe_load(fptr)
-end
-
-function Base.setproperty!(x::Ptr{hipLaunchAttributeValue}, f::Symbol, v)
-    return unsafe_store!(getproperty(x, f), v)
-end
-
-function Base.propertynames(x::hipLaunchAttributeValue, private::Bool=false)
-    return (:pad, :accessPolicyWindow, :cooperative, :priority, :syncPolicy,
-            :memSyncDomainMap, :memSyncDomain, :clusterDim,
-            :clusterSchedulingPolicyPreference, if private
-                fieldnames(typeof(x))
-            else
-                ()
-            end...)
-end
-
-struct hipLaunchAttribute_st
-    data::NTuple{72,UInt8}
-end
-
-function Base.getproperty(x::Ptr{hipLaunchAttribute_st}, f::Symbol)
-    f === :id && return Ptr{hipLaunchAttributeID}(x + 0)
-    f === :pad && return Ptr{NTuple{4,Cchar}}(x + 4)
-    f === :val && return Ptr{hipLaunchAttributeValue}(x + 8)
-    f === :value && return Ptr{hipLaunchAttributeValue}(x + 8)
-    return getfield(x, f)
-end
-
-function Base.getproperty(x::hipLaunchAttribute_st, f::Symbol)
-    r = Ref{hipLaunchAttribute_st}(x)
-    ptr = Base.unsafe_convert(Ptr{hipLaunchAttribute_st}, r)
-    fptr = getproperty(ptr, f)
-    GC.@preserve r unsafe_load(fptr)
-end
-
-function Base.setproperty!(x::Ptr{hipLaunchAttribute_st}, f::Symbol, v)
-    return unsafe_store!(getproperty(x, f), v)
-end
-
-function Base.propertynames(x::hipLaunchAttribute_st, private::Bool=false)
-    return (:id, :pad, :val, :value, if private
-                fieldnames(typeof(x))
-            else
-                ()
-            end...)
-end
-
-const hipLaunchAttribute = hipLaunchAttribute_st
-
-@cenum hipJitOption::UInt32 begin
-    hipJitOptionMaxRegisters = 0
-    hipJitOptionThreadsPerBlock = 1
-    hipJitOptionWallTime = 2
-    hipJitOptionInfoLogBuffer = 3
-    hipJitOptionInfoLogBufferSizeBytes = 4
-    hipJitOptionErrorLogBuffer = 5
-    hipJitOptionErrorLogBufferSizeBytes = 6
-    hipJitOptionOptimizationLevel = 7
-    hipJitOptionTargetFromContext = 8
-    hipJitOptionTarget = 9
-    hipJitOptionFallbackStrategy = 10
-    hipJitOptionGenerateDebugInfo = 11
-    hipJitOptionLogVerbose = 12
-    hipJitOptionGenerateLineInfo = 13
-    hipJitOptionCacheMode = 14
-    hipJitOptionSm3xOpt = 15
-    hipJitOptionFastCompile = 16
-    hipJitOptionGlobalSymbolNames = 17
-    hipJitOptionGlobalSymbolAddresses = 18
-    hipJitOptionGlobalSymbolCount = 19
-    hipJitOptionLto = 20
-    hipJitOptionFtz = 21
-    hipJitOptionPrecDiv = 22
-    hipJitOptionPrecSqrt = 23
-    hipJitOptionFma = 24
-    hipJitOptionPositionIndependentCode = 25
-    hipJitOptionMinCTAPerSM = 26
-    hipJitOptionMaxThreadsPerBlock = 27
-    hipJitOptionOverrideDirectiveValues = 28
-    hipJitOptionNumOptions = 29
-    hipJitOptionIRtoISAOptExt = 10000
-    hipJitOptionIRtoISAOptCountExt = 10001
-end
-
-@cenum hipJitInputType::UInt32 begin
-    hipJitInputCubin = 0
-    hipJitInputPtx = 1
-    hipJitInputFatBinary = 2
-    hipJitInputObject = 3
-    hipJitInputLibrary = 4
-    hipJitInputNvvm = 5
-    hipJitNumLegacyInputTypes = 6
-    hipJitInputLLVMBitcode = 100
-    hipJitInputLLVMBundledBitcode = 101
-    hipJitInputLLVMArchivesOfBundledBitcode = 102
-    hipJitInputSpirv = 103
-    hipJitNumInputTypes = 10
-end
-
-@cenum hipJitCacheMode::UInt32 begin
-    hipJitCacheOptionNone = 0
-    hipJitCacheOptionCG = 1
-    hipJitCacheOptionCA = 2
-end
-
-@cenum hipJitFallback::UInt32 begin
-    hipJitPreferPTX = 0
-    hipJitPreferBinary = 1
-end
-
-@cenum hipLibraryOption_e::UInt32 begin
-    hipLibraryHostUniversalFunctionAndDataTable = 0
-    hipLibraryBinaryIsPreserved = 1
-end
-
-const hipLibraryOption = hipLibraryOption_e
-
-@cenum var"##Ctag#232"::UInt32 begin
-    HIP_SUCCESS = 0
-    HIP_ERROR_INVALID_VALUE = 1
-    HIP_ERROR_NOT_INITIALIZED = 2
-    HIP_ERROR_LAUNCH_OUT_OF_RESOURCES = 3
-end
+const hipDeviceProp_tR0600 = hipDeviceProp_t
 
 @cenum hipMemoryType::UInt32 begin
     hipMemoryTypeUnregistered = 0
@@ -629,6 +628,11 @@ end
     hipDeviceAttributeHostNumaId = 92
     hipDeviceAttributeDmaBufSupported = 93
     hipDeviceAttributeGPUDirectRDMAWithHipVMMSupported = 94
+    hipDeviceAttributeHandleTypeFabricSupported = 95
+    hipDeviceAttributeHostAllocDmaBufSupported = 96
+    hipDeviceAttributeGPUDirectRDMASupported = 97
+    hipDeviceAttributeGPUDirectRDMAFlushWritesOptions = 98
+    hipDeviceAttributeGPUDirectRDMAWritesOrdering = 99
     hipDeviceAttributeCudaCompatibleEnd = 9999
     hipDeviceAttributeAmdSpecificBegin = 10000
     hipDeviceAttributeClockInstructionRate = 10000
@@ -653,6 +657,7 @@ end
     hipDeviceAttributeMaxAvailableVgprsPerThread = 10019
     hipDeviceAttributePciChipId = 10020
     hipDeviceAttributeExpertSchedMode = 10021
+    hipDeviceAttributeMaxDynDataPrefetchRegions = 10022
     hipDeviceAttributeAmdSpecificEnd = 19999
     hipDeviceAttributeVendorSpecificBegin = 20000
 end
@@ -679,6 +684,15 @@ end
     hipGPUDirectRDMAWritesOrderingNone = 0
     hipGPUDirectRDMAWritesOrderingOwner = 100
     hipGPUDirectRDMAWritesOrderingAllDevices = 200
+end
+
+@cenum hipFlushGPUDirectRDMAWritesTarget::UInt32 begin
+    hipFlushGPUDirectRDMAWritesTargetCurrentDevice = 0
+end
+
+@cenum hipFlushGPUDirectRDMAWritesScope::UInt32 begin
+    hipFlushGPUDirectRDMAWritesToOwner = 100
+    hipFlushGPUDirectRDMAWritesToAllDevices = 200
 end
 
 const hipDeviceptr_t = Ptr{Cvoid}
@@ -897,30 +911,30 @@ end
 
 const HIPresourceViewFormat = HIPresourceViewFormat_enum
 
-struct var"##Ctag#248"
+struct var"##Ctag#158"
     data::NTuple{56,UInt8}
 end
 
-function Base.getproperty(x::Ptr{var"##Ctag#248"}, f::Symbol)
-    f === :array && return Ptr{var"##Ctag#249"}(x + 0)
-    f === :mipmap && return Ptr{var"##Ctag#250"}(x + 0)
-    f === :linear && return Ptr{var"##Ctag#251"}(x + 0)
-    f === :pitch2D && return Ptr{var"##Ctag#252"}(x + 0)
+function Base.getproperty(x::Ptr{var"##Ctag#158"}, f::Symbol)
+    f === :array && return Ptr{var"##Ctag#159"}(x + 0)
+    f === :mipmap && return Ptr{var"##Ctag#160"}(x + 0)
+    f === :linear && return Ptr{var"##Ctag#161"}(x + 0)
+    f === :pitch2D && return Ptr{var"##Ctag#162"}(x + 0)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#248", f::Symbol)
-    r = Ref{var"##Ctag#248"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#248"}, r)
+function Base.getproperty(x::var"##Ctag#158", f::Symbol)
+    r = Ref{var"##Ctag#158"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#158"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#248"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#158"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-function Base.propertynames(x::var"##Ctag#248", private::Bool=false)
+function Base.propertynames(x::var"##Ctag#158", private::Bool=false)
     return (:array, :mipmap, :linear, :pitch2D, if private
                 fieldnames(typeof(x))
             else
@@ -934,7 +948,7 @@ end
 
 function Base.getproperty(x::Ptr{hipResourceDesc}, f::Symbol)
     f === :resType && return Ptr{hipResourceType}(x + 0)
-    f === :res && return Ptr{var"##Ctag#248"}(x + 8)
+    f === :res && return Ptr{var"##Ctag#158"}(x + 8)
     return getfield(x, f)
 end
 
@@ -957,31 +971,31 @@ function Base.propertynames(x::hipResourceDesc, private::Bool=false)
             end...)
 end
 
-struct var"##Ctag#255"
+struct var"##Ctag#165"
     data::NTuple{128,UInt8}
 end
 
-function Base.getproperty(x::Ptr{var"##Ctag#255"}, f::Symbol)
-    f === :array && return Ptr{var"##Ctag#256"}(x + 0)
-    f === :mipmap && return Ptr{var"##Ctag#257"}(x + 0)
-    f === :linear && return Ptr{var"##Ctag#258"}(x + 0)
-    f === :pitch2D && return Ptr{var"##Ctag#259"}(x + 0)
-    f === :reserved && return Ptr{var"##Ctag#260"}(x + 0)
+function Base.getproperty(x::Ptr{var"##Ctag#165"}, f::Symbol)
+    f === :array && return Ptr{var"##Ctag#166"}(x + 0)
+    f === :mipmap && return Ptr{var"##Ctag#167"}(x + 0)
+    f === :linear && return Ptr{var"##Ctag#168"}(x + 0)
+    f === :pitch2D && return Ptr{var"##Ctag#169"}(x + 0)
+    f === :reserved && return Ptr{var"##Ctag#170"}(x + 0)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#255", f::Symbol)
-    r = Ref{var"##Ctag#255"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#255"}, r)
+function Base.getproperty(x::var"##Ctag#165", f::Symbol)
+    r = Ref{var"##Ctag#165"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#165"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#255"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#165"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-function Base.propertynames(x::var"##Ctag#255", private::Bool=false)
+function Base.propertynames(x::var"##Ctag#165", private::Bool=false)
     return (:array, :mipmap, :linear, :pitch2D, :reserved, if private
                 fieldnames(typeof(x))
             else
@@ -995,7 +1009,7 @@ end
 
 function Base.getproperty(x::Ptr{HIP_RESOURCE_DESC_st}, f::Symbol)
     f === :resType && return Ptr{HIPresourcetype}(x + 0)
-    f === :res && return Ptr{var"##Ctag#255"}(x + 8)
+    f === :res && return Ptr{var"##Ctag#165"}(x + 8)
     f === :flags && return Ptr{Cuint}(x + 136)
     return getfield(x, f)
 end
@@ -1130,6 +1144,8 @@ end
     hipMemcpyFlagPreferOverlapWithCompute = 1
     hipMemcpyFlagExtPreferCE = 256
     hipMemcpyFlagExtOpSwap = 512
+    hipMemcpyFlagExtOpIndirectSrc = 1024
+    hipMemcpyFlagExtOpIndirectDst = 2048
 end
 
 @cenum hipMemcpySrcAccessOrder::UInt32 begin
@@ -1159,28 +1175,28 @@ struct hipOffset3D
     z::Csize_t
 end
 
-struct var"##Ctag#233"
+struct var"##Ctag#143"
     data::NTuple{32,UInt8}
 end
 
-function Base.getproperty(x::Ptr{var"##Ctag#233"}, f::Symbol)
-    f === :ptr && return Ptr{var"##Ctag#234"}(x + 0)
-    f === :array && return Ptr{var"##Ctag#235"}(x + 0)
+function Base.getproperty(x::Ptr{var"##Ctag#143"}, f::Symbol)
+    f === :ptr && return Ptr{var"##Ctag#144"}(x + 0)
+    f === :array && return Ptr{var"##Ctag#145"}(x + 0)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#233", f::Symbol)
-    r = Ref{var"##Ctag#233"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#233"}, r)
+function Base.getproperty(x::var"##Ctag#143", f::Symbol)
+    r = Ref{var"##Ctag#143"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#143"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#233"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#143"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-function Base.propertynames(x::var"##Ctag#233", private::Bool=false)
+function Base.propertynames(x::var"##Ctag#143", private::Bool=false)
     return (:ptr, :array, if private
                 fieldnames(typeof(x))
             else
@@ -1194,7 +1210,7 @@ end
 
 function Base.getproperty(x::Ptr{hipMemcpy3DOperand}, f::Symbol)
     f === :type && return Ptr{hipMemcpy3DOperandType}(x + 0)
-    f === :op && return Ptr{var"##Ctag#233"}(x + 8)
+    f === :op && return Ptr{var"##Ctag#143"}(x + 8)
     return getfield(x, f)
 end
 
@@ -1263,19 +1279,18 @@ end
 
 @checked function make_hipPitchedPtr(d, p, xsz, ysz)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_hipPitchedPtr(d::Ptr{Cvoid}, p::Csize_t, xsz::Csize_t,
-                                            ysz::Csize_t)::hipPitchedPtr)
+    @gcsafe_ccall libamdhip64.make_hipPitchedPtr(d::Ptr{Cvoid}, p::Csize_t, xsz::Csize_t,
+                                                 ysz::Csize_t)::hipPitchedPtr
 end
 
 @checked function make_hipPos(x, y, z)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_hipPos(x::Csize_t, y::Csize_t, z::Csize_t)::hipPos)
+    @gcsafe_ccall libamdhip64.make_hipPos(x::Csize_t, y::Csize_t, z::Csize_t)::hipPos
 end
 
 @checked function make_hipExtent(w, h, d)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_hipExtent(w::Csize_t, h::Csize_t,
-                                        d::Csize_t)::hipExtent)
+    @gcsafe_ccall libamdhip64.make_hipExtent(w::Csize_t, h::Csize_t, d::Csize_t)::hipExtent
 end
 
 @cenum hipFunction_attribute::UInt32 begin
@@ -1584,258 +1599,258 @@ end
 
 @checked function make_uchar1(x)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_uchar1(x::Cuchar)::uchar1)
+    @gcsafe_ccall libamdhip64.make_uchar1(x::Cuchar)::uchar1
 end
 
 @checked function make_uchar2(x, y)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_uchar2(x::Cuchar, y::Cuchar)::uchar2)
+    @gcsafe_ccall libamdhip64.make_uchar2(x::Cuchar, y::Cuchar)::uchar2
 end
 
 @checked function make_uchar3(x, y, z)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_uchar3(x::Cuchar, y::Cuchar, z::Cuchar)::uchar3)
+    @gcsafe_ccall libamdhip64.make_uchar3(x::Cuchar, y::Cuchar, z::Cuchar)::uchar3
 end
 
 @checked function make_uchar4(x, y, z, w)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_uchar4(x::Cuchar, y::Cuchar, z::Cuchar,
-                                     w::Cuchar)::uchar4)
+    @gcsafe_ccall libamdhip64.make_uchar4(x::Cuchar, y::Cuchar, z::Cuchar,
+                                          w::Cuchar)::uchar4
 end
 
 @checked function make_char1(x)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_char1(x::Int8)::char1)
+    @gcsafe_ccall libamdhip64.make_char1(x::Int8)::char1
 end
 
 @checked function make_char2(x, y)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_char2(x::Int8, y::Int8)::char2)
+    @gcsafe_ccall libamdhip64.make_char2(x::Int8, y::Int8)::char2
 end
 
 @checked function make_char3(x, y, z)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_char3(x::Int8, y::Int8, z::Int8)::char3)
+    @gcsafe_ccall libamdhip64.make_char3(x::Int8, y::Int8, z::Int8)::char3
 end
 
 @checked function make_char4(x, y, z, w)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_char4(x::Int8, y::Int8, z::Int8, w::Int8)::char4)
+    @gcsafe_ccall libamdhip64.make_char4(x::Int8, y::Int8, z::Int8, w::Int8)::char4
 end
 
 @checked function make_ushort1(x)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_ushort1(x::Cushort)::ushort1)
+    @gcsafe_ccall libamdhip64.make_ushort1(x::Cushort)::ushort1
 end
 
 @checked function make_ushort2(x, y)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_ushort2(x::Cushort, y::Cushort)::ushort2)
+    @gcsafe_ccall libamdhip64.make_ushort2(x::Cushort, y::Cushort)::ushort2
 end
 
 @checked function make_ushort3(x, y, z)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_ushort3(x::Cushort, y::Cushort, z::Cushort)::ushort3)
+    @gcsafe_ccall libamdhip64.make_ushort3(x::Cushort, y::Cushort, z::Cushort)::ushort3
 end
 
 @checked function make_ushort4(x, y, z, w)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_ushort4(x::Cushort, y::Cushort, z::Cushort,
-                                      w::Cushort)::ushort4)
+    @gcsafe_ccall libamdhip64.make_ushort4(x::Cushort, y::Cushort, z::Cushort,
+                                           w::Cushort)::ushort4
 end
 
 @checked function make_short1(x)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_short1(x::Cshort)::short1)
+    @gcsafe_ccall libamdhip64.make_short1(x::Cshort)::short1
 end
 
 @checked function make_short2(x, y)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_short2(x::Cshort, y::Cshort)::short2)
+    @gcsafe_ccall libamdhip64.make_short2(x::Cshort, y::Cshort)::short2
 end
 
 @checked function make_short3(x, y, z)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_short3(x::Cshort, y::Cshort, z::Cshort)::short3)
+    @gcsafe_ccall libamdhip64.make_short3(x::Cshort, y::Cshort, z::Cshort)::short3
 end
 
 @checked function make_short4(x, y, z, w)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_short4(x::Cshort, y::Cshort, z::Cshort,
-                                     w::Cshort)::short4)
+    @gcsafe_ccall libamdhip64.make_short4(x::Cshort, y::Cshort, z::Cshort,
+                                          w::Cshort)::short4
 end
 
 @checked function make_uint1(x)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_uint1(x::Cuint)::uint1)
+    @gcsafe_ccall libamdhip64.make_uint1(x::Cuint)::uint1
 end
 
 @checked function make_uint2(x, y)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_uint2(x::Cuint, y::Cuint)::uint2)
+    @gcsafe_ccall libamdhip64.make_uint2(x::Cuint, y::Cuint)::uint2
 end
 
 @checked function make_uint3(x, y, z)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_uint3(x::Cuint, y::Cuint, z::Cuint)::uint3)
+    @gcsafe_ccall libamdhip64.make_uint3(x::Cuint, y::Cuint, z::Cuint)::uint3
 end
 
 @checked function make_uint4(x, y, z, w)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_uint4(x::Cuint, y::Cuint, z::Cuint, w::Cuint)::uint4)
+    @gcsafe_ccall libamdhip64.make_uint4(x::Cuint, y::Cuint, z::Cuint, w::Cuint)::uint4
 end
 
 @checked function make_int1(x)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_int1(x::Cint)::int1)
+    @gcsafe_ccall libamdhip64.make_int1(x::Cint)::int1
 end
 
 @checked function make_int2(x, y)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_int2(x::Cint, y::Cint)::int2)
+    @gcsafe_ccall libamdhip64.make_int2(x::Cint, y::Cint)::int2
 end
 
 @checked function make_int3(x, y, z)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_int3(x::Cint, y::Cint, z::Cint)::int3)
+    @gcsafe_ccall libamdhip64.make_int3(x::Cint, y::Cint, z::Cint)::int3
 end
 
 @checked function make_int4(x, y, z, w)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_int4(x::Cint, y::Cint, z::Cint, w::Cint)::int4)
+    @gcsafe_ccall libamdhip64.make_int4(x::Cint, y::Cint, z::Cint, w::Cint)::int4
 end
 
 @checked function make_float1(x)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_float1(x::Cfloat)::float1)
+    @gcsafe_ccall libamdhip64.make_float1(x::Cfloat)::float1
 end
 
 @checked function make_float2(x, y)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_float2(x::Cfloat, y::Cfloat)::float2)
+    @gcsafe_ccall libamdhip64.make_float2(x::Cfloat, y::Cfloat)::float2
 end
 
 @checked function make_float3(x, y, z)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_float3(x::Cfloat, y::Cfloat, z::Cfloat)::float3)
+    @gcsafe_ccall libamdhip64.make_float3(x::Cfloat, y::Cfloat, z::Cfloat)::float3
 end
 
 @checked function make_float4(x, y, z, w)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_float4(x::Cfloat, y::Cfloat, z::Cfloat,
-                                     w::Cfloat)::float4)
+    @gcsafe_ccall libamdhip64.make_float4(x::Cfloat, y::Cfloat, z::Cfloat,
+                                          w::Cfloat)::float4
 end
 
 @checked function make_double1(x)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_double1(x::Cdouble)::double1)
+    @gcsafe_ccall libamdhip64.make_double1(x::Cdouble)::double1
 end
 
 @checked function make_double2(x, y)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_double2(x::Cdouble, y::Cdouble)::double2)
+    @gcsafe_ccall libamdhip64.make_double2(x::Cdouble, y::Cdouble)::double2
 end
 
 @checked function make_double3(x, y, z)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_double3(x::Cdouble, y::Cdouble, z::Cdouble)::double3)
+    @gcsafe_ccall libamdhip64.make_double3(x::Cdouble, y::Cdouble, z::Cdouble)::double3
 end
 
 @checked function make_double4(x, y, z, w)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_double4(x::Cdouble, y::Cdouble, z::Cdouble,
-                                      w::Cdouble)::double4)
+    @gcsafe_ccall libamdhip64.make_double4(x::Cdouble, y::Cdouble, z::Cdouble,
+                                           w::Cdouble)::double4
 end
 
 @checked function make_ulong1(x)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_ulong1(x::Culong)::ulong1)
+    @gcsafe_ccall libamdhip64.make_ulong1(x::Culong)::ulong1
 end
 
 @checked function make_ulong2(x, y)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_ulong2(x::Culong, y::Culong)::ulong2)
+    @gcsafe_ccall libamdhip64.make_ulong2(x::Culong, y::Culong)::ulong2
 end
 
 @checked function make_ulong3(x, y, z)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_ulong3(x::Culong, y::Culong, z::Culong)::ulong3)
+    @gcsafe_ccall libamdhip64.make_ulong3(x::Culong, y::Culong, z::Culong)::ulong3
 end
 
 @checked function make_ulong4(x, y, z, w)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_ulong4(x::Culong, y::Culong, z::Culong,
-                                     w::Culong)::ulong4)
+    @gcsafe_ccall libamdhip64.make_ulong4(x::Culong, y::Culong, z::Culong,
+                                          w::Culong)::ulong4
 end
 
 @checked function make_long1(x)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_long1(x::Clong)::long1)
+    @gcsafe_ccall libamdhip64.make_long1(x::Clong)::long1
 end
 
 @checked function make_long2(x, y)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_long2(x::Clong, y::Clong)::long2)
+    @gcsafe_ccall libamdhip64.make_long2(x::Clong, y::Clong)::long2
 end
 
 @checked function make_long3(x, y, z)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_long3(x::Clong, y::Clong, z::Clong)::long3)
+    @gcsafe_ccall libamdhip64.make_long3(x::Clong, y::Clong, z::Clong)::long3
 end
 
 @checked function make_long4(x, y, z, w)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_long4(x::Clong, y::Clong, z::Clong, w::Clong)::long4)
+    @gcsafe_ccall libamdhip64.make_long4(x::Clong, y::Clong, z::Clong, w::Clong)::long4
 end
 
 @checked function make_ulonglong1(x)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_ulonglong1(x::Culonglong)::ulonglong1)
+    @gcsafe_ccall libamdhip64.make_ulonglong1(x::Culonglong)::ulonglong1
 end
 
 @checked function make_ulonglong2(x, y)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_ulonglong2(x::Culonglong, y::Culonglong)::ulonglong2)
+    @gcsafe_ccall libamdhip64.make_ulonglong2(x::Culonglong, y::Culonglong)::ulonglong2
 end
 
 @checked function make_ulonglong3(x, y, z)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_ulonglong3(x::Culonglong, y::Culonglong,
-                                         z::Culonglong)::ulonglong3)
+    @gcsafe_ccall libamdhip64.make_ulonglong3(x::Culonglong, y::Culonglong,
+                                              z::Culonglong)::ulonglong3
 end
 
 @checked function make_ulonglong4(x, y, z, w)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_ulonglong4(x::Culonglong, y::Culonglong, z::Culonglong,
-                                         w::Culonglong)::ulonglong4)
+    @gcsafe_ccall libamdhip64.make_ulonglong4(x::Culonglong, y::Culonglong, z::Culonglong,
+                                              w::Culonglong)::ulonglong4
 end
 
 @checked function make_longlong1(x)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_longlong1(x::Clonglong)::longlong1)
+    @gcsafe_ccall libamdhip64.make_longlong1(x::Clonglong)::longlong1
 end
 
 @checked function make_longlong2(x, y)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_longlong2(x::Clonglong, y::Clonglong)::longlong2)
+    @gcsafe_ccall libamdhip64.make_longlong2(x::Clonglong, y::Clonglong)::longlong2
 end
 
 @checked function make_longlong3(x, y, z)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_longlong3(x::Clonglong, y::Clonglong,
-                                        z::Clonglong)::longlong3)
+    @gcsafe_ccall libamdhip64.make_longlong3(x::Clonglong, y::Clonglong,
+                                             z::Clonglong)::longlong3
 end
 
 @checked function make_longlong4(x, y, z, w)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.make_longlong4(x::Clonglong, y::Clonglong, z::Clonglong,
-                                        w::Clonglong)::longlong4)
+    @gcsafe_ccall libamdhip64.make_longlong4(x::Clonglong, y::Clonglong, z::Clonglong,
+                                             w::Clonglong)::longlong4
 end
 
 @checked function hipCreateChannelDesc(x, y, z, w, f)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipCreateChannelDesc(x::Cint, y::Cint, z::Cint, w::Cint,
-                                              f::hipChannelFormatKind)::hipChannelFormatDesc)
+    @gcsafe_ccall libamdhip64.hipCreateChannelDesc(x::Cint, y::Cint, z::Cint, w::Cint,
+                                                   f::hipChannelFormatKind)::hipChannelFormatDesc
 end
 
 mutable struct __hip_texture end
@@ -1907,6 +1922,198 @@ end
 mutable struct ihipCtx_t end
 
 const hipCtx_t = Ptr{ihipCtx_t}
+
+mutable struct ihipExecutionCtx_t end
+
+const hipExecutionCtx_t = Ptr{ihipExecutionCtx_t}
+
+mutable struct ihipDevResourceDesc_t end
+
+const hipDevResourceDesc_t = Ptr{ihipDevResourceDesc_t}
+
+@cenum hipDevResourceType::UInt32 begin
+    hipDevResourceTypeInvalid = 0
+    hipDevResourceTypeSm = 1
+    hipDevResourceTypeWorkqueueConfig = 1000
+    hipDevResourceTypeWorkqueue = 10000
+end
+
+@cenum hipDevSmResourceGroup_flags::UInt32 begin
+    hipDevSmResourceGroupDefault = 0
+    hipDevSmResourceGroupBackfill = 1
+end
+
+@cenum hipDevSmResourceSplitByCount_flags::UInt32 begin
+    hipDevSmResourceSplitIgnoreSmCoscheduling = 1
+    hipDevSmResourceSplitMaxPotentialClusterSize = 2
+end
+
+@cenum hipDevWorkqueueConfigScope::UInt32 begin
+    hipDevWorkqueueConfigScopeDeviceCtx = 0
+    hipDevWorkqueueConfigScopeGreenCtxBalanced = 1
+end
+
+struct hipDevSmResource
+    data::NTuple{16,UInt8}
+end
+
+function Base.getproperty(x::Ptr{hipDevSmResource}, f::Symbol)
+    f === :smCount && return Ptr{Cuint}(x + 0)
+    f === :minSmPartitionSize && return Ptr{Cuint}(x + 4)
+    f === :smCoscheduledAlignment && return Ptr{Cuint}(x + 8)
+    f === :flags && return Ptr{Cuint}(x + 12)
+    return getfield(x, f)
+end
+
+function Base.getproperty(x::hipDevSmResource, f::Symbol)
+    r = Ref{hipDevSmResource}(x)
+    ptr = Base.unsafe_convert(Ptr{hipDevSmResource}, r)
+    fptr = getproperty(ptr, f)
+    GC.@preserve r unsafe_load(fptr)
+end
+
+function Base.setproperty!(x::Ptr{hipDevSmResource}, f::Symbol, v)
+    return unsafe_store!(getproperty(x, f), v)
+end
+
+function Base.propertynames(x::hipDevSmResource, private::Bool=false)
+    return (:smCount, :minSmPartitionSize, :smCoscheduledAlignment, :flags,
+            if private
+                fieldnames(typeof(x))
+            else
+                ()
+            end...)
+end
+
+struct hipDevWorkqueueConfigResource
+    data::NTuple{12,UInt8}
+end
+
+function Base.getproperty(x::Ptr{hipDevWorkqueueConfigResource}, f::Symbol)
+    f === :device && return Ptr{Cint}(x + 0)
+    f === :wqConcurrencyLimit && return Ptr{Cuint}(x + 4)
+    f === :sharingScope && return Ptr{hipDevWorkqueueConfigScope}(x + 8)
+    return getfield(x, f)
+end
+
+function Base.getproperty(x::hipDevWorkqueueConfigResource, f::Symbol)
+    r = Ref{hipDevWorkqueueConfigResource}(x)
+    ptr = Base.unsafe_convert(Ptr{hipDevWorkqueueConfigResource}, r)
+    fptr = getproperty(ptr, f)
+    GC.@preserve r unsafe_load(fptr)
+end
+
+function Base.setproperty!(x::Ptr{hipDevWorkqueueConfigResource}, f::Symbol, v)
+    return unsafe_store!(getproperty(x, f), v)
+end
+
+function Base.propertynames(x::hipDevWorkqueueConfigResource, private::Bool=false)
+    return (:device, :wqConcurrencyLimit, :sharingScope, if private
+                fieldnames(typeof(x))
+            else
+                ()
+            end...)
+end
+
+struct hipDevWorkqueueResource
+    data::NTuple{40,UInt8}
+end
+
+function Base.getproperty(x::Ptr{hipDevWorkqueueResource}, f::Symbol)
+    f === :reserved && return Ptr{NTuple{40,Cuchar}}(x + 0)
+    return getfield(x, f)
+end
+
+function Base.getproperty(x::hipDevWorkqueueResource, f::Symbol)
+    r = Ref{hipDevWorkqueueResource}(x)
+    ptr = Base.unsafe_convert(Ptr{hipDevWorkqueueResource}, r)
+    fptr = getproperty(ptr, f)
+    GC.@preserve r unsafe_load(fptr)
+end
+
+function Base.setproperty!(x::Ptr{hipDevWorkqueueResource}, f::Symbol, v)
+    return unsafe_store!(getproperty(x, f), v)
+end
+
+function Base.propertynames(x::hipDevWorkqueueResource, private::Bool=false)
+    return (:reserved, if private
+                fieldnames(typeof(x))
+            else
+                ()
+            end...)
+end
+
+struct hipDevResource_st
+    data::NTuple{144,UInt8}
+end
+
+function Base.getproperty(x::Ptr{hipDevResource_st}, f::Symbol)
+    f === :type && return Ptr{hipDevResourceType}(x + 0)
+    f === :_internal_padding && return Ptr{NTuple{92,Cuchar}}(x + 4)
+    f === :sm && return Ptr{hipDevSmResource}(x + 96)
+    f === :wqConfig && return Ptr{hipDevWorkqueueConfigResource}(x + 96)
+    f === :wq && return Ptr{hipDevWorkqueueResource}(x + 96)
+    f === :_oversize && return Ptr{NTuple{40,Cuchar}}(x + 96)
+    f === :nextResource && return Ptr{Ptr{hipDevResource_st}}(x + 136)
+    return getfield(x, f)
+end
+
+function Base.getproperty(x::hipDevResource_st, f::Symbol)
+    r = Ref{hipDevResource_st}(x)
+    ptr = Base.unsafe_convert(Ptr{hipDevResource_st}, r)
+    fptr = getproperty(ptr, f)
+    GC.@preserve r unsafe_load(fptr)
+end
+
+function Base.setproperty!(x::Ptr{hipDevResource_st}, f::Symbol, v)
+    return unsafe_store!(getproperty(x, f), v)
+end
+
+function Base.propertynames(x::hipDevResource_st, private::Bool=false)
+    return (:type, :_internal_padding, :sm, :wqConfig, :wq, :_oversize, :nextResource,
+            if private
+                fieldnames(typeof(x))
+            else
+                ()
+            end...)
+end
+
+const hipDevResource = hipDevResource_st
+
+struct hipDevSmResourceGroupParams_st
+    data::NTuple{64,UInt8}
+end
+
+function Base.getproperty(x::Ptr{hipDevSmResourceGroupParams_st}, f::Symbol)
+    f === :smCount && return Ptr{Cuint}(x + 0)
+    f === :coscheduledSmCount && return Ptr{Cuint}(x + 4)
+    f === :preferredCoscheduledSmCount && return Ptr{Cuint}(x + 8)
+    f === :flags && return Ptr{Cuint}(x + 12)
+    f === :reserved && return Ptr{NTuple{12,Cuint}}(x + 16)
+    return getfield(x, f)
+end
+
+function Base.getproperty(x::hipDevSmResourceGroupParams_st, f::Symbol)
+    r = Ref{hipDevSmResourceGroupParams_st}(x)
+    ptr = Base.unsafe_convert(Ptr{hipDevSmResourceGroupParams_st}, r)
+    fptr = getproperty(ptr, f)
+    GC.@preserve r unsafe_load(fptr)
+end
+
+function Base.setproperty!(x::Ptr{hipDevSmResourceGroupParams_st}, f::Symbol, v)
+    return unsafe_store!(getproperty(x, f), v)
+end
+
+function Base.propertynames(x::hipDevSmResourceGroupParams_st, private::Bool=false)
+    return (:smCount, :coscheduledSmCount, :preferredCoscheduledSmCount, :flags, :reserved,
+            if private
+                fieldnames(typeof(x))
+            else
+                ()
+            end...)
+end
+
+const hipDevSmResourceGroupParams = hipDevSmResourceGroupParams_st
 
 const hipDevice_t = Cint
 
@@ -1982,6 +2189,36 @@ function Base.propertynames(x::hipIpcEventHandle_st, private::Bool=false)
 end
 
 const hipIpcEventHandle_t = hipIpcEventHandle_st
+
+struct hipMemFabricHandle_st
+    data::NTuple{64,UInt8}
+end
+
+function Base.getproperty(x::Ptr{hipMemFabricHandle_st}, f::Symbol)
+    f === :data && return Ptr{NTuple{64,Cuchar}}(x + 0)
+    return getfield(x, f)
+end
+
+function Base.getproperty(x::hipMemFabricHandle_st, f::Symbol)
+    r = Ref{hipMemFabricHandle_st}(x)
+    ptr = Base.unsafe_convert(Ptr{hipMemFabricHandle_st}, r)
+    fptr = getproperty(ptr, f)
+    GC.@preserve r unsafe_load(fptr)
+end
+
+function Base.setproperty!(x::Ptr{hipMemFabricHandle_st}, f::Symbol, v)
+    return unsafe_store!(getproperty(x, f), v)
+end
+
+function Base.propertynames(x::hipMemFabricHandle_st, private::Bool=false)
+    return (:data, if private
+                fieldnames(typeof(x))
+            else
+                ()
+            end...)
+end
+
+const hipMemFabricHandle_t = hipMemFabricHandle_st
 
 mutable struct ihipModule_t end
 
@@ -2221,6 +2458,7 @@ end
     hipMemHandleTypePosixFileDescriptor = 1
     hipMemHandleTypeWin32 = 2
     hipMemHandleTypeWin32Kmt = 4
+    hipMemHandleTypeFabric = 8
 end
 
 struct hipMemPoolProps
@@ -2429,29 +2667,29 @@ end
 
 const hipExternalMemoryHandleType = hipExternalMemoryHandleType_enum
 
-struct var"##Ctag#253"
+struct var"##Ctag#163"
     data::NTuple{16,UInt8}
 end
 
-function Base.getproperty(x::Ptr{var"##Ctag#253"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#163"}, f::Symbol)
     f === :fd && return Ptr{Cint}(x + 0)
-    f === :win32 && return Ptr{var"##Ctag#254"}(x + 0)
+    f === :win32 && return Ptr{var"##Ctag#164"}(x + 0)
     f === :nvSciBufObject && return Ptr{Ptr{Cvoid}}(x + 0)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#253", f::Symbol)
-    r = Ref{var"##Ctag#253"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#253"}, r)
+function Base.getproperty(x::var"##Ctag#163", f::Symbol)
+    r = Ref{var"##Ctag#163"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#163"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#253"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#163"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-function Base.propertynames(x::var"##Ctag#253", private::Bool=false)
+function Base.propertynames(x::var"##Ctag#163", private::Bool=false)
     return (:fd, :win32, :nvSciBufObject, if private
                 fieldnames(typeof(x))
             else
@@ -2465,7 +2703,7 @@ end
 
 function Base.getproperty(x::Ptr{hipExternalMemoryHandleDesc_st}, f::Symbol)
     f === :type && return Ptr{hipExternalMemoryHandleType}(x + 0)
-    f === :handle && return Ptr{var"##Ctag#253"}(x + 8)
+    f === :handle && return Ptr{var"##Ctag#163"}(x + 8)
     f === :size && return Ptr{Culonglong}(x + 24)
     f === :flags && return Ptr{Cuint}(x + 32)
     f === :reserved && return Ptr{NTuple{16,Cuint}}(x + 36)
@@ -2577,29 +2815,29 @@ end
 
 const hipExternalSemaphoreHandleType = hipExternalSemaphoreHandleType_enum
 
-struct var"##Ctag#246"
+struct var"##Ctag#156"
     data::NTuple{16,UInt8}
 end
 
-function Base.getproperty(x::Ptr{var"##Ctag#246"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#156"}, f::Symbol)
     f === :fd && return Ptr{Cint}(x + 0)
-    f === :win32 && return Ptr{var"##Ctag#247"}(x + 0)
+    f === :win32 && return Ptr{var"##Ctag#157"}(x + 0)
     f === :NvSciSyncObj && return Ptr{Ptr{Cvoid}}(x + 0)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#246", f::Symbol)
-    r = Ref{var"##Ctag#246"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#246"}, r)
+function Base.getproperty(x::var"##Ctag#156", f::Symbol)
+    r = Ref{var"##Ctag#156"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#156"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#246"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#156"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-function Base.propertynames(x::var"##Ctag#246", private::Bool=false)
+function Base.propertynames(x::var"##Ctag#156", private::Bool=false)
     return (:fd, :win32, :NvSciSyncObj, if private
                 fieldnames(typeof(x))
             else
@@ -2613,7 +2851,7 @@ end
 
 function Base.getproperty(x::Ptr{hipExternalSemaphoreHandleDesc_st}, f::Symbol)
     f === :type && return Ptr{hipExternalSemaphoreHandleType}(x + 0)
-    f === :handle && return Ptr{var"##Ctag#246"}(x + 8)
+    f === :handle && return Ptr{var"##Ctag#156"}(x + 8)
     f === :flags && return Ptr{Cuint}(x + 24)
     f === :reserved && return Ptr{NTuple{16,Cuint}}(x + 28)
     return getfield(x, f)
@@ -2642,47 +2880,47 @@ const hipExternalSemaphoreHandleDesc = hipExternalSemaphoreHandleDesc_st
 
 const hipExternalSemaphore_t = Ptr{Cvoid}
 
-struct var"##Ctag#243"
+struct var"##Ctag#153"
     value::Culonglong
 end
-function Base.getproperty(x::Ptr{var"##Ctag#243"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#153"}, f::Symbol)
     f === :value && return Ptr{Culonglong}(x + 0)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#243", f::Symbol)
-    r = Ref{var"##Ctag#243"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#243"}, r)
+function Base.getproperty(x::var"##Ctag#153", f::Symbol)
+    r = Ref{var"##Ctag#153"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#153"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#243"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#153"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-struct var"##Ctag#244"
+struct var"##Ctag#154"
     data::NTuple{8,UInt8}
 end
 
-function Base.getproperty(x::Ptr{var"##Ctag#244"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#154"}, f::Symbol)
     f === :fence && return Ptr{Ptr{Cvoid}}(x + 0)
     f === :reserved && return Ptr{Culonglong}(x + 0)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#244", f::Symbol)
-    r = Ref{var"##Ctag#244"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#244"}, r)
+function Base.getproperty(x::var"##Ctag#154", f::Symbol)
+    r = Ref{var"##Ctag#154"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#154"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#244"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#154"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-function Base.propertynames(x::var"##Ctag#244", private::Bool=false)
+function Base.propertynames(x::var"##Ctag#154", private::Bool=false)
     return (:fence, :reserved, if private
                 fieldnames(typeof(x))
             else
@@ -2690,49 +2928,49 @@ function Base.propertynames(x::var"##Ctag#244", private::Bool=false)
             end...)
 end
 
-struct var"##Ctag#245"
+struct var"##Ctag#155"
     key::Culonglong
 end
-function Base.getproperty(x::Ptr{var"##Ctag#245"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#155"}, f::Symbol)
     f === :key && return Ptr{Culonglong}(x + 0)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#245", f::Symbol)
-    r = Ref{var"##Ctag#245"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#245"}, r)
+function Base.getproperty(x::var"##Ctag#155", f::Symbol)
+    r = Ref{var"##Ctag#155"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#155"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#245"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#155"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-struct var"##Ctag#242"
+struct var"##Ctag#152"
     data::NTuple{72,UInt8}
 end
 
-function Base.getproperty(x::Ptr{var"##Ctag#242"}, f::Symbol)
-    f === :fence && return Ptr{var"##Ctag#243"}(x + 0)
-    f === :nvSciSync && return Ptr{var"##Ctag#244"}(x + 8)
-    f === :keyedMutex && return Ptr{var"##Ctag#245"}(x + 16)
+function Base.getproperty(x::Ptr{var"##Ctag#152"}, f::Symbol)
+    f === :fence && return Ptr{var"##Ctag#153"}(x + 0)
+    f === :nvSciSync && return Ptr{var"##Ctag#154"}(x + 8)
+    f === :keyedMutex && return Ptr{var"##Ctag#155"}(x + 16)
     f === :reserved && return Ptr{NTuple{12,Cuint}}(x + 24)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#242", f::Symbol)
-    r = Ref{var"##Ctag#242"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#242"}, r)
+function Base.getproperty(x::var"##Ctag#152", f::Symbol)
+    r = Ref{var"##Ctag#152"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#152"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#242"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#152"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-function Base.propertynames(x::var"##Ctag#242", private::Bool=false)
+function Base.propertynames(x::var"##Ctag#152", private::Bool=false)
     return (:fence, :nvSciSync, :keyedMutex, :reserved, if private
                 fieldnames(typeof(x))
             else
@@ -2772,47 +3010,47 @@ end
 
 const hipExternalSemaphoreSignalParams = hipExternalSemaphoreSignalParams_st
 
-struct var"##Ctag#263"
+struct var"##Ctag#173"
     value::Culonglong
 end
-function Base.getproperty(x::Ptr{var"##Ctag#263"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#173"}, f::Symbol)
     f === :value && return Ptr{Culonglong}(x + 0)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#263", f::Symbol)
-    r = Ref{var"##Ctag#263"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#263"}, r)
+function Base.getproperty(x::var"##Ctag#173", f::Symbol)
+    r = Ref{var"##Ctag#173"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#173"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#263"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#173"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-struct var"##Ctag#264"
+struct var"##Ctag#174"
     data::NTuple{8,UInt8}
 end
 
-function Base.getproperty(x::Ptr{var"##Ctag#264"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#174"}, f::Symbol)
     f === :fence && return Ptr{Ptr{Cvoid}}(x + 0)
     f === :reserved && return Ptr{Culonglong}(x + 0)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#264", f::Symbol)
-    r = Ref{var"##Ctag#264"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#264"}, r)
+function Base.getproperty(x::var"##Ctag#174", f::Symbol)
+    r = Ref{var"##Ctag#174"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#174"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#264"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#174"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-function Base.propertynames(x::var"##Ctag#264", private::Bool=false)
+function Base.propertynames(x::var"##Ctag#174", private::Bool=false)
     return (:fence, :reserved, if private
                 fieldnames(typeof(x))
             else
@@ -2820,51 +3058,51 @@ function Base.propertynames(x::var"##Ctag#264", private::Bool=false)
             end...)
 end
 
-struct var"##Ctag#265"
+struct var"##Ctag#175"
     key::Culonglong
     timeoutMs::Cuint
 end
-function Base.getproperty(x::Ptr{var"##Ctag#265"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#175"}, f::Symbol)
     f === :key && return Ptr{Culonglong}(x + 0)
     f === :timeoutMs && return Ptr{Cuint}(x + 8)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#265", f::Symbol)
-    r = Ref{var"##Ctag#265"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#265"}, r)
+function Base.getproperty(x::var"##Ctag#175", f::Symbol)
+    r = Ref{var"##Ctag#175"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#175"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#265"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#175"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-struct var"##Ctag#262"
+struct var"##Ctag#172"
     data::NTuple{72,UInt8}
 end
 
-function Base.getproperty(x::Ptr{var"##Ctag#262"}, f::Symbol)
-    f === :fence && return Ptr{var"##Ctag#263"}(x + 0)
-    f === :nvSciSync && return Ptr{var"##Ctag#264"}(x + 8)
-    f === :keyedMutex && return Ptr{var"##Ctag#265"}(x + 16)
+function Base.getproperty(x::Ptr{var"##Ctag#172"}, f::Symbol)
+    f === :fence && return Ptr{var"##Ctag#173"}(x + 0)
+    f === :nvSciSync && return Ptr{var"##Ctag#174"}(x + 8)
+    f === :keyedMutex && return Ptr{var"##Ctag#175"}(x + 16)
     f === :reserved && return Ptr{NTuple{10,Cuint}}(x + 32)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#262", f::Symbol)
-    r = Ref{var"##Ctag#262"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#262"}, r)
+function Base.getproperty(x::var"##Ctag#172", f::Symbol)
+    r = Ref{var"##Ctag#172"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#172"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#262"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#172"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-function Base.propertynames(x::var"##Ctag#262", private::Bool=false)
+function Base.propertynames(x::var"##Ctag#172", private::Bool=false)
     return (:fence, :nvSciSync, :keyedMutex, :reserved, if private
                 fieldnames(typeof(x))
             else
@@ -2906,7 +3144,7 @@ const hipExternalSemaphoreWaitParams = hipExternalSemaphoreWaitParams_st
 
 @checked function __hipGetPCH(pch, size)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.__hipGetPCH(pch::Ptr{Cstring}, size::Ptr{Cuint})::Cvoid)
+    @gcsafe_ccall libamdhip64.__hipGetPCH(pch::Ptr{Cstring}, size::Ptr{Cuint})::Cvoid
 end
 
 @cenum hipGraphicsRegisterFlags::UInt32 begin
@@ -2958,7 +3196,7 @@ const hipUserObject_t = Ptr{hipUserObject}
     hipGraphNodeTypeCount = 15
 end
 
-#  typedef void ( * hipHostFn_t ) ( void * userData )
+# typedef void ( * hipHostFn_t ) ( void * userData )
 const hipHostFn_t = Ptr{Cvoid}
 
 struct hipHostNodeParams
@@ -3177,6 +3415,72 @@ end
     hipClusterSchedulingPolicyLoadBalancing = 2
 end
 
+@cenum hipExtDynDataPrefetchTemporal::UInt32 begin
+    hipExtDynDataPrefetchTemporalRegular = 0
+    hipExtDynDataPrefetchTemporalHigh = 1
+end
+
+struct hipExtDynDataPrefetchRegion
+    data::NTuple{32,UInt8}
+end
+
+function Base.getproperty(x::Ptr{hipExtDynDataPrefetchRegion}, f::Symbol)
+    f === :address && return Ptr{Ptr{Cvoid}}(x + 0)
+    f === :stride && return Ptr{Csize_t}(x + 8)
+    f === :width && return Ptr{Csize_t}(x + 16)
+    f === :height && return Ptr{Csize_t}(x + 24)
+    return getfield(x, f)
+end
+
+function Base.getproperty(x::hipExtDynDataPrefetchRegion, f::Symbol)
+    r = Ref{hipExtDynDataPrefetchRegion}(x)
+    ptr = Base.unsafe_convert(Ptr{hipExtDynDataPrefetchRegion}, r)
+    fptr = getproperty(ptr, f)
+    GC.@preserve r unsafe_load(fptr)
+end
+
+function Base.setproperty!(x::Ptr{hipExtDynDataPrefetchRegion}, f::Symbol, v)
+    return unsafe_store!(getproperty(x, f), v)
+end
+
+function Base.propertynames(x::hipExtDynDataPrefetchRegion, private::Bool=false)
+    return (:address, :stride, :width, :height, if private
+                fieldnames(typeof(x))
+            else
+                ()
+            end...)
+end
+
+struct hipExtDynDataPrefetchConfig
+    data::NTuple{72,UInt8}
+end
+
+function Base.getproperty(x::Ptr{hipExtDynDataPrefetchConfig}, f::Symbol)
+    f === :numRegions && return Ptr{Cuint}(x + 0)
+    f === :temporal && return Ptr{hipExtDynDataPrefetchTemporal}(x + 4)
+    f === :regions && return Ptr{NTuple{2,hipExtDynDataPrefetchRegion}}(x + 8)
+    return getfield(x, f)
+end
+
+function Base.getproperty(x::hipExtDynDataPrefetchConfig, f::Symbol)
+    r = Ref{hipExtDynDataPrefetchConfig}(x)
+    ptr = Base.unsafe_convert(Ptr{hipExtDynDataPrefetchConfig}, r)
+    fptr = getproperty(ptr, f)
+    GC.@preserve r unsafe_load(fptr)
+end
+
+function Base.setproperty!(x::Ptr{hipExtDynDataPrefetchConfig}, f::Symbol, v)
+    return unsafe_store!(getproperty(x, f), v)
+end
+
+function Base.propertynames(x::hipExtDynDataPrefetchConfig, private::Bool=false)
+    return (:numRegions, :temporal, :regions, if private
+                fieldnames(typeof(x))
+            else
+                ()
+            end...)
+end
+
 @cenum hipGraphExecUpdateResult::UInt32 begin
     hipGraphExecUpdateSuccess = 0
     hipGraphExecUpdateError = 1
@@ -3279,26 +3583,26 @@ function Base.propertynames(x::hipGraphInstantiateParams, private::Bool=false)
             end...)
 end
 
-struct var"##Ctag#261"
+struct var"##Ctag#171"
     compressionType::Cuchar
     gpuDirectRDMACapable::Cuchar
     usage::Cushort
 end
-function Base.getproperty(x::Ptr{var"##Ctag#261"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#171"}, f::Symbol)
     f === :compressionType && return Ptr{Cuchar}(x + 0)
     f === :gpuDirectRDMACapable && return Ptr{Cuchar}(x + 1)
     f === :usage && return Ptr{Cushort}(x + 2)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#261", f::Symbol)
-    r = Ref{var"##Ctag#261"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#261"}, r)
+function Base.getproperty(x::var"##Ctag#171", f::Symbol)
+    r = Ref{var"##Ctag#171"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#171"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#261"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#171"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
@@ -3312,7 +3616,7 @@ function Base.getproperty(x::Ptr{hipMemAllocationProp}, f::Symbol)
     f === :requestedHandleTypes && return Ptr{hipMemAllocationHandleType}(x + 4)
     f === :location && return Ptr{hipMemLocation}(x + 8)
     f === :win32HandleMetaData && return Ptr{Ptr{Cvoid}}(x + 16)
-    f === :allocFlags && return Ptr{var"##Ctag#261"}(x + 24)
+    f === :allocFlags && return Ptr{var"##Ctag#171"}(x + 24)
     return getfield(x, f)
 end
 
@@ -3419,28 +3723,28 @@ end
     hipArraySparseSubresourceTypeMiptail = 1
 end
 
-struct var"##Ctag#236"
+struct var"##Ctag#146"
     data::NTuple{64,UInt8}
 end
 
-function Base.getproperty(x::Ptr{var"##Ctag#236"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#146"}, f::Symbol)
     f === :mipmap && return Ptr{hipMipmappedArray}(x + 0)
     f === :array && return Ptr{hipArray_t}(x + 0)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#236", f::Symbol)
-    r = Ref{var"##Ctag#236"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#236"}, r)
+function Base.getproperty(x::var"##Ctag#146", f::Symbol)
+    r = Ref{var"##Ctag#146"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#146"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#236"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#146"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-function Base.propertynames(x::var"##Ctag#236", private::Bool=false)
+function Base.propertynames(x::var"##Ctag#146", private::Bool=false)
     return (:mipmap, :array, if private
                 fieldnames(typeof(x))
             else
@@ -3448,28 +3752,28 @@ function Base.propertynames(x::var"##Ctag#236", private::Bool=false)
             end...)
 end
 
-struct var"##Ctag#237"
+struct var"##Ctag#147"
     data::NTuple{32,UInt8}
 end
 
-function Base.getproperty(x::Ptr{var"##Ctag#237"}, f::Symbol)
-    f === :sparseLevel && return Ptr{var"##Ctag#238"}(x + 0)
-    f === :miptail && return Ptr{var"##Ctag#239"}(x + 0)
+function Base.getproperty(x::Ptr{var"##Ctag#147"}, f::Symbol)
+    f === :sparseLevel && return Ptr{var"##Ctag#148"}(x + 0)
+    f === :miptail && return Ptr{var"##Ctag#149"}(x + 0)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#237", f::Symbol)
-    r = Ref{var"##Ctag#237"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#237"}, r)
+function Base.getproperty(x::var"##Ctag#147", f::Symbol)
+    r = Ref{var"##Ctag#147"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#147"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#237"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#147"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-function Base.propertynames(x::var"##Ctag#237", private::Bool=false)
+function Base.propertynames(x::var"##Ctag#147", private::Bool=false)
     return (:sparseLevel, :miptail, if private
                 fieldnames(typeof(x))
             else
@@ -3477,27 +3781,27 @@ function Base.propertynames(x::var"##Ctag#237", private::Bool=false)
             end...)
 end
 
-struct var"##Ctag#240"
+struct var"##Ctag#150"
     data::NTuple{8,UInt8}
 end
 
-function Base.getproperty(x::Ptr{var"##Ctag#240"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#150"}, f::Symbol)
     f === :memHandle && return Ptr{hipMemGenericAllocationHandle_t}(x + 0)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#240", f::Symbol)
-    r = Ref{var"##Ctag#240"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#240"}, r)
+function Base.getproperty(x::var"##Ctag#150", f::Symbol)
+    r = Ref{var"##Ctag#150"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#150"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#240"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#150"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-function Base.propertynames(x::var"##Ctag#240", private::Bool=false)
+function Base.propertynames(x::var"##Ctag#150", private::Bool=false)
     return (:memHandle, if private
                 fieldnames(typeof(x))
             else
@@ -3511,12 +3815,12 @@ end
 
 function Base.getproperty(x::Ptr{hipArrayMapInfo}, f::Symbol)
     f === :resourceType && return Ptr{hipResourceType}(x + 0)
-    f === :resource && return Ptr{var"##Ctag#236"}(x + 8)
+    f === :resource && return Ptr{var"##Ctag#146"}(x + 8)
     f === :subresourceType && return Ptr{hipArraySparseSubresourceType}(x + 72)
-    f === :subresource && return Ptr{var"##Ctag#237"}(x + 80)
+    f === :subresource && return Ptr{var"##Ctag#147"}(x + 80)
     f === :memOperationType && return Ptr{hipMemOperationType}(x + 112)
     f === :memHandleType && return Ptr{hipMemHandleType}(x + 116)
-    f === :memHandle && return Ptr{var"##Ctag#240"}(x + 120)
+    f === :memHandle && return Ptr{var"##Ctag#150"}(x + 120)
     f === :offset && return Ptr{Culonglong}(x + 128)
     f === :deviceBitMask && return Ptr{Cuint}(x + 136)
     f === :flags && return Ptr{Cuint}(x + 140)
@@ -3883,1832 +4187,2044 @@ end
 end
 
 @checked function hipInit(flags)
-    @gcsafe_ccall(libamdhip64.hipInit(flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipInit(flags::Cuint)::hipError_t
 end
 
 @checked function hipDriverGetVersion(driverVersion)
-    @gcsafe_ccall(libamdhip64.hipDriverGetVersion(driverVersion::Ptr{Cint})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDriverGetVersion(driverVersion::Ptr{Cint})::hipError_t
 end
 
 @checked function hipRuntimeGetVersion(runtimeVersion)
-    @gcsafe_ccall(libamdhip64.hipRuntimeGetVersion(runtimeVersion::Ptr{Cint})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipRuntimeGetVersion(runtimeVersion::Ptr{Cint})::hipError_t
 end
 
 @checked function hipDeviceGet(device, ordinal)
-    @gcsafe_ccall(libamdhip64.hipDeviceGet(device::Ptr{hipDevice_t},
-                                      ordinal::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceGet(device::Ptr{hipDevice_t},
+                                           ordinal::Cint)::hipError_t
 end
 
 @checked function hipDeviceComputeCapability(major, minor, device)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceComputeCapability(major::Ptr{Cint},
-                                                    minor::Ptr{Cint},
-                                                    device::hipDevice_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceComputeCapability(major::Ptr{Cint}, minor::Ptr{Cint},
+                                                         device::hipDevice_t)::hipError_t
 end
 
 @checked function hipDeviceGetName(name, len, device)
-    @gcsafe_ccall(libamdhip64.hipDeviceGetName(name::Cstring, len::Cint,
-                                          device::hipDevice_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceGetName(name::Cstring, len::Cint,
+                                               device::hipDevice_t)::hipError_t
 end
 
 @checked function hipDeviceGetUuid(uuid, device)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceGetUuid(uuid::Ptr{hipUUID},
-                                          device::hipDevice_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceGetUuid(uuid::Ptr{hipUUID},
+                                               device::hipDevice_t)::hipError_t
+end
+
+@checked function hipDeviceGetLuid(luid, deviceNodeMask, device)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipDeviceGetLuid(luid::Cstring, deviceNodeMask::Ptr{Cuint},
+                                               device::hipDevice_t)::hipError_t
 end
 
 @checked function hipDeviceGetP2PAttribute(value, attr, srcDevice, dstDevice)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceGetP2PAttribute(value::Ptr{Cint},
-                                                  attr::hipDeviceP2PAttr,
-                                                  srcDevice::Cint,
-                                                  dstDevice::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceGetP2PAttribute(value::Ptr{Cint},
+                                                       attr::hipDeviceP2PAttr,
+                                                       srcDevice::Cint,
+                                                       dstDevice::Cint)::hipError_t
 end
 
 @checked function hipDeviceGetPCIBusId(pciBusId, len, device)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceGetPCIBusId(pciBusId::Cstring, len::Cint,
-                                              device::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceGetPCIBusId(pciBusId::Cstring, len::Cint,
+                                                   device::Cint)::hipError_t
 end
 
 @checked function hipDeviceGetByPCIBusId(device, pciBusId)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceGetByPCIBusId(device::Ptr{Cint},
-                                                pciBusId::Cstring)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceGetByPCIBusId(device::Ptr{Cint},
+                                                     pciBusId::Cstring)::hipError_t
 end
 
 @checked function hipDeviceTotalMem(bytes, device)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceTotalMem(bytes::Ptr{Csize_t},
-                                           device::hipDevice_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceTotalMem(bytes::Ptr{Csize_t},
+                                                device::hipDevice_t)::hipError_t
 end
 
 @checked function hipDeviceSynchronize()
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceSynchronize()::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceSynchronize()::hipError_t
 end
 
 @checked function hipDeviceReset()
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceReset()::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceReset()::hipError_t
 end
 
 @checked function hipSetDevice(deviceId)
-    @gcsafe_ccall(libamdhip64.hipSetDevice(deviceId::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipSetDevice(deviceId::Cint)::hipError_t
 end
 
 @checked function hipSetValidDevices(device_arr, len)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipSetValidDevices(device_arr::Ptr{Cint},
-                                            len::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipSetValidDevices(device_arr::Ptr{Cint},
+                                                 len::Cint)::hipError_t
 end
 
 @checked function hipGetDevice(deviceId)
-    @gcsafe_ccall(libamdhip64.hipGetDevice(deviceId::Ptr{Cint})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGetDevice(deviceId::Ptr{Cint})::hipError_t
 end
 
 @checked function hipGetDeviceCount(count)
-    @gcsafe_ccall(libamdhip64.hipGetDeviceCount(count::Ptr{Cint})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGetDeviceCount(count::Ptr{Cint})::hipError_t
 end
 
 @checked function hipDeviceGetAttribute(pi, attr, deviceId)
-    @gcsafe_ccall(libamdhip64.hipDeviceGetAttribute(pi::Ptr{Cint},
-                                               attr::hipDeviceAttribute_t,
-                                               deviceId::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceGetAttribute(pi::Ptr{Cint},
+                                                    attr::hipDeviceAttribute_t,
+                                                    deviceId::Cint)::hipError_t
+end
+
+@checked function hipDeviceFlushGPUDirectRDMAWrites(target, scope)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipDeviceFlushGPUDirectRDMAWrites(target::hipFlushGPUDirectRDMAWritesTarget,
+                                                                scope::hipFlushGPUDirectRDMAWritesScope)::hipError_t
 end
 
 @checked function hipDeviceGetDefaultMemPool(mem_pool, device)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceGetDefaultMemPool(mem_pool::Ptr{hipMemPool_t},
-                                                    device::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceGetDefaultMemPool(mem_pool::Ptr{hipMemPool_t},
+                                                         device::Cint)::hipError_t
 end
 
 @checked function hipDeviceSetMemPool(device, mem_pool)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceSetMemPool(device::Cint,
-                                             mem_pool::hipMemPool_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceSetMemPool(device::Cint,
+                                                  mem_pool::hipMemPool_t)::hipError_t
 end
 
 @checked function hipDeviceGetMemPool(mem_pool, device)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceGetMemPool(mem_pool::Ptr{hipMemPool_t},
-                                             device::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceGetMemPool(mem_pool::Ptr{hipMemPool_t},
+                                                  device::Cint)::hipError_t
 end
+
+@checked function hipGetDevicePropertiesR0600(prop, deviceId)
+    @gcsafe_ccall libamdhip64.hipGetDevicePropertiesR0600(prop::Ptr{hipDeviceProp_tR0600},
+                                                          deviceId::Cint)::hipError_t
+end
+
+const hipGetDeviceProperties = hipGetDevicePropertiesR0600
 
 @checked function hipDeviceGetTexture1DLinearMaxWidth(max_width, desc, device)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceGetTexture1DLinearMaxWidth(max_width::Ptr{Csize_t},
-                                                             desc::Ptr{hipChannelFormatDesc},
-                                                             device::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceGetTexture1DLinearMaxWidth(max_width::Ptr{Csize_t},
+                                                                  desc::Ptr{hipChannelFormatDesc},
+                                                                  device::Cint)::hipError_t
 end
 
 @checked function hipDeviceSetCacheConfig(cacheConfig)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceSetCacheConfig(cacheConfig::hipFuncCache_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceSetCacheConfig(cacheConfig::hipFuncCache_t)::hipError_t
 end
 
 @checked function hipDeviceGetCacheConfig(cacheConfig)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceGetCacheConfig(cacheConfig::Ptr{hipFuncCache_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceGetCacheConfig(cacheConfig::Ptr{hipFuncCache_t})::hipError_t
 end
 
 @checked function hipDeviceGetLimit(pValue, limit)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceGetLimit(pValue::Ptr{Csize_t},
-                                           limit::hipLimit_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceGetLimit(pValue::Ptr{Csize_t},
+                                                limit::hipLimit_t)::hipError_t
 end
 
 @checked function hipDeviceSetLimit(limit, value)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceSetLimit(limit::hipLimit_t,
-                                           value::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceSetLimit(limit::hipLimit_t,
+                                                value::Csize_t)::hipError_t
 end
 
 @checked function hipDeviceGetSharedMemConfig(pConfig)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceGetSharedMemConfig(pConfig::Ptr{hipSharedMemConfig})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceGetSharedMemConfig(pConfig::Ptr{hipSharedMemConfig})::hipError_t
 end
 
 @checked function hipGetDeviceFlags(flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetDeviceFlags(flags::Ptr{Cuint})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGetDeviceFlags(flags::Ptr{Cuint})::hipError_t
 end
 
 @checked function hipDeviceSetSharedMemConfig(config)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceSetSharedMemConfig(config::hipSharedMemConfig)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceSetSharedMemConfig(config::hipSharedMemConfig)::hipError_t
 end
 
 @checked function hipSetDeviceFlags(flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipSetDeviceFlags(flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipSetDeviceFlags(flags::Cuint)::hipError_t
+end
+
+@checked function hipChooseDeviceR0600(device, prop)
+    @gcsafe_ccall libamdhip64.hipChooseDeviceR0600(device::Ptr{Cint},
+                                                   prop::Ptr{hipDeviceProp_tR0600})::hipError_t
+end
+
+const hipChooseDevice = hipChooseDeviceR0600
+
+@checked function hipInitDevice(device, deviceFlags, flags)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipInitDevice(device::Cint, deviceFlags::Cuint,
+                                            flags::Cuint)::hipError_t
 end
 
 @checked function hipExtGetLinkTypeAndHopCount(device1, device2, linktype, hopcount)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipExtGetLinkTypeAndHopCount(device1::Cint, device2::Cint,
-                                                      linktype::Ptr{UInt32},
-                                                      hopcount::Ptr{UInt32})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipExtGetLinkTypeAndHopCount(device1::Cint, device2::Cint,
+                                                           linktype::Ptr{UInt32},
+                                                           hopcount::Ptr{UInt32})::hipError_t
 end
 
 @checked function hipIpcGetMemHandle(handle, devPtr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipIpcGetMemHandle(handle::Ptr{hipIpcMemHandle_t},
-                                            devPtr::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipIpcGetMemHandle(handle::Ptr{hipIpcMemHandle_t},
+                                                 devPtr::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipIpcOpenMemHandle(devPtr, handle, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipIpcOpenMemHandle(devPtr::Ptr{Ptr{Cvoid}},
-                                             handle::hipIpcMemHandle_t,
-                                             flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipIpcOpenMemHandle(devPtr::Ptr{Ptr{Cvoid}},
+                                                  handle::hipIpcMemHandle_t,
+                                                  flags::Cuint)::hipError_t
 end
 
 @checked function hipIpcCloseMemHandle(devPtr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipIpcCloseMemHandle(devPtr::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipIpcCloseMemHandle(devPtr::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipIpcGetEventHandle(handle, event)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipIpcGetEventHandle(handle::Ptr{hipIpcEventHandle_t},
-                                              event::hipEvent_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipIpcGetEventHandle(handle::Ptr{hipIpcEventHandle_t},
+                                                   event::hipEvent_t)::hipError_t
 end
 
 @checked function hipIpcOpenEventHandle(event, handle)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipIpcOpenEventHandle(event::Ptr{hipEvent_t},
-                                               handle::hipIpcEventHandle_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipIpcOpenEventHandle(event::Ptr{hipEvent_t},
+                                                    handle::hipIpcEventHandle_t)::hipError_t
 end
 
 @checked function hipFuncSetAttribute(func, attr, value)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipFuncSetAttribute(func::Ptr{Cvoid},
-                                             attr::hipFuncAttribute,
-                                             value::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipFuncSetAttribute(func::Ptr{Cvoid}, attr::hipFuncAttribute,
+                                                  value::Cint)::hipError_t
 end
 
 @checked function hipKernelSetAttribute(attrib, value, kernel, dev)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipKernelSetAttribute(attrib::hipFunction_attribute,
-                                               value::Cint, kernel::hipKernel_t,
-                                               dev::hipDevice_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipKernelSetAttribute(attrib::hipFunction_attribute,
+                                                    value::Cint, kernel::hipKernel_t,
+                                                    dev::hipDevice_t)::hipError_t
+end
+
+@checked function hipKernelSetAttributeForDevice(kernel, attr, value, device)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipKernelSetAttributeForDevice(kernel::hipKernel_t,
+                                                             attr::hipFuncAttribute,
+                                                             value::Cint,
+                                                             device::Cint)::hipError_t
 end
 
 @checked function hipKernelGetFunction(pFunc, kernel)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipKernelGetFunction(pFunc::Ptr{hipFunction_t},
-                                              kernel::hipKernel_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipKernelGetFunction(pFunc::Ptr{hipFunction_t},
+                                                   kernel::hipKernel_t)::hipError_t
 end
 
 @checked function hipFuncSetCacheConfig(func, config)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipFuncSetCacheConfig(func::Ptr{Cvoid},
-                                               config::hipFuncCache_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipFuncSetCacheConfig(func::Ptr{Cvoid},
+                                                    config::hipFuncCache_t)::hipError_t
 end
 
 @checked function hipFuncSetSharedMemConfig(func, config)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipFuncSetSharedMemConfig(func::Ptr{Cvoid},
-                                                   config::hipSharedMemConfig)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipFuncSetSharedMemConfig(func::Ptr{Cvoid},
+                                                        config::hipSharedMemConfig)::hipError_t
 end
 
 @checked function hipGetLastError()
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetLastError()::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGetLastError()::hipError_t
 end
 
 @checked function hipExtGetLastError()
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipExtGetLastError()::hipError_t)
+    @gcsafe_ccall libamdhip64.hipExtGetLastError()::hipError_t
 end
 
 @checked function hipPeekAtLastError()
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipPeekAtLastError()::hipError_t)
+    @gcsafe_ccall libamdhip64.hipPeekAtLastError()::hipError_t
 end
 
 @checked function hipGetErrorName(hip_error)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetErrorName(hip_error::hipError_t)::Cstring)
+    @gcsafe_ccall libamdhip64.hipGetErrorName(hip_error::hipError_t)::Cstring
 end
 
 @checked function hipGetErrorString(hipError)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetErrorString(hipError::hipError_t)::Cstring)
+    @gcsafe_ccall libamdhip64.hipGetErrorString(hipError::hipError_t)::Cstring
 end
 
 @checked function hipDrvGetErrorName(hipError, errorString)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDrvGetErrorName(hipError::hipError_t,
-                                            errorString::Ptr{Cstring})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDrvGetErrorName(hipError::hipError_t,
+                                                 errorString::Ptr{Cstring})::hipError_t
 end
 
 @checked function hipDrvGetErrorString(hipError, errorString)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDrvGetErrorString(hipError::hipError_t,
-                                              errorString::Ptr{Cstring})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDrvGetErrorString(hipError::hipError_t,
+                                                   errorString::Ptr{Cstring})::hipError_t
 end
 
 @checked function hipStreamCreate(stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamCreate(stream::Ptr{hipStream_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamCreate(stream::Ptr{hipStream_t})::hipError_t
 end
 
 @checked function hipStreamCreateWithFlags(stream, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamCreateWithFlags(stream::Ptr{hipStream_t},
-                                                  flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamCreateWithFlags(stream::Ptr{hipStream_t},
+                                                       flags::Cuint)::hipError_t
 end
 
 @checked function hipStreamCreateWithPriority(stream, flags, priority)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamCreateWithPriority(stream::Ptr{hipStream_t},
-                                                     flags::Cuint,
-                                                     priority::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamCreateWithPriority(stream::Ptr{hipStream_t},
+                                                          flags::Cuint,
+                                                          priority::Cint)::hipError_t
 end
 
 @checked function hipDeviceGetStreamPriorityRange(leastPriority, greatestPriority)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceGetStreamPriorityRange(leastPriority::Ptr{Cint},
-                                                         greatestPriority::Ptr{Cint})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceGetStreamPriorityRange(leastPriority::Ptr{Cint},
+                                                              greatestPriority::Ptr{Cint})::hipError_t
 end
 
 @checked function hipStreamDestroy(stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamDestroy(stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamDestroy(stream::hipStream_t)::hipError_t
 end
 
 @checked function hipStreamQuery(stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamQuery(stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamQuery(stream::hipStream_t)::hipError_t
 end
 
 @checked function hipStreamSynchronize(stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamSynchronize(stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamSynchronize(stream::hipStream_t)::hipError_t
 end
 
 @checked function hipStreamWaitEvent(stream, event, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamWaitEvent(stream::hipStream_t, event::hipEvent_t,
-                                            flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamWaitEvent(stream::hipStream_t, event::hipEvent_t,
+                                                 flags::Cuint)::hipError_t
 end
 
 @checked function hipStreamGetFlags(stream, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamGetFlags(stream::hipStream_t,
-                                           flags::Ptr{Cuint})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamGetFlags(stream::hipStream_t,
+                                                flags::Ptr{Cuint})::hipError_t
 end
 
 @checked function hipStreamGetId(stream, streamId)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamGetId(stream::hipStream_t,
-                                        streamId::Ptr{Culonglong})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamGetId(stream::hipStream_t,
+                                             streamId::Ptr{Culonglong})::hipError_t
 end
 
 @checked function hipStreamGetPriority(stream, priority)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamGetPriority(stream::hipStream_t,
-                                              priority::Ptr{Cint})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamGetPriority(stream::hipStream_t,
+                                                   priority::Ptr{Cint})::hipError_t
 end
 
 @checked function hipStreamGetDevice(stream, device)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamGetDevice(stream::hipStream_t,
-                                            device::Ptr{hipDevice_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamGetDevice(stream::hipStream_t,
+                                                 device::Ptr{hipDevice_t})::hipError_t
 end
 
 @checked function hipExtStreamCreateWithCUMask(stream, cuMaskSize, cuMask)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipExtStreamCreateWithCUMask(stream::Ptr{hipStream_t},
-                                                      cuMaskSize::UInt32,
-                                                      cuMask::Ptr{UInt32})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipExtStreamCreateWithCUMask(stream::Ptr{hipStream_t},
+                                                           cuMaskSize::UInt32,
+                                                           cuMask::Ptr{UInt32})::hipError_t
 end
 
 @checked function hipExtStreamGetCUMask(stream, cuMaskSize, cuMask)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipExtStreamGetCUMask(stream::hipStream_t,
-                                               cuMaskSize::UInt32,
-                                               cuMask::Ptr{UInt32})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipExtStreamGetCUMask(stream::hipStream_t, cuMaskSize::UInt32,
+                                                    cuMask::Ptr{UInt32})::hipError_t
 end
 
-#  typedef void ( * hipStreamCallback_t ) ( hipStream_t stream , hipError_t status , void * userData )
+# typedef void ( * hipStreamCallback_t ) ( hipStream_t stream , hipError_t status , void * userData )
 const hipStreamCallback_t = Ptr{Cvoid}
 
 @checked function hipStreamAddCallback(stream, callback, userData, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamAddCallback(stream::hipStream_t,
-                                              callback::hipStreamCallback_t,
-                                              userData::Ptr{Cvoid},
-                                              flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamAddCallback(stream::hipStream_t,
+                                                   callback::hipStreamCallback_t,
+                                                   userData::Ptr{Cvoid},
+                                                   flags::Cuint)::hipError_t
 end
 
 @checked function hipStreamSetAttribute(stream, attr, value)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamSetAttribute(stream::hipStream_t,
-                                               attr::hipLaunchAttributeID,
-                                               value::Ptr{hipLaunchAttributeValue})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamSetAttribute(stream::hipStream_t,
+                                                    attr::hipLaunchAttributeID,
+                                                    value::Ptr{hipLaunchAttributeValue})::hipError_t
 end
 
 @checked function hipStreamGetAttribute(stream, attr, value_out)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamGetAttribute(stream::hipStream_t,
-                                               attr::hipLaunchAttributeID,
-                                               value_out::Ptr{hipLaunchAttributeValue})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamGetAttribute(stream::hipStream_t,
+                                                    attr::hipLaunchAttributeID,
+                                                    value_out::Ptr{hipLaunchAttributeValue})::hipError_t
 end
 
 @checked function hipStreamCopyAttributes(dst, src)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamCopyAttributes(dst::hipStream_t,
-                                                 src::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamCopyAttributes(dst::hipStream_t,
+                                                      src::hipStream_t)::hipError_t
 end
 
 @checked function hipStreamWaitValue32(stream, ptr, value, flags, mask)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamWaitValue32(stream::hipStream_t, ptr::Ptr{Cvoid},
-                                              value::UInt32, flags::Cuint,
-                                              mask::UInt32)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamWaitValue32(stream::hipStream_t, ptr::Ptr{Cvoid},
+                                                   value::UInt32, flags::Cuint,
+                                                   mask::UInt32)::hipError_t
 end
 
 @checked function hipStreamWaitValue64(stream, ptr, value, flags, mask)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamWaitValue64(stream::hipStream_t, ptr::Ptr{Cvoid},
-                                              value::UInt64, flags::Cuint,
-                                              mask::UInt64)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamWaitValue64(stream::hipStream_t, ptr::Ptr{Cvoid},
+                                                   value::UInt64, flags::Cuint,
+                                                   mask::UInt64)::hipError_t
 end
 
 @checked function hipStreamWriteValue32(stream, ptr, value, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamWriteValue32(stream::hipStream_t, ptr::Ptr{Cvoid},
-                                               value::UInt32,
-                                               flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamWriteValue32(stream::hipStream_t, ptr::Ptr{Cvoid},
+                                                    value::UInt32, flags::Cuint)::hipError_t
 end
 
 @checked function hipStreamWriteValue64(stream, ptr, value, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamWriteValue64(stream::hipStream_t, ptr::Ptr{Cvoid},
-                                               value::UInt64,
-                                               flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamWriteValue64(stream::hipStream_t, ptr::Ptr{Cvoid},
+                                                    value::UInt64, flags::Cuint)::hipError_t
 end
 
 @checked function hipStreamBatchMemOp(stream, count, paramArray, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamBatchMemOp(stream::hipStream_t, count::Cuint,
-                                             paramArray::Ptr{hipStreamBatchMemOpParams},
-                                             flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamBatchMemOp(stream::hipStream_t, count::Cuint,
+                                                  paramArray::Ptr{hipStreamBatchMemOpParams},
+                                                  flags::Cuint)::hipError_t
 end
 
-@checked function hipGraphAddBatchMemOpNode(phGraphNode, hGraph, dependencies, numDependencies,
-                                            nodeParams)
+@checked function hipGraphAddBatchMemOpNode(phGraphNode, hGraph, dependencies,
+                                            numDependencies, nodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphAddBatchMemOpNode(phGraphNode::Ptr{hipGraphNode_t},
-                                                   hGraph::hipGraph_t,
-                                                   dependencies::Ptr{hipGraphNode_t},
-                                                   numDependencies::Csize_t,
-                                                   nodeParams::Ptr{hipBatchMemOpNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphAddBatchMemOpNode(phGraphNode::Ptr{hipGraphNode_t},
+                                                        hGraph::hipGraph_t,
+                                                        dependencies::Ptr{hipGraphNode_t},
+                                                        numDependencies::Csize_t,
+                                                        nodeParams::Ptr{hipBatchMemOpNodeParams})::hipError_t
 end
 
 @checked function hipGraphBatchMemOpNodeGetParams(hNode, nodeParams_out)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphBatchMemOpNodeGetParams(hNode::hipGraphNode_t,
-                                                         nodeParams_out::Ptr{hipBatchMemOpNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphBatchMemOpNodeGetParams(hNode::hipGraphNode_t,
+                                                              nodeParams_out::Ptr{hipBatchMemOpNodeParams})::hipError_t
 end
 
 @checked function hipGraphBatchMemOpNodeSetParams(hNode, nodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphBatchMemOpNodeSetParams(hNode::hipGraphNode_t,
-                                                         nodeParams::Ptr{hipBatchMemOpNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphBatchMemOpNodeSetParams(hNode::hipGraphNode_t,
+                                                              nodeParams::Ptr{hipBatchMemOpNodeParams})::hipError_t
 end
 
 @checked function hipGraphExecBatchMemOpNodeSetParams(hGraphExec, hNode, nodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExecBatchMemOpNodeSetParams(hGraphExec::hipGraphExec_t,
-                                                             hNode::hipGraphNode_t,
-                                                             nodeParams::Ptr{hipBatchMemOpNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExecBatchMemOpNodeSetParams(hGraphExec::hipGraphExec_t,
+                                                                  hNode::hipGraphNode_t,
+                                                                  nodeParams::Ptr{hipBatchMemOpNodeParams})::hipError_t
 end
 
 @checked function hipEventCreateWithFlags(event, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipEventCreateWithFlags(event::Ptr{hipEvent_t},
-                                                 flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipEventCreateWithFlags(event::Ptr{hipEvent_t},
+                                                      flags::Cuint)::hipError_t
 end
 
 @checked function hipEventCreate(event)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipEventCreate(event::Ptr{hipEvent_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipEventCreate(event::Ptr{hipEvent_t})::hipError_t
 end
 
 @checked function hipEventRecordWithFlags(event, stream, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipEventRecordWithFlags(event::hipEvent_t,
-                                                 stream::hipStream_t,
-                                                 flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipEventRecordWithFlags(event::hipEvent_t,
+                                                      stream::hipStream_t,
+                                                      flags::Cuint)::hipError_t
 end
 
 @checked function hipEventRecord(event, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipEventRecord(event::hipEvent_t,
-                                        stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipEventRecord(event::hipEvent_t,
+                                             stream::hipStream_t)::hipError_t
 end
 
 @checked function hipEventDestroy(event)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipEventDestroy(event::hipEvent_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipEventDestroy(event::hipEvent_t)::hipError_t
 end
 
 @checked function hipEventSynchronize(event)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipEventSynchronize(event::hipEvent_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipEventSynchronize(event::hipEvent_t)::hipError_t
 end
 
 @checked function hipEventElapsedTime(ms, start, stop)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipEventElapsedTime(ms::Ptr{Cfloat}, start::hipEvent_t,
-                                             stop::hipEvent_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipEventElapsedTime(ms::Ptr{Cfloat}, start::hipEvent_t,
+                                                  stop::hipEvent_t)::hipError_t
 end
 
 @checked function hipEventQuery(event)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipEventQuery(event::hipEvent_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipEventQuery(event::hipEvent_t)::hipError_t
 end
 
 @checked function hipPointerSetAttribute(value, attribute, ptr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipPointerSetAttribute(value::Ptr{Cvoid},
-                                                attribute::hipPointer_attribute,
-                                                ptr::hipDeviceptr_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipPointerSetAttribute(value::Ptr{Cvoid},
+                                                     attribute::hipPointer_attribute,
+                                                     ptr::hipDeviceptr_t)::hipError_t
 end
 
 @checked function hipPointerGetAttributes(attributes, ptr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipPointerGetAttributes(attributes::Ptr{hipPointerAttribute_t},
-                                                 ptr::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipPointerGetAttributes(attributes::Ptr{hipPointerAttribute_t},
+                                                      ptr::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipPointerGetAttribute(data, attribute, ptr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipPointerGetAttribute(data::Ptr{Cvoid},
-                                                attribute::hipPointer_attribute,
-                                                ptr::hipDeviceptr_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipPointerGetAttribute(data::Ptr{Cvoid},
+                                                     attribute::hipPointer_attribute,
+                                                     ptr::hipDeviceptr_t)::hipError_t
 end
 
 @checked function hipDrvPointerGetAttributes(numAttributes, attributes, data, ptr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDrvPointerGetAttributes(numAttributes::Cuint,
-                                                    attributes::Ptr{hipPointer_attribute},
-                                                    data::Ptr{Ptr{Cvoid}},
-                                                    ptr::hipDeviceptr_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDrvPointerGetAttributes(numAttributes::Cuint,
+                                                         attributes::Ptr{hipPointer_attribute},
+                                                         data::Ptr{Ptr{Cvoid}},
+                                                         ptr::hipDeviceptr_t)::hipError_t
 end
 
 @checked function hipImportExternalSemaphore(extSem_out, semHandleDesc)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipImportExternalSemaphore(extSem_out::Ptr{hipExternalSemaphore_t},
-                                                    semHandleDesc::Ptr{hipExternalSemaphoreHandleDesc})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipImportExternalSemaphore(extSem_out::Ptr{hipExternalSemaphore_t},
+                                                         semHandleDesc::Ptr{hipExternalSemaphoreHandleDesc})::hipError_t
 end
 
-@checked function hipSignalExternalSemaphoresAsync(extSemArray, paramsArray, numExtSems, stream)
+@checked function hipSignalExternalSemaphoresAsync(extSemArray, paramsArray, numExtSems,
+                                                   stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipSignalExternalSemaphoresAsync(extSemArray::Ptr{hipExternalSemaphore_t},
-                                                          paramsArray::Ptr{hipExternalSemaphoreSignalParams},
-                                                          numExtSems::Cuint,
-                                                          stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipSignalExternalSemaphoresAsync(extSemArray::Ptr{hipExternalSemaphore_t},
+                                                               paramsArray::Ptr{hipExternalSemaphoreSignalParams},
+                                                               numExtSems::Cuint,
+                                                               stream::hipStream_t)::hipError_t
 end
 
-@checked function hipWaitExternalSemaphoresAsync(extSemArray, paramsArray, numExtSems, stream)
+@checked function hipWaitExternalSemaphoresAsync(extSemArray, paramsArray, numExtSems,
+                                                 stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipWaitExternalSemaphoresAsync(extSemArray::Ptr{hipExternalSemaphore_t},
-                                                        paramsArray::Ptr{hipExternalSemaphoreWaitParams},
-                                                        numExtSems::Cuint,
-                                                        stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipWaitExternalSemaphoresAsync(extSemArray::Ptr{hipExternalSemaphore_t},
+                                                             paramsArray::Ptr{hipExternalSemaphoreWaitParams},
+                                                             numExtSems::Cuint,
+                                                             stream::hipStream_t)::hipError_t
 end
 
 @checked function hipDestroyExternalSemaphore(extSem)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDestroyExternalSemaphore(extSem::hipExternalSemaphore_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDestroyExternalSemaphore(extSem::hipExternalSemaphore_t)::hipError_t
 end
 
 @checked function hipImportExternalMemory(extMem_out, memHandleDesc)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipImportExternalMemory(extMem_out::Ptr{hipExternalMemory_t},
-                                                 memHandleDesc::Ptr{hipExternalMemoryHandleDesc})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipImportExternalMemory(extMem_out::Ptr{hipExternalMemory_t},
+                                                      memHandleDesc::Ptr{hipExternalMemoryHandleDesc})::hipError_t
 end
 
 @checked function hipExternalMemoryGetMappedBuffer(devPtr, extMem, bufferDesc)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipExternalMemoryGetMappedBuffer(devPtr::Ptr{Ptr{Cvoid}},
-                                                          extMem::hipExternalMemory_t,
-                                                          bufferDesc::Ptr{hipExternalMemoryBufferDesc})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipExternalMemoryGetMappedBuffer(devPtr::Ptr{Ptr{Cvoid}},
+                                                               extMem::hipExternalMemory_t,
+                                                               bufferDesc::Ptr{hipExternalMemoryBufferDesc})::hipError_t
 end
 
 @checked function hipDestroyExternalMemory(extMem)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDestroyExternalMemory(extMem::hipExternalMemory_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDestroyExternalMemory(extMem::hipExternalMemory_t)::hipError_t
 end
 
 @checked function hipExternalMemoryGetMappedMipmappedArray(mipmap, extMem, mipmapDesc)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipExternalMemoryGetMappedMipmappedArray(mipmap::Ptr{hipMipmappedArray_t},
-                                                                  extMem::hipExternalMemory_t,
-                                                                  mipmapDesc::Ptr{hipExternalMemoryMipmappedArrayDesc})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipExternalMemoryGetMappedMipmappedArray(mipmap::Ptr{hipMipmappedArray_t},
+                                                                       extMem::hipExternalMemory_t,
+                                                                       mipmapDesc::Ptr{hipExternalMemoryMipmappedArrayDesc})::hipError_t
 end
 
 @checked function hipMalloc(ptr, size)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMalloc(ptr::Ptr{Ptr{Cvoid}}, size::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMalloc(ptr::Ptr{Ptr{Cvoid}}, size::Csize_t)::hipError_t
 end
 
 @checked function hipExtMallocWithFlags(ptr, sizeBytes, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipExtMallocWithFlags(ptr::Ptr{Ptr{Cvoid}},
-                                               sizeBytes::Csize_t,
-                                               flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipExtMallocWithFlags(ptr::Ptr{Ptr{Cvoid}},
+                                                    sizeBytes::Csize_t,
+                                                    flags::Cuint)::hipError_t
 end
 
 @checked function hipMallocHost(ptr, size)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMallocHost(ptr::Ptr{Ptr{Cvoid}},
-                                       size::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMallocHost(ptr::Ptr{Ptr{Cvoid}}, size::Csize_t)::hipError_t
 end
 
 @checked function hipMemAllocHost(ptr, size)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemAllocHost(ptr::Ptr{Ptr{Cvoid}},
-                                         size::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemAllocHost(ptr::Ptr{Ptr{Cvoid}},
+                                              size::Csize_t)::hipError_t
 end
 
 @checked function hipHostMalloc(ptr, size, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipHostMalloc(ptr::Ptr{Ptr{Cvoid}}, size::Csize_t,
-                                       flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipHostMalloc(ptr::Ptr{Ptr{Cvoid}}, size::Csize_t,
+                                            flags::Cuint)::hipError_t
 end
 
 @checked function hipMallocManaged(dev_ptr, size, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMallocManaged(dev_ptr::Ptr{Ptr{Cvoid}}, size::Csize_t,
-                                          flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMallocManaged(dev_ptr::Ptr{Ptr{Cvoid}}, size::Csize_t,
+                                               flags::Cuint)::hipError_t
 end
 
 @checked function hipMemPrefetchAsync(dev_ptr, count, device, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemPrefetchAsync(dev_ptr::Ptr{Cvoid}, count::Csize_t,
-                                             device::Cint,
-                                             stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemPrefetchAsync(dev_ptr::Ptr{Cvoid}, count::Csize_t,
+                                                  device::Cint,
+                                                  stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemPrefetchAsync_v2(dev_ptr, count, location, flags, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemPrefetchAsync_v2(dev_ptr::Ptr{Cvoid}, count::Csize_t,
-                                                location::hipMemLocation,
-                                                flags::Cuint,
-                                                stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemPrefetchAsync_v2(dev_ptr::Ptr{Cvoid}, count::Csize_t,
+                                                     location::hipMemLocation, flags::Cuint,
+                                                     stream::hipStream_t)::hipError_t
 end
 
-@checked function hipMemPrefetchBatchAsync(dev_ptrs, sizes, count, prefetch_locs, prefetch_loc_idxs,
-                                           num_prefetch_locs, flags, stream)
+@checked function hipMemPrefetchBatchAsync(dev_ptrs, sizes, count, prefetch_locs,
+                                           prefetch_loc_idxs, num_prefetch_locs, flags,
+                                           stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemPrefetchBatchAsync(dev_ptrs::Ptr{Ptr{Cvoid}},
-                                                  sizes::Ptr{Csize_t},
-                                                  count::Csize_t,
-                                                  prefetch_locs::Ptr{hipMemLocation},
-                                                  prefetch_loc_idxs::Ptr{Csize_t},
-                                                  num_prefetch_locs::Csize_t,
-                                                  flags::Culonglong,
-                                                  stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemPrefetchBatchAsync(dev_ptrs::Ptr{Ptr{Cvoid}},
+                                                       sizes::Ptr{Csize_t}, count::Csize_t,
+                                                       prefetch_locs::Ptr{hipMemLocation},
+                                                       prefetch_loc_idxs::Ptr{Csize_t},
+                                                       num_prefetch_locs::Csize_t,
+                                                       flags::Culonglong,
+                                                       stream::hipStream_t)::hipError_t
 end
 
-@checked function hipMemAdvise(dev_ptr, count, advice, device)
+@checked function hipMemDiscardBatchAsync(dev_ptrs, sizes, count, flags, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemAdvise(dev_ptr::Ptr{Cvoid}, count::Csize_t,
-                                      advice::hipMemoryAdvise,
-                                      device::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemDiscardBatchAsync(dev_ptrs::Ptr{Ptr{Cvoid}},
+                                                      sizes::Ptr{Csize_t}, count::Csize_t,
+                                                      flags::Culonglong,
+                                                      stream::hipStream_t)::hipError_t
+end
+
+@checked function hipDrvMemDiscardBatchAsync(dptrs, sizes, count, flags, stream)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipDrvMemDiscardBatchAsync(dptrs::Ptr{hipDeviceptr_t},
+                                                         sizes::Ptr{Csize_t},
+                                                         count::Csize_t, flags::Culonglong,
+                                                         stream::hipStream_t)::hipError_t
+end
+
+@checked function hipMemDiscardAndPrefetchBatchAsync(dptrs, sizes, count, prefetchLocs,
+                                                     prefetchLocIdxs, numPrefetchLocs,
+                                                     flags, stream)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipMemDiscardAndPrefetchBatchAsync(dptrs::Ptr{Ptr{Cvoid}},
+                                                                 sizes::Ptr{Csize_t},
+                                                                 count::Csize_t,
+                                                                 prefetchLocs::Ptr{hipMemLocation},
+                                                                 prefetchLocIdxs::Ptr{Csize_t},
+                                                                 numPrefetchLocs::Csize_t,
+                                                                 flags::Culonglong,
+                                                                 stream::hipStream_t)::hipError_t
+end
+
+@checked function hipDrvMemDiscardAndPrefetchBatchAsync(dptrs, sizes, count, prefetchLocs,
+                                                        prefetchLocIdxs, numPrefetchLocs,
+                                                        flags, stream)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipDrvMemDiscardAndPrefetchBatchAsync(dptrs::Ptr{hipDeviceptr_t},
+                                                                    sizes::Ptr{Csize_t},
+                                                                    count::Csize_t,
+                                                                    prefetchLocs::Ptr{hipMemLocation},
+                                                                    prefetchLocIdxs::Ptr{Csize_t},
+                                                                    numPrefetchLocs::Csize_t,
+                                                                    flags::Culonglong,
+                                                                    stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemAdvise_v2(dev_ptr, count, advice, location)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemAdvise_v2(dev_ptr::Ptr{Cvoid}, count::Csize_t,
-                                         advice::hipMemoryAdvise,
-                                         location::hipMemLocation)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemAdvise_v2(dev_ptr::Ptr{Cvoid}, count::Csize_t,
+                                              advice::hipMemoryAdvise,
+                                              location::hipMemLocation)::hipError_t
+end
+
+@checked function hipMemAdvise(dev_ptr, count, advice, device)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipMemAdvise(dev_ptr::Ptr{Cvoid}, count::Csize_t,
+                                           advice::hipMemoryAdvise,
+                                           device::Cint)::hipError_t
 end
 
 @checked function hipMemRangeGetAttribute(data, data_size, attribute, dev_ptr, count)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemRangeGetAttribute(data::Ptr{Cvoid},
-                                                 data_size::Csize_t,
-                                                 attribute::hipMemRangeAttribute,
-                                                 dev_ptr::Ptr{Cvoid},
-                                                 count::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemRangeGetAttribute(data::Ptr{Cvoid}, data_size::Csize_t,
+                                                      attribute::hipMemRangeAttribute,
+                                                      dev_ptr::Ptr{Cvoid},
+                                                      count::Csize_t)::hipError_t
 end
 
-@checked function hipMemRangeGetAttributes(data, data_sizes, attributes, num_attributes, dev_ptr,
-                                           count)
+@checked function hipMemRangeGetAttributes(data, data_sizes, attributes, num_attributes,
+                                           dev_ptr, count)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemRangeGetAttributes(data::Ptr{Ptr{Cvoid}},
-                                                  data_sizes::Ptr{Csize_t},
-                                                  attributes::Ptr{hipMemRangeAttribute},
-                                                  num_attributes::Csize_t,
-                                                  dev_ptr::Ptr{Cvoid},
-                                                  count::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemRangeGetAttributes(data::Ptr{Ptr{Cvoid}},
+                                                       data_sizes::Ptr{Csize_t},
+                                                       attributes::Ptr{hipMemRangeAttribute},
+                                                       num_attributes::Csize_t,
+                                                       dev_ptr::Ptr{Cvoid},
+                                                       count::Csize_t)::hipError_t
 end
 
 @checked function hipStreamAttachMemAsync(stream, dev_ptr, length, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamAttachMemAsync(stream::hipStream_t,
-                                                 dev_ptr::Ptr{Cvoid},
-                                                 length::Csize_t,
-                                                 flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamAttachMemAsync(stream::hipStream_t,
+                                                      dev_ptr::Ptr{Cvoid}, length::Csize_t,
+                                                      flags::Cuint)::hipError_t
 end
 
 @checked function hipMallocAsync(dev_ptr, size, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMallocAsync(dev_ptr::Ptr{Ptr{Cvoid}}, size::Csize_t,
-                                        stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMallocAsync(dev_ptr::Ptr{Ptr{Cvoid}}, size::Csize_t,
+                                             stream::hipStream_t)::hipError_t
 end
 
 @checked function hipFreeAsync(dev_ptr, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipFreeAsync(dev_ptr::Ptr{Cvoid},
-                                      stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipFreeAsync(dev_ptr::Ptr{Cvoid},
+                                           stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemPoolTrimTo(mem_pool, min_bytes_to_hold)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemPoolTrimTo(mem_pool::hipMemPool_t,
-                                          min_bytes_to_hold::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemPoolTrimTo(mem_pool::hipMemPool_t,
+                                               min_bytes_to_hold::Csize_t)::hipError_t
 end
 
 @checked function hipMemPoolSetAttribute(mem_pool, attr, value)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemPoolSetAttribute(mem_pool::hipMemPool_t,
-                                                attr::hipMemPoolAttr,
-                                                value::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemPoolSetAttribute(mem_pool::hipMemPool_t,
+                                                     attr::hipMemPoolAttr,
+                                                     value::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipMemPoolGetAttribute(mem_pool, attr, value)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemPoolGetAttribute(mem_pool::hipMemPool_t,
-                                                attr::hipMemPoolAttr,
-                                                value::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemPoolGetAttribute(mem_pool::hipMemPool_t,
+                                                     attr::hipMemPoolAttr,
+                                                     value::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipMemPoolSetAccess(mem_pool, desc_list, count)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemPoolSetAccess(mem_pool::hipMemPool_t,
-                                             desc_list::Ptr{hipMemAccessDesc},
-                                             count::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemPoolSetAccess(mem_pool::hipMemPool_t,
+                                                  desc_list::Ptr{hipMemAccessDesc},
+                                                  count::Csize_t)::hipError_t
 end
 
 @checked function hipMemPoolGetAccess(flags, mem_pool, location)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemPoolGetAccess(flags::Ptr{hipMemAccessFlags},
-                                             mem_pool::hipMemPool_t,
-                                             location::Ptr{hipMemLocation})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemPoolGetAccess(flags::Ptr{hipMemAccessFlags},
+                                                  mem_pool::hipMemPool_t,
+                                                  location::Ptr{hipMemLocation})::hipError_t
 end
 
 @checked function hipMemPoolCreate(mem_pool, pool_props)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemPoolCreate(mem_pool::Ptr{hipMemPool_t},
-                                          pool_props::Ptr{hipMemPoolProps})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemPoolCreate(mem_pool::Ptr{hipMemPool_t},
+                                               pool_props::Ptr{hipMemPoolProps})::hipError_t
 end
 
 @checked function hipMemPoolDestroy(mem_pool)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemPoolDestroy(mem_pool::hipMemPool_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemPoolDestroy(mem_pool::hipMemPool_t)::hipError_t
 end
 
 @checked function hipMallocFromPoolAsync(dev_ptr, size, mem_pool, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMallocFromPoolAsync(dev_ptr::Ptr{Ptr{Cvoid}},
-                                                size::Csize_t,
-                                                mem_pool::hipMemPool_t,
-                                                stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMallocFromPoolAsync(dev_ptr::Ptr{Ptr{Cvoid}},
+                                                     size::Csize_t, mem_pool::hipMemPool_t,
+                                                     stream::hipStream_t)::hipError_t
 end
 
-@checked function hipMemPoolExportToShareableHandle(shared_handle, mem_pool, handle_type, flags)
+@checked function hipMemPoolExportToShareableHandle(shared_handle, mem_pool, handle_type,
+                                                    flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemPoolExportToShareableHandle(shared_handle::Ptr{Cvoid},
-                                                           mem_pool::hipMemPool_t,
-                                                           handle_type::hipMemAllocationHandleType,
-                                                           flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemPoolExportToShareableHandle(shared_handle::Ptr{Cvoid},
+                                                                mem_pool::hipMemPool_t,
+                                                                handle_type::hipMemAllocationHandleType,
+                                                                flags::Cuint)::hipError_t
 end
 
-@checked function hipMemPoolImportFromShareableHandle(mem_pool, shared_handle, handle_type, flags)
+@checked function hipMemPoolImportFromShareableHandle(mem_pool, shared_handle, handle_type,
+                                                      flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemPoolImportFromShareableHandle(mem_pool::Ptr{hipMemPool_t},
-                                                             shared_handle::Ptr{Cvoid},
-                                                             handle_type::hipMemAllocationHandleType,
-                                                             flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemPoolImportFromShareableHandle(mem_pool::Ptr{hipMemPool_t},
+                                                                  shared_handle::Ptr{Cvoid},
+                                                                  handle_type::hipMemAllocationHandleType,
+                                                                  flags::Cuint)::hipError_t
 end
 
 @checked function hipMemPoolExportPointer(export_data, dev_ptr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemPoolExportPointer(export_data::Ptr{hipMemPoolPtrExportData},
-                                                 dev_ptr::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemPoolExportPointer(export_data::Ptr{hipMemPoolPtrExportData},
+                                                      dev_ptr::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipMemPoolImportPointer(dev_ptr, mem_pool, export_data)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemPoolImportPointer(dev_ptr::Ptr{Ptr{Cvoid}},
-                                                 mem_pool::hipMemPool_t,
-                                                 export_data::Ptr{hipMemPoolPtrExportData})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemPoolImportPointer(dev_ptr::Ptr{Ptr{Cvoid}},
+                                                      mem_pool::hipMemPool_t,
+                                                      export_data::Ptr{hipMemPoolPtrExportData})::hipError_t
 end
 
 @checked function hipMemSetMemPool(location, type, pool)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemSetMemPool(location::Ptr{hipMemLocation},
-                                          type::hipMemAllocationType,
-                                          pool::hipMemPool_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemSetMemPool(location::Ptr{hipMemLocation},
+                                               type::hipMemAllocationType,
+                                               pool::hipMemPool_t)::hipError_t
 end
 
 @checked function hipMemGetMemPool(pool, location, type)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemGetMemPool(pool::Ptr{hipMemPool_t},
-                                          location::Ptr{hipMemLocation},
-                                          type::hipMemAllocationType)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemGetMemPool(pool::Ptr{hipMemPool_t},
+                                               location::Ptr{hipMemLocation},
+                                               type::hipMemAllocationType)::hipError_t
+end
+
+@checked function hipMemGetDefaultMemPool(memPool, location, type)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipMemGetDefaultMemPool(memPool::Ptr{hipMemPool_t},
+                                                      location::Ptr{hipMemLocation},
+                                                      type::hipMemAllocationType)::hipError_t
 end
 
 @checked function hipHostAlloc(ptr, size, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipHostAlloc(ptr::Ptr{Ptr{Cvoid}}, size::Csize_t,
-                                      flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipHostAlloc(ptr::Ptr{Ptr{Cvoid}}, size::Csize_t,
+                                           flags::Cuint)::hipError_t
 end
 
 @checked function hipHostGetDevicePointer(devPtr, hstPtr, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipHostGetDevicePointer(devPtr::Ptr{Ptr{Cvoid}},
-                                                 hstPtr::Ptr{Cvoid},
-                                                 flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipHostGetDevicePointer(devPtr::Ptr{Ptr{Cvoid}},
+                                                      hstPtr::Ptr{Cvoid},
+                                                      flags::Cuint)::hipError_t
 end
 
 @checked function hipHostGetFlags(flagsPtr, hostPtr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipHostGetFlags(flagsPtr::Ptr{Cuint},
-                                         hostPtr::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipHostGetFlags(flagsPtr::Ptr{Cuint},
+                                              hostPtr::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipHostRegister(hostPtr, sizeBytes, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipHostRegister(hostPtr::Ptr{Cvoid}, sizeBytes::Csize_t,
-                                         flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipHostRegister(hostPtr::Ptr{Cvoid}, sizeBytes::Csize_t,
+                                              flags::Cuint)::hipError_t
 end
 
 @checked function hipHostUnregister(hostPtr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipHostUnregister(hostPtr::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipHostUnregister(hostPtr::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipMallocPitch(ptr, pitch, width, height)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMallocPitch(ptr::Ptr{Ptr{Cvoid}}, pitch::Ptr{Csize_t},
-                                        width::Csize_t, height::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMallocPitch(ptr::Ptr{Ptr{Cvoid}}, pitch::Ptr{Csize_t},
+                                             width::Csize_t, height::Csize_t)::hipError_t
 end
 
 @checked function hipMemAllocPitch(dptr, pitch, widthInBytes, height, elementSizeBytes)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemAllocPitch(dptr::Ptr{hipDeviceptr_t},
-                                          pitch::Ptr{Csize_t}, widthInBytes::Csize_t,
-                                          height::Csize_t,
-                                          elementSizeBytes::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemAllocPitch(dptr::Ptr{hipDeviceptr_t},
+                                               pitch::Ptr{Csize_t}, widthInBytes::Csize_t,
+                                               height::Csize_t,
+                                               elementSizeBytes::Cuint)::hipError_t
 end
 
 @checked function hipFree(ptr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipFree(ptr::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipFree(ptr::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipFreeHost(ptr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipFreeHost(ptr::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipFreeHost(ptr::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipHostFree(ptr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipHostFree(ptr::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipHostFree(ptr::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipMemcpy(dst, src, sizeBytes, kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy(dst::Ptr{Cvoid}, src::Ptr{Cvoid},
-                                   sizeBytes::Csize_t,
-                                   kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpy(dst::Ptr{Cvoid}, src::Ptr{Cvoid},
+                                        sizeBytes::Csize_t, kind::hipMemcpyKind)::hipError_t
 end
 
 @checked function hipMemcpyWithStream(dst, src, sizeBytes, kind, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyWithStream(dst::Ptr{Cvoid}, src::Ptr{Cvoid},
-                                             sizeBytes::Csize_t, kind::hipMemcpyKind,
-                                             stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyWithStream(dst::Ptr{Cvoid}, src::Ptr{Cvoid},
+                                                  sizeBytes::Csize_t, kind::hipMemcpyKind,
+                                                  stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemcpyHtoD(dst, src, sizeBytes)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyHtoD(dst::hipDeviceptr_t, src::Ptr{Cvoid},
-                                       sizeBytes::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyHtoD(dst::hipDeviceptr_t, src::Ptr{Cvoid},
+                                            sizeBytes::Csize_t)::hipError_t
 end
 
 @checked function hipMemcpyDtoH(dst, src, sizeBytes)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyDtoH(dst::Ptr{Cvoid}, src::hipDeviceptr_t,
-                                       sizeBytes::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyDtoH(dst::Ptr{Cvoid}, src::hipDeviceptr_t,
+                                            sizeBytes::Csize_t)::hipError_t
 end
 
 @checked function hipMemcpyDtoD(dst, src, sizeBytes)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyDtoD(dst::hipDeviceptr_t, src::hipDeviceptr_t,
-                                       sizeBytes::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyDtoD(dst::hipDeviceptr_t, src::hipDeviceptr_t,
+                                            sizeBytes::Csize_t)::hipError_t
 end
 
 @checked function hipMemcpyAtoD(dstDevice, srcArray, srcOffset, ByteCount)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyAtoD(dstDevice::hipDeviceptr_t,
-                                       srcArray::hipArray_t, srcOffset::Csize_t,
-                                       ByteCount::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyAtoD(dstDevice::hipDeviceptr_t, srcArray::hipArray_t,
+                                            srcOffset::Csize_t,
+                                            ByteCount::Csize_t)::hipError_t
 end
 
 @checked function hipMemcpyDtoA(dstArray, dstOffset, srcDevice, ByteCount)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyDtoA(dstArray::hipArray_t, dstOffset::Csize_t,
-                                       srcDevice::hipDeviceptr_t,
-                                       ByteCount::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyDtoA(dstArray::hipArray_t, dstOffset::Csize_t,
+                                            srcDevice::hipDeviceptr_t,
+                                            ByteCount::Csize_t)::hipError_t
 end
 
 @checked function hipMemcpyAtoA(dstArray, dstOffset, srcArray, srcOffset, ByteCount)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyAtoA(dstArray::hipArray_t, dstOffset::Csize_t,
-                                       srcArray::hipArray_t, srcOffset::Csize_t,
-                                       ByteCount::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyAtoA(dstArray::hipArray_t, dstOffset::Csize_t,
+                                            srcArray::hipArray_t, srcOffset::Csize_t,
+                                            ByteCount::Csize_t)::hipError_t
 end
 
 @checked function hipMemcpyHtoDAsync(dst, src, sizeBytes, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyHtoDAsync(dst::hipDeviceptr_t, src::Ptr{Cvoid},
-                                            sizeBytes::Csize_t,
-                                            stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyHtoDAsync(dst::hipDeviceptr_t, src::Ptr{Cvoid},
+                                                 sizeBytes::Csize_t,
+                                                 stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemcpyDtoHAsync(dst, src, sizeBytes, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyDtoHAsync(dst::Ptr{Cvoid}, src::hipDeviceptr_t,
-                                            sizeBytes::Csize_t,
-                                            stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyDtoHAsync(dst::Ptr{Cvoid}, src::hipDeviceptr_t,
+                                                 sizeBytes::Csize_t,
+                                                 stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemcpyDtoDAsync(dst, src, sizeBytes, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyDtoDAsync(dst::hipDeviceptr_t, src::hipDeviceptr_t,
-                                            sizeBytes::Csize_t,
-                                            stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyDtoDAsync(dst::hipDeviceptr_t, src::hipDeviceptr_t,
+                                                 sizeBytes::Csize_t,
+                                                 stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemcpyAtoHAsync(dstHost, srcArray, srcOffset, ByteCount, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyAtoHAsync(dstHost::Ptr{Cvoid},
-                                            srcArray::hipArray_t, srcOffset::Csize_t,
-                                            ByteCount::Csize_t,
-                                            stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyAtoHAsync(dstHost::Ptr{Cvoid}, srcArray::hipArray_t,
+                                                 srcOffset::Csize_t, ByteCount::Csize_t,
+                                                 stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemcpyHtoAAsync(dstArray, dstOffset, srcHost, ByteCount, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyHtoAAsync(dstArray::hipArray_t, dstOffset::Csize_t,
-                                            srcHost::Ptr{Cvoid}, ByteCount::Csize_t,
-                                            stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyHtoAAsync(dstArray::hipArray_t, dstOffset::Csize_t,
+                                                 srcHost::Ptr{Cvoid}, ByteCount::Csize_t,
+                                                 stream::hipStream_t)::hipError_t
 end
 
 @checked function hipModuleGetGlobal(dptr, bytes, hmod, name)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipModuleGetGlobal(dptr::Ptr{hipDeviceptr_t},
-                                            bytes::Ptr{Csize_t}, hmod::hipModule_t,
-                                            name::Cstring)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipModuleGetGlobal(dptr::Ptr{hipDeviceptr_t},
+                                                 bytes::Ptr{Csize_t}, hmod::hipModule_t,
+                                                 name::Cstring)::hipError_t
 end
 
 @checked function hipGetSymbolAddress(devPtr, symbol)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetSymbolAddress(devPtr::Ptr{Ptr{Cvoid}},
-                                             symbol::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGetSymbolAddress(devPtr::Ptr{Ptr{Cvoid}},
+                                                  symbol::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipGetSymbolSize(size, symbol)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetSymbolSize(size::Ptr{Csize_t},
-                                          symbol::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGetSymbolSize(size::Ptr{Csize_t},
+                                               symbol::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipGetProcAddress(symbol, pfn, hipVersion, flags, symbolStatus)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetProcAddress(symbol::Cstring, pfn::Ptr{Ptr{Cvoid}},
-                                           hipVersion::Cint, flags::UInt64,
-                                           symbolStatus::Ptr{hipDriverProcAddressQueryResult})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGetProcAddress(symbol::Cstring, pfn::Ptr{Ptr{Cvoid}},
+                                                hipVersion::Cint, flags::UInt64,
+                                                symbolStatus::Ptr{hipDriverProcAddressQueryResult})::hipError_t
 end
 
 @checked function hipMemcpyToSymbol(symbol, src, sizeBytes, offset, kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyToSymbol(symbol::Ptr{Cvoid}, src::Ptr{Cvoid},
-                                           sizeBytes::Csize_t, offset::Csize_t,
-                                           kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyToSymbol(symbol::Ptr{Cvoid}, src::Ptr{Cvoid},
+                                                sizeBytes::Csize_t, offset::Csize_t,
+                                                kind::hipMemcpyKind)::hipError_t
 end
 
 @checked function hipMemcpyToSymbolAsync(symbol, src, sizeBytes, offset, kind, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyToSymbolAsync(symbol::Ptr{Cvoid}, src::Ptr{Cvoid},
-                                                sizeBytes::Csize_t, offset::Csize_t,
-                                                kind::hipMemcpyKind,
-                                                stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyToSymbolAsync(symbol::Ptr{Cvoid}, src::Ptr{Cvoid},
+                                                     sizeBytes::Csize_t, offset::Csize_t,
+                                                     kind::hipMemcpyKind,
+                                                     stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemcpyFromSymbol(dst, symbol, sizeBytes, offset, kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyFromSymbol(dst::Ptr{Cvoid}, symbol::Ptr{Cvoid},
-                                             sizeBytes::Csize_t, offset::Csize_t,
-                                             kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyFromSymbol(dst::Ptr{Cvoid}, symbol::Ptr{Cvoid},
+                                                  sizeBytes::Csize_t, offset::Csize_t,
+                                                  kind::hipMemcpyKind)::hipError_t
 end
 
 @checked function hipMemcpyFromSymbolAsync(dst, symbol, sizeBytes, offset, kind, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyFromSymbolAsync(dst::Ptr{Cvoid},
-                                                  symbol::Ptr{Cvoid},
-                                                  sizeBytes::Csize_t,
-                                                  offset::Csize_t,
-                                                  kind::hipMemcpyKind,
-                                                  stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyFromSymbolAsync(dst::Ptr{Cvoid}, symbol::Ptr{Cvoid},
+                                                       sizeBytes::Csize_t, offset::Csize_t,
+                                                       kind::hipMemcpyKind,
+                                                       stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemcpyAsync(dst, src, sizeBytes, kind, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyAsync(dst::Ptr{Cvoid}, src::Ptr{Cvoid},
-                                        sizeBytes::Csize_t, kind::hipMemcpyKind,
-                                        stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyAsync(dst::Ptr{Cvoid}, src::Ptr{Cvoid},
+                                             sizeBytes::Csize_t, kind::hipMemcpyKind,
+                                             stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemset(dst, value, sizeBytes)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemset(dst::Ptr{Cvoid}, value::Cint,
-                                   sizeBytes::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemset(dst::Ptr{Cvoid}, value::Cint,
+                                        sizeBytes::Csize_t)::hipError_t
 end
 
 @checked function hipMemsetD8(dest, value, count)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemsetD8(dest::hipDeviceptr_t, value::Cuchar,
-                                     count::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemsetD8(dest::hipDeviceptr_t, value::Cuchar,
+                                          count::Csize_t)::hipError_t
 end
 
 @checked function hipMemsetD8Async(dest, value, count, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemsetD8Async(dest::hipDeviceptr_t, value::Cuchar,
-                                          count::Csize_t,
-                                          stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemsetD8Async(dest::hipDeviceptr_t, value::Cuchar,
+                                               count::Csize_t,
+                                               stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemsetD16(dest, value, count)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemsetD16(dest::hipDeviceptr_t, value::Cushort,
-                                      count::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemsetD16(dest::hipDeviceptr_t, value::Cushort,
+                                           count::Csize_t)::hipError_t
 end
 
 @checked function hipMemsetD16Async(dest, value, count, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemsetD16Async(dest::hipDeviceptr_t, value::Cushort,
-                                           count::Csize_t,
-                                           stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemsetD16Async(dest::hipDeviceptr_t, value::Cushort,
+                                                count::Csize_t,
+                                                stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemsetD32(dest, value, count)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemsetD32(dest::hipDeviceptr_t, value::Cint,
-                                      count::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemsetD32(dest::hipDeviceptr_t, value::Cint,
+                                           count::Csize_t)::hipError_t
 end
 
 @checked function hipMemsetAsync(dst, value, sizeBytes, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemsetAsync(dst::Ptr{Cvoid}, value::Cint,
-                                        sizeBytes::Csize_t,
-                                        stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemsetAsync(dst::Ptr{Cvoid}, value::Cint,
+                                             sizeBytes::Csize_t,
+                                             stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemsetD32Async(dst, value, count, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemsetD32Async(dst::hipDeviceptr_t, value::Cint,
-                                           count::Csize_t,
-                                           stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemsetD32Async(dst::hipDeviceptr_t, value::Cint,
+                                                count::Csize_t,
+                                                stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemset2D(dst, pitch, value, width, height)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemset2D(dst::Ptr{Cvoid}, pitch::Csize_t, value::Cint,
-                                     width::Csize_t, height::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemset2D(dst::Ptr{Cvoid}, pitch::Csize_t, value::Cint,
+                                          width::Csize_t, height::Csize_t)::hipError_t
 end
 
 @checked function hipMemset2DAsync(dst, pitch, value, width, height, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemset2DAsync(dst::Ptr{Cvoid}, pitch::Csize_t,
-                                          value::Cint, width::Csize_t,
-                                          height::Csize_t,
-                                          stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemset2DAsync(dst::Ptr{Cvoid}, pitch::Csize_t, value::Cint,
+                                               width::Csize_t, height::Csize_t,
+                                               stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemset3D(pitchedDevPtr, value, extent)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemset3D(pitchedDevPtr::hipPitchedPtr, value::Cint,
-                                     extent::hipExtent)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemset3D(pitchedDevPtr::hipPitchedPtr, value::Cint,
+                                          extent::hipExtent)::hipError_t
 end
 
 @checked function hipMemset3DAsync(pitchedDevPtr, value, extent, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemset3DAsync(pitchedDevPtr::hipPitchedPtr, value::Cint,
-                                          extent::hipExtent,
-                                          stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemset3DAsync(pitchedDevPtr::hipPitchedPtr, value::Cint,
+                                               extent::hipExtent,
+                                               stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemsetD2D8(dst, dstPitch, value, width, height)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemsetD2D8(dst::hipDeviceptr_t, dstPitch::Csize_t,
-                                       value::Cuchar, width::Csize_t,
-                                       height::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemsetD2D8(dst::hipDeviceptr_t, dstPitch::Csize_t,
+                                            value::Cuchar, width::Csize_t,
+                                            height::Csize_t)::hipError_t
 end
 
 @checked function hipMemsetD2D8Async(dst, dstPitch, value, width, height, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemsetD2D8Async(dst::hipDeviceptr_t, dstPitch::Csize_t,
-                                            value::Cuchar, width::Csize_t,
-                                            height::Csize_t,
-                                            stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemsetD2D8Async(dst::hipDeviceptr_t, dstPitch::Csize_t,
+                                                 value::Cuchar, width::Csize_t,
+                                                 height::Csize_t,
+                                                 stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemsetD2D16(dst, dstPitch, value, width, height)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemsetD2D16(dst::hipDeviceptr_t, dstPitch::Csize_t,
-                                        value::Cushort, width::Csize_t,
-                                        height::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemsetD2D16(dst::hipDeviceptr_t, dstPitch::Csize_t,
+                                             value::Cushort, width::Csize_t,
+                                             height::Csize_t)::hipError_t
 end
 
 @checked function hipMemsetD2D16Async(dst, dstPitch, value, width, height, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemsetD2D16Async(dst::hipDeviceptr_t, dstPitch::Csize_t,
-                                             value::Cushort, width::Csize_t,
-                                             height::Csize_t,
-                                             stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemsetD2D16Async(dst::hipDeviceptr_t, dstPitch::Csize_t,
+                                                  value::Cushort, width::Csize_t,
+                                                  height::Csize_t,
+                                                  stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemsetD2D32(dst, dstPitch, value, width, height)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemsetD2D32(dst::hipDeviceptr_t, dstPitch::Csize_t,
-                                        value::Cuint, width::Csize_t,
-                                        height::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemsetD2D32(dst::hipDeviceptr_t, dstPitch::Csize_t,
+                                             value::Cuint, width::Csize_t,
+                                             height::Csize_t)::hipError_t
 end
 
 @checked function hipMemsetD2D32Async(dst, dstPitch, value, width, height, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemsetD2D32Async(dst::hipDeviceptr_t, dstPitch::Csize_t,
-                                             value::Cuint, width::Csize_t,
-                                             height::Csize_t,
-                                             stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemsetD2D32Async(dst::hipDeviceptr_t, dstPitch::Csize_t,
+                                                  value::Cuint, width::Csize_t,
+                                                  height::Csize_t,
+                                                  stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemGetInfo(free, total)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemGetInfo(free::Ptr{Csize_t},
-                                       total::Ptr{Csize_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemGetInfo(free::Ptr{Csize_t},
+                                            total::Ptr{Csize_t})::hipError_t
 end
 
 @checked function hipMemPtrGetInfo(ptr, size)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemPtrGetInfo(ptr::Ptr{Cvoid},
-                                          size::Ptr{Csize_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemPtrGetInfo(ptr::Ptr{Cvoid},
+                                               size::Ptr{Csize_t})::hipError_t
 end
 
 @checked function hipMallocArray(array, desc, width, height, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMallocArray(array::Ptr{hipArray_t},
-                                        desc::Ptr{hipChannelFormatDesc},
-                                        width::Csize_t, height::Csize_t,
-                                        flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMallocArray(array::Ptr{hipArray_t},
+                                             desc::Ptr{hipChannelFormatDesc},
+                                             width::Csize_t, height::Csize_t,
+                                             flags::Cuint)::hipError_t
 end
 
 @checked function hipArrayCreate(pHandle, pAllocateArray)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipArrayCreate(pHandle::Ptr{hipArray_t},
-                                        pAllocateArray::Ptr{HIP_ARRAY_DESCRIPTOR})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipArrayCreate(pHandle::Ptr{hipArray_t},
+                                             pAllocateArray::Ptr{HIP_ARRAY_DESCRIPTOR})::hipError_t
 end
 
 @checked function hipArrayDestroy(array)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipArrayDestroy(array::hipArray_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipArrayDestroy(array::hipArray_t)::hipError_t
 end
 
 @checked function hipArray3DCreate(array, pAllocateArray)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipArray3DCreate(array::Ptr{hipArray_t},
-                                          pAllocateArray::Ptr{HIP_ARRAY3D_DESCRIPTOR})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipArray3DCreate(array::Ptr{hipArray_t},
+                                               pAllocateArray::Ptr{HIP_ARRAY3D_DESCRIPTOR})::hipError_t
 end
 
 @checked function hipMalloc3D(pitchedDevPtr, extent)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMalloc3D(pitchedDevPtr::Ptr{hipPitchedPtr},
-                                     extent::hipExtent)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMalloc3D(pitchedDevPtr::Ptr{hipPitchedPtr},
+                                          extent::hipExtent)::hipError_t
 end
 
 @checked function hipFreeArray(array)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipFreeArray(array::hipArray_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipFreeArray(array::hipArray_t)::hipError_t
 end
 
 @checked function hipMalloc3DArray(array, desc, extent, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMalloc3DArray(array::Ptr{hipArray_t},
-                                          desc::Ptr{hipChannelFormatDesc},
-                                          extent::hipExtent,
-                                          flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMalloc3DArray(array::Ptr{hipArray_t},
+                                               desc::Ptr{hipChannelFormatDesc},
+                                               extent::hipExtent, flags::Cuint)::hipError_t
 end
 
 @checked function hipArrayGetInfo(desc, extent, flags, array)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipArrayGetInfo(desc::Ptr{hipChannelFormatDesc},
-                                         extent::Ptr{hipExtent}, flags::Ptr{Cuint},
-                                         array::hipArray_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipArrayGetInfo(desc::Ptr{hipChannelFormatDesc},
+                                              extent::Ptr{hipExtent}, flags::Ptr{Cuint},
+                                              array::hipArray_t)::hipError_t
 end
 
 @checked function hipArrayGetDescriptor(pArrayDescriptor, array)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipArrayGetDescriptor(pArrayDescriptor::Ptr{HIP_ARRAY_DESCRIPTOR},
-                                               array::hipArray_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipArrayGetDescriptor(pArrayDescriptor::Ptr{HIP_ARRAY_DESCRIPTOR},
+                                                    array::hipArray_t)::hipError_t
 end
 
 @checked function hipArray3DGetDescriptor(pArrayDescriptor, array)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipArray3DGetDescriptor(pArrayDescriptor::Ptr{HIP_ARRAY3D_DESCRIPTOR},
-                                                 array::hipArray_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipArray3DGetDescriptor(pArrayDescriptor::Ptr{HIP_ARRAY3D_DESCRIPTOR},
+                                                      array::hipArray_t)::hipError_t
 end
 
 @checked function hipMemcpy2D(dst, dpitch, src, spitch, width, height, kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy2D(dst::Ptr{Cvoid}, dpitch::Csize_t,
-                                     src::Ptr{Cvoid}, spitch::Csize_t,
-                                     width::Csize_t, height::Csize_t,
-                                     kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpy2D(dst::Ptr{Cvoid}, dpitch::Csize_t, src::Ptr{Cvoid},
+                                          spitch::Csize_t, width::Csize_t, height::Csize_t,
+                                          kind::hipMemcpyKind)::hipError_t
 end
 
 @checked function hipMemcpyParam2D(pCopy)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyParam2D(pCopy::Ptr{hip_Memcpy2D})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyParam2D(pCopy::Ptr{hip_Memcpy2D})::hipError_t
 end
 
 @checked function hipMemcpyParam2DAsync(pCopy, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyParam2DAsync(pCopy::Ptr{hip_Memcpy2D},
-                                               stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyParam2DAsync(pCopy::Ptr{hip_Memcpy2D},
+                                                    stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemcpy2DAsync(dst, dpitch, src, spitch, width, height, kind, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy2DAsync(dst::Ptr{Cvoid}, dpitch::Csize_t,
-                                          src::Ptr{Cvoid}, spitch::Csize_t,
-                                          width::Csize_t, height::Csize_t,
-                                          kind::hipMemcpyKind,
-                                          stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpy2DAsync(dst::Ptr{Cvoid}, dpitch::Csize_t,
+                                               src::Ptr{Cvoid}, spitch::Csize_t,
+                                               width::Csize_t, height::Csize_t,
+                                               kind::hipMemcpyKind,
+                                               stream::hipStream_t)::hipError_t
 end
 
-@checked function hipMemcpy2DToArray(dst, wOffset, hOffset, src, spitch, width, height, kind)
+@checked function hipMemcpy2DToArray(dst, wOffset, hOffset, src, spitch, width, height,
+                                     kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy2DToArray(dst::hipArray_t, wOffset::Csize_t,
-                                            hOffset::Csize_t, src::Ptr{Cvoid},
-                                            spitch::Csize_t, width::Csize_t,
-                                            height::Csize_t,
-                                            kind::hipMemcpyKind)::hipError_t)
-end
-
-@checked function hipMemcpy2DToArrayAsync(dst, wOffset, hOffset, src, spitch, width, height, kind,
-                                          stream)
-    AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy2DToArrayAsync(dst::hipArray_t, wOffset::Csize_t,
+    @gcsafe_ccall libamdhip64.hipMemcpy2DToArray(dst::hipArray_t, wOffset::Csize_t,
                                                  hOffset::Csize_t, src::Ptr{Cvoid},
                                                  spitch::Csize_t, width::Csize_t,
                                                  height::Csize_t,
-                                                 kind::hipMemcpyKind,
-                                                 stream::hipStream_t)::hipError_t)
+                                                 kind::hipMemcpyKind)::hipError_t
 end
 
-@checked function hipMemcpy2DArrayToArray(dst, wOffsetDst, hOffsetDst, src, wOffsetSrc, hOffsetSrc,
-                                          width, height, kind)
+@checked function hipMemcpy2DToArrayAsync(dst, wOffset, hOffset, src, spitch, width, height,
+                                          kind, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy2DArrayToArray(dst::hipArray_t,
-                                                 wOffsetDst::Csize_t,
-                                                 hOffsetDst::Csize_t,
-                                                 src::hipArray_const_t,
-                                                 wOffsetSrc::Csize_t,
-                                                 hOffsetSrc::Csize_t, width::Csize_t,
-                                                 height::Csize_t,
-                                                 kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpy2DToArrayAsync(dst::hipArray_t, wOffset::Csize_t,
+                                                      hOffset::Csize_t, src::Ptr{Cvoid},
+                                                      spitch::Csize_t, width::Csize_t,
+                                                      height::Csize_t, kind::hipMemcpyKind,
+                                                      stream::hipStream_t)::hipError_t
+end
+
+@checked function hipMemcpy2DArrayToArray(dst, wOffsetDst, hOffsetDst, src, wOffsetSrc,
+                                          hOffsetSrc, width, height, kind)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipMemcpy2DArrayToArray(dst::hipArray_t, wOffsetDst::Csize_t,
+                                                      hOffsetDst::Csize_t,
+                                                      src::hipArray_const_t,
+                                                      wOffsetSrc::Csize_t,
+                                                      hOffsetSrc::Csize_t, width::Csize_t,
+                                                      height::Csize_t,
+                                                      kind::hipMemcpyKind)::hipError_t
 end
 
 @checked function hipMemcpyToArray(dst, wOffset, hOffset, src, count, kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyToArray(dst::hipArray_t, wOffset::Csize_t,
-                                          hOffset::Csize_t, src::Ptr{Cvoid},
-                                          count::Csize_t,
-                                          kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyToArray(dst::hipArray_t, wOffset::Csize_t,
+                                               hOffset::Csize_t, src::Ptr{Cvoid},
+                                               count::Csize_t,
+                                               kind::hipMemcpyKind)::hipError_t
 end
 
 @checked function hipMemcpyFromArray(dst, srcArray, wOffset, hOffset, count, kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyFromArray(dst::Ptr{Cvoid},
-                                            srcArray::hipArray_const_t,
-                                            wOffset::Csize_t, hOffset::Csize_t,
-                                            count::Csize_t,
-                                            kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyFromArray(dst::Ptr{Cvoid},
+                                                 srcArray::hipArray_const_t,
+                                                 wOffset::Csize_t, hOffset::Csize_t,
+                                                 count::Csize_t,
+                                                 kind::hipMemcpyKind)::hipError_t
 end
 
-@checked function hipMemcpy2DFromArray(dst, dpitch, src, wOffset, hOffset, width, height, kind)
+@checked function hipMemcpy2DFromArray(dst, dpitch, src, wOffset, hOffset, width, height,
+                                       kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy2DFromArray(dst::Ptr{Cvoid}, dpitch::Csize_t,
-                                              src::hipArray_const_t,
-                                              wOffset::Csize_t, hOffset::Csize_t,
-                                              width::Csize_t, height::Csize_t,
-                                              kind::hipMemcpyKind)::hipError_t)
-end
-
-@checked function hipMemcpy2DFromArrayAsync(dst, dpitch, src, wOffset, hOffset, width, height, kind,
-                                            stream)
-    AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy2DFromArrayAsync(dst::Ptr{Cvoid}, dpitch::Csize_t,
-                                                   src::hipArray_const_t,
-                                                   wOffset::Csize_t,
+    @gcsafe_ccall libamdhip64.hipMemcpy2DFromArray(dst::Ptr{Cvoid}, dpitch::Csize_t,
+                                                   src::hipArray_const_t, wOffset::Csize_t,
                                                    hOffset::Csize_t, width::Csize_t,
                                                    height::Csize_t,
-                                                   kind::hipMemcpyKind,
-                                                   stream::hipStream_t)::hipError_t)
+                                                   kind::hipMemcpyKind)::hipError_t
+end
+
+@checked function hipMemcpy2DFromArrayAsync(dst, dpitch, src, wOffset, hOffset, width,
+                                            height, kind, stream)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipMemcpy2DFromArrayAsync(dst::Ptr{Cvoid}, dpitch::Csize_t,
+                                                        src::hipArray_const_t,
+                                                        wOffset::Csize_t, hOffset::Csize_t,
+                                                        width::Csize_t, height::Csize_t,
+                                                        kind::hipMemcpyKind,
+                                                        stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemcpyAtoH(dst, srcArray, srcOffset, count)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyAtoH(dst::Ptr{Cvoid}, srcArray::hipArray_t,
-                                       srcOffset::Csize_t,
-                                       count::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyAtoH(dst::Ptr{Cvoid}, srcArray::hipArray_t,
+                                            srcOffset::Csize_t, count::Csize_t)::hipError_t
 end
 
 @checked function hipMemcpyHtoA(dstArray, dstOffset, srcHost, count)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyHtoA(dstArray::hipArray_t, dstOffset::Csize_t,
-                                       srcHost::Ptr{Cvoid},
-                                       count::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyHtoA(dstArray::hipArray_t, dstOffset::Csize_t,
+                                            srcHost::Ptr{Cvoid}, count::Csize_t)::hipError_t
 end
 
 @checked function hipMemcpy3D(p)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy3D(p::Ptr{hipMemcpy3DParms})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpy3D(p::Ptr{hipMemcpy3DParms})::hipError_t
 end
 
 @checked function hipMemcpy3DAsync(p, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy3DAsync(p::Ptr{hipMemcpy3DParms},
-                                          stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpy3DAsync(p::Ptr{hipMemcpy3DParms},
+                                               stream::hipStream_t)::hipError_t
 end
 
 @checked function hipDrvMemcpy3D(pCopy)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDrvMemcpy3D(pCopy::Ptr{HIP_MEMCPY3D})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDrvMemcpy3D(pCopy::Ptr{HIP_MEMCPY3D})::hipError_t
 end
 
 @checked function hipDrvMemcpy3DAsync(pCopy, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDrvMemcpy3DAsync(pCopy::Ptr{HIP_MEMCPY3D},
-                                             stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDrvMemcpy3DAsync(pCopy::Ptr{HIP_MEMCPY3D},
+                                                  stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemGetAddressRange(pbase, psize, dptr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemGetAddressRange(pbase::Ptr{hipDeviceptr_t},
-                                               psize::Ptr{Csize_t},
-                                               dptr::hipDeviceptr_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemGetAddressRange(pbase::Ptr{hipDeviceptr_t},
+                                                    psize::Ptr{Csize_t},
+                                                    dptr::hipDeviceptr_t)::hipError_t
 end
 
-@checked function hipMemcpyBatchAsync(dsts, srcs, sizes, count, attrs, attrsIdxs, numAttrs, failIdx,
-                                      stream)
+@checked function hipMemcpyBatchAsync(dsts, srcs, sizes, count, attrs, attrsIdxs, numAttrs,
+                                      failIdx, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyBatchAsync(dsts::Ptr{Ptr{Cvoid}},
-                                             srcs::Ptr{Ptr{Cvoid}},
-                                             sizes::Ptr{Csize_t}, count::Csize_t,
-                                             attrs::Ptr{hipMemcpyAttributes},
-                                             attrsIdxs::Ptr{Csize_t},
-                                             numAttrs::Csize_t,
-                                             failIdx::Ptr{Csize_t},
-                                             stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyBatchAsync(dsts::Ptr{Ptr{Cvoid}},
+                                                  srcs::Ptr{Ptr{Cvoid}},
+                                                  sizes::Ptr{Csize_t}, count::Csize_t,
+                                                  attrs::Ptr{hipMemcpyAttributes},
+                                                  attrsIdxs::Ptr{Csize_t},
+                                                  numAttrs::Csize_t, failIdx::Ptr{Csize_t},
+                                                  stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemcpy3DBatchAsync(numOps, opList, failIdx, flags, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy3DBatchAsync(numOps::Csize_t,
-                                               opList::Ptr{hipMemcpy3DBatchOp},
-                                               failIdx::Ptr{Csize_t},
-                                               flags::Culonglong,
-                                               stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpy3DBatchAsync(numOps::Csize_t,
+                                                    opList::Ptr{hipMemcpy3DBatchOp},
+                                                    failIdx::Ptr{Csize_t},
+                                                    flags::Culonglong,
+                                                    stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemcpy3DPeer(p)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy3DPeer(p::Ptr{hipMemcpy3DPeerParms})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpy3DPeer(p::Ptr{hipMemcpy3DPeerParms})::hipError_t
 end
 
 @checked function hipMemcpy3DPeerAsync(p, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy3DPeerAsync(p::Ptr{hipMemcpy3DPeerParms},
-                                              stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpy3DPeerAsync(p::Ptr{hipMemcpy3DPeerParms},
+                                                   stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMipmappedArrayGetMemoryRequirements(memoryRequirements, mipmap, device)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMipmappedArrayGetMemoryRequirements(memoryRequirements::Ptr{hipArrayMemoryRequirements},
-                                                                mipmap::hipMipmappedArray_t,
-                                                                device::hipDevice_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMipmappedArrayGetMemoryRequirements(memoryRequirements::Ptr{hipArrayMemoryRequirements},
+                                                                     mipmap::hipMipmappedArray_t,
+                                                                     device::hipDevice_t)::hipError_t
 end
 
 @checked function hipDeviceCanAccessPeer(canAccessPeer, deviceId, peerDeviceId)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceCanAccessPeer(canAccessPeer::Ptr{Cint},
-                                                deviceId::Cint,
-                                                peerDeviceId::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceCanAccessPeer(canAccessPeer::Ptr{Cint},
+                                                     deviceId::Cint,
+                                                     peerDeviceId::Cint)::hipError_t
 end
 
 @checked function hipDeviceEnablePeerAccess(peerDeviceId, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceEnablePeerAccess(peerDeviceId::Cint,
-                                                   flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceEnablePeerAccess(peerDeviceId::Cint,
+                                                        flags::Cuint)::hipError_t
 end
 
 @checked function hipDeviceDisablePeerAccess(peerDeviceId)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceDisablePeerAccess(peerDeviceId::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceDisablePeerAccess(peerDeviceId::Cint)::hipError_t
 end
 
 @checked function hipMemcpyPeer(dst, dstDeviceId, src, srcDeviceId, sizeBytes)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyPeer(dst::Ptr{Cvoid}, dstDeviceId::Cint,
-                                       src::Ptr{Cvoid}, srcDeviceId::Cint,
-                                       sizeBytes::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyPeer(dst::Ptr{Cvoid}, dstDeviceId::Cint,
+                                            src::Ptr{Cvoid}, srcDeviceId::Cint,
+                                            sizeBytes::Csize_t)::hipError_t
 end
 
 @checked function hipMemcpyPeerAsync(dst, dstDeviceId, src, srcDevice, sizeBytes, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyPeerAsync(dst::Ptr{Cvoid}, dstDeviceId::Cint,
-                                            src::Ptr{Cvoid}, srcDevice::Cint,
-                                            sizeBytes::Csize_t,
-                                            stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyPeerAsync(dst::Ptr{Cvoid}, dstDeviceId::Cint,
+                                                 src::Ptr{Cvoid}, srcDevice::Cint,
+                                                 sizeBytes::Csize_t,
+                                                 stream::hipStream_t)::hipError_t
+end
+
+@checked function hipDeviceGetDevResource(device, resource, type)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipDeviceGetDevResource(device::hipDevice_t,
+                                                      resource::Ptr{hipDevResource},
+                                                      type::hipDevResourceType)::hipError_t
+end
+
+@checked function hipDevSmResourceSplitByCount(result, nbGroups, input, remainder, flags,
+                                               minCount)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipDevSmResourceSplitByCount(result::Ptr{hipDevResource},
+                                                           nbGroups::Ptr{Cuint},
+                                                           input::Ptr{hipDevResource},
+                                                           remainder::Ptr{hipDevResource},
+                                                           flags::Cuint,
+                                                           minCount::Cuint)::hipError_t
+end
+
+@checked function hipDevSmResourceSplit(result, nbGroups, input, remainder, flags,
+                                        groupParams)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipDevSmResourceSplit(result::Ptr{hipDevResource},
+                                                    nbGroups::Cuint,
+                                                    input::Ptr{hipDevResource},
+                                                    remainder::Ptr{hipDevResource},
+                                                    flags::Cuint,
+                                                    groupParams::Ptr{hipDevSmResourceGroupParams})::hipError_t
+end
+
+@checked function hipDevResourceGenerateDesc(phDesc, resources, nbResources)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipDevResourceGenerateDesc(phDesc::Ptr{hipDevResourceDesc_t},
+                                                         resources::Ptr{hipDevResource},
+                                                         nbResources::Cuint)::hipError_t
+end
+
+@checked function hipGreenCtxCreate(ctx, desc, device, flags)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipGreenCtxCreate(ctx::Ptr{hipExecutionCtx_t},
+                                                desc::hipDevResourceDesc_t, device::Cint,
+                                                flags::Cuint)::hipError_t
+end
+
+@checked function hipExecutionCtxDestroy(ctx)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipExecutionCtxDestroy(ctx::hipExecutionCtx_t)::hipError_t
+end
+
+@checked function hipDeviceGetExecutionCtx(ctx, device)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipDeviceGetExecutionCtx(ctx::Ptr{hipExecutionCtx_t},
+                                                       device::Cint)::hipError_t
+end
+
+@checked function hipExecutionCtxStreamCreate(stream, greenctx, flags, priority)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipExecutionCtxStreamCreate(stream::Ptr{hipStream_t},
+                                                          greenctx::hipExecutionCtx_t,
+                                                          flags::Cuint,
+                                                          priority::Cint)::hipError_t
+end
+
+@checked function hipExecutionCtxGetDevResource(ctx, resource, type)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipExecutionCtxGetDevResource(ctx::hipExecutionCtx_t,
+                                                            resource::Ptr{hipDevResource},
+                                                            type::hipDevResourceType)::hipError_t
+end
+
+@checked function hipExecutionCtxGetDevice(device, ctx)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipExecutionCtxGetDevice(device::Ptr{Cint},
+                                                       ctx::hipExecutionCtx_t)::hipError_t
+end
+
+@checked function hipExecutionCtxGetId(ctx, ctxId)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipExecutionCtxGetId(ctx::hipExecutionCtx_t,
+                                                   ctxId::Ptr{Culonglong})::hipError_t
+end
+
+@checked function hipStreamGetDevResource(hStream, resource, type)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipStreamGetDevResource(hStream::hipStream_t,
+                                                      resource::Ptr{hipDevResource},
+                                                      type::hipDevResourceType)::hipError_t
+end
+
+@checked function hipExecutionCtxRecordEvent(ctx, event)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipExecutionCtxRecordEvent(ctx::hipExecutionCtx_t,
+                                                         event::hipEvent_t)::hipError_t
+end
+
+@checked function hipExecutionCtxSynchronize(ctx)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipExecutionCtxSynchronize(ctx::hipExecutionCtx_t)::hipError_t
+end
+
+@checked function hipExecutionCtxWaitEvent(ctx, event)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipExecutionCtxWaitEvent(ctx::hipExecutionCtx_t,
+                                                       event::hipEvent_t)::hipError_t
 end
 
 @checked function hipCtxCreate(ctx, flags, device)
-    @gcsafe_ccall(libamdhip64.hipCtxCreate(ctx::Ptr{hipCtx_t}, flags::Cuint,
-                                      device::hipDevice_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipCtxCreate(ctx::Ptr{hipCtx_t}, flags::Cuint,
+                                           device::hipDevice_t)::hipError_t
 end
 
 @checked function hipCtxDestroy(ctx)
-    @gcsafe_ccall(libamdhip64.hipCtxDestroy(ctx::hipCtx_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipCtxDestroy(ctx::hipCtx_t)::hipError_t
 end
 
 @checked function hipCtxPopCurrent(ctx)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipCtxPopCurrent(ctx::Ptr{hipCtx_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipCtxPopCurrent(ctx::Ptr{hipCtx_t})::hipError_t
 end
 
 @checked function hipCtxPushCurrent(ctx)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipCtxPushCurrent(ctx::hipCtx_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipCtxPushCurrent(ctx::hipCtx_t)::hipError_t
 end
 
 @checked function hipCtxSetCurrent(ctx)
-    @gcsafe_ccall(libamdhip64.hipCtxSetCurrent(ctx::hipCtx_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipCtxSetCurrent(ctx::hipCtx_t)::hipError_t
 end
 
 @checked function hipCtxGetCurrent(ctx)
-    @gcsafe_ccall(libamdhip64.hipCtxGetCurrent(ctx::Ref{hipCtx_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipCtxGetCurrent(ctx::Ref{hipCtx_t})::hipError_t
 end
 
 @checked function hipCtxGetDevice(device)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipCtxGetDevice(device::Ptr{hipDevice_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipCtxGetDevice(device::Ptr{hipDevice_t})::hipError_t
 end
 
 @checked function hipCtxGetApiVersion(ctx, apiVersion)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipCtxGetApiVersion(ctx::hipCtx_t,
-                                             apiVersion::Ptr{Cuint})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipCtxGetApiVersion(ctx::hipCtx_t,
+                                                  apiVersion::Ptr{Cuint})::hipError_t
 end
 
 @checked function hipCtxGetCacheConfig(cacheConfig)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipCtxGetCacheConfig(cacheConfig::Ptr{hipFuncCache_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipCtxGetCacheConfig(cacheConfig::Ptr{hipFuncCache_t})::hipError_t
 end
 
 @checked function hipCtxSetCacheConfig(cacheConfig)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipCtxSetCacheConfig(cacheConfig::hipFuncCache_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipCtxSetCacheConfig(cacheConfig::hipFuncCache_t)::hipError_t
 end
 
 @checked function hipCtxSetSharedMemConfig(config)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipCtxSetSharedMemConfig(config::hipSharedMemConfig)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipCtxSetSharedMemConfig(config::hipSharedMemConfig)::hipError_t
 end
 
 @checked function hipCtxGetSharedMemConfig(pConfig)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipCtxGetSharedMemConfig(pConfig::Ptr{hipSharedMemConfig})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipCtxGetSharedMemConfig(pConfig::Ptr{hipSharedMemConfig})::hipError_t
 end
 
 @checked function hipCtxSynchronize()
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipCtxSynchronize()::hipError_t)
+    @gcsafe_ccall libamdhip64.hipCtxSynchronize()::hipError_t
 end
 
 @checked function hipCtxGetFlags(flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipCtxGetFlags(flags::Ptr{Cuint})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipCtxGetFlags(flags::Ptr{Cuint})::hipError_t
 end
 
 @checked function hipCtxEnablePeerAccess(peerCtx, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipCtxEnablePeerAccess(peerCtx::hipCtx_t,
-                                                flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipCtxEnablePeerAccess(peerCtx::hipCtx_t,
+                                                     flags::Cuint)::hipError_t
 end
 
 @checked function hipCtxDisablePeerAccess(peerCtx)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipCtxDisablePeerAccess(peerCtx::hipCtx_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipCtxDisablePeerAccess(peerCtx::hipCtx_t)::hipError_t
 end
 
 @checked function hipDevicePrimaryCtxGetState(dev, flags, active)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDevicePrimaryCtxGetState(dev::hipDevice_t,
-                                                     flags::Ptr{Cuint},
-                                                     active::Ptr{Cint})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDevicePrimaryCtxGetState(dev::hipDevice_t,
+                                                          flags::Ptr{Cuint},
+                                                          active::Ptr{Cint})::hipError_t
 end
 
 @checked function hipDevicePrimaryCtxRelease(dev)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDevicePrimaryCtxRelease(dev::hipDevice_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDevicePrimaryCtxRelease(dev::hipDevice_t)::hipError_t
 end
 
 @checked function hipDevicePrimaryCtxRetain(pctx, dev)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDevicePrimaryCtxRetain(pctx::Ptr{hipCtx_t},
-                                                   dev::hipDevice_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDevicePrimaryCtxRetain(pctx::Ptr{hipCtx_t},
+                                                        dev::hipDevice_t)::hipError_t
 end
 
 @checked function hipDevicePrimaryCtxReset(dev)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDevicePrimaryCtxReset(dev::hipDevice_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDevicePrimaryCtxReset(dev::hipDevice_t)::hipError_t
 end
 
 @checked function hipDevicePrimaryCtxSetFlags(dev, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDevicePrimaryCtxSetFlags(dev::hipDevice_t,
-                                                     flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDevicePrimaryCtxSetFlags(dev::hipDevice_t,
+                                                          flags::Cuint)::hipError_t
 end
 
 @checked function hipModuleLoadFatBinary(_module, fatbin)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipModuleLoadFatBinary(_module::Ptr{hipModule_t},
-                                                fatbin::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipModuleLoadFatBinary(_module::Ptr{hipModule_t},
+                                                     fatbin::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipModuleLoad(_module, fname)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipModuleLoad(_module::Ptr{hipModule_t},
-                                       fname::Cstring)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipModuleLoad(_module::Ptr{hipModule_t},
+                                            fname::Cstring)::hipError_t
 end
 
 @checked function hipModuleUnload(_module)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipModuleUnload(_module::hipModule_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipModuleUnload(_module::hipModule_t)::hipError_t
 end
 
 @checked function hipModuleGetFunction(_function, _module, kname)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipModuleGetFunction(_function::Ptr{hipFunction_t},
-                                              _module::hipModule_t,
-                                              kname::Cstring)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipModuleGetFunction(_function::Ptr{hipFunction_t},
+                                                   _module::hipModule_t,
+                                                   kname::Cstring)::hipError_t
 end
 
 @checked function hipModuleGetFunctionCount(count, mod)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipModuleGetFunctionCount(count::Ptr{Cuint},
-                                                   mod::hipModule_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipModuleGetFunctionCount(count::Ptr{Cuint},
+                                                        mod::hipModule_t)::hipError_t
+end
+
+@checked function hipModuleEnumerateFunctions(functions, numFunctions, mod)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipModuleEnumerateFunctions(functions::Ptr{hipFunction_t},
+                                                          numFunctions::Cuint,
+                                                          mod::hipModule_t)::hipError_t
 end
 
 @checked function hipKernelGetAttribute(pi, attrib, kernel, dev)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipKernelGetAttribute(pi::Ptr{Cint},
-                                               attrib::hipFunction_attribute,
-                                               kernel::hipKernel_t,
-                                               dev::hipDevice_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipKernelGetAttribute(pi::Ptr{Cint},
+                                                    attrib::hipFunction_attribute,
+                                                    kernel::hipKernel_t,
+                                                    dev::hipDevice_t)::hipError_t
 end
 
-@checked function hipLibraryLoadData(library, code, jitOptions, jitOptionsValues, numJitOptions,
-                                     libraryOptions, libraryOptionValues, numLibraryOptions)
+@checked function hipLibraryLoadData(library, code, jitOptions, jitOptionsValues,
+                                     numJitOptions, libraryOptions, libraryOptionValues,
+                                     numLibraryOptions)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLibraryLoadData(library::Ptr{hipLibrary_t},
-                                            code::Ptr{Cvoid},
-                                            jitOptions::Ptr{hipJitOption},
-                                            jitOptionsValues::Ptr{Ptr{Cvoid}},
-                                            numJitOptions::Cuint,
-                                            libraryOptions::Ptr{hipLibraryOption},
-                                            libraryOptionValues::Ptr{Ptr{Cvoid}},
-                                            numLibraryOptions::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLibraryLoadData(library::Ptr{hipLibrary_t},
+                                                 code::Ptr{Cvoid},
+                                                 jitOptions::Ptr{hipJitOption},
+                                                 jitOptionsValues::Ptr{Ptr{Cvoid}},
+                                                 numJitOptions::Cuint,
+                                                 libraryOptions::Ptr{hipLibraryOption},
+                                                 libraryOptionValues::Ptr{Ptr{Cvoid}},
+                                                 numLibraryOptions::Cuint)::hipError_t
 end
 
 @checked function hipLibraryLoadFromFile(library, fileName, jitOptions, jitOptionsValues,
                                          numJitOptions, libraryOptions, libraryOptionValues,
                                          numLibraryOptions)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLibraryLoadFromFile(library::Ptr{hipLibrary_t},
-                                                fileName::Cstring,
-                                                jitOptions::Ptr{hipJitOption},
-                                                jitOptionsValues::Ptr{Ptr{Cvoid}},
-                                                numJitOptions::Cuint,
-                                                libraryOptions::Ptr{hipLibraryOption},
-                                                libraryOptionValues::Ptr{Ptr{Cvoid}},
-                                                numLibraryOptions::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLibraryLoadFromFile(library::Ptr{hipLibrary_t},
+                                                     fileName::Cstring,
+                                                     jitOptions::Ptr{hipJitOption},
+                                                     jitOptionsValues::Ptr{Ptr{Cvoid}},
+                                                     numJitOptions::Cuint,
+                                                     libraryOptions::Ptr{hipLibraryOption},
+                                                     libraryOptionValues::Ptr{Ptr{Cvoid}},
+                                                     numLibraryOptions::Cuint)::hipError_t
 end
 
 @checked function hipLibraryUnload(library)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLibraryUnload(library::hipLibrary_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLibraryUnload(library::hipLibrary_t)::hipError_t
 end
 
 @checked function hipLibraryGetKernel(pKernel, library, name)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLibraryGetKernel(pKernel::Ptr{hipKernel_t},
-                                             library::hipLibrary_t,
-                                             name::Cstring)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLibraryGetKernel(pKernel::Ptr{hipKernel_t},
+                                                  library::hipLibrary_t,
+                                                  name::Cstring)::hipError_t
 end
 
 @checked function hipLibraryGetKernelCount(count, library)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLibraryGetKernelCount(count::Ptr{Cuint},
-                                                  library::hipLibrary_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLibraryGetKernelCount(count::Ptr{Cuint},
+                                                       library::hipLibrary_t)::hipError_t
+end
+
+@checked function hipLibraryGetGlobal(dptr, bytes, library, name)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipLibraryGetGlobal(dptr::Ptr{Ptr{Cvoid}},
+                                                  bytes::Ptr{Csize_t},
+                                                  library::hipLibrary_t,
+                                                  name::Cstring)::hipError_t
+end
+
+@checked function hipLibraryGetManaged(dptr, bytes, library, name)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipLibraryGetManaged(dptr::Ptr{Ptr{Cvoid}},
+                                                   bytes::Ptr{Csize_t},
+                                                   library::hipLibrary_t,
+                                                   name::Cstring)::hipError_t
+end
+
+@checked function hipLibraryGetModule(pMod, library)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipLibraryGetModule(pMod::Ptr{hipModule_t},
+                                                  library::hipLibrary_t)::hipError_t
 end
 
 @checked function hipLibraryEnumerateKernels(kernels, numKernels, library)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLibraryEnumerateKernels(kernels::Ptr{hipKernel_t},
-                                                    numKernels::Cuint,
-                                                    library::hipLibrary_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLibraryEnumerateKernels(kernels::Ptr{hipKernel_t},
+                                                         numKernels::Cuint,
+                                                         library::hipLibrary_t)::hipError_t
 end
 
 @checked function hipKernelGetLibrary(library, kernel)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipKernelGetLibrary(library::Ptr{hipLibrary_t},
-                                             kernel::hipKernel_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipKernelGetLibrary(library::Ptr{hipLibrary_t},
+                                                  kernel::hipKernel_t)::hipError_t
 end
 
 @checked function hipKernelGetName(name, kernel)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipKernelGetName(name::Ptr{Cstring},
-                                          kernel::hipKernel_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipKernelGetName(name::Ptr{Cstring},
+                                               kernel::hipKernel_t)::hipError_t
 end
 
 @checked function hipKernelGetParamInfo(kernel, paramIndex, paramOffset, paramSize)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipKernelGetParamInfo(kernel::hipKernel_t,
-                                               paramIndex::Csize_t,
-                                               paramOffset::Ptr{Csize_t},
-                                               paramSize::Ptr{Csize_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipKernelGetParamInfo(kernel::hipKernel_t,
+                                                    paramIndex::Csize_t,
+                                                    paramOffset::Ptr{Csize_t},
+                                                    paramSize::Ptr{Csize_t})::hipError_t
 end
 
 @checked function hipFuncGetAttributes(attr, func)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipFuncGetAttributes(attr::Ptr{hipFuncAttributes},
-                                              func::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipFuncGetAttributes(attr::Ptr{hipFuncAttributes},
+                                                   func::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipFuncGetAttribute(value, attrib, hfunc)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipFuncGetAttribute(value::Ptr{Cint},
-                                             attrib::hipFunction_attribute,
-                                             hfunc::hipFunction_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipFuncGetAttribute(value::Ptr{Cint},
+                                                  attrib::hipFunction_attribute,
+                                                  hfunc::hipFunction_t)::hipError_t
 end
 
 @checked function hipGetFuncBySymbol(functionPtr, symbolPtr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetFuncBySymbol(functionPtr::Ptr{hipFunction_t},
-                                            symbolPtr::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGetFuncBySymbol(functionPtr::Ptr{hipFunction_t},
+                                                 symbolPtr::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipGetDriverEntryPoint(symbol, funcPtr, flags, driverStatus)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetDriverEntryPoint(symbol::Cstring,
-                                                funcPtr::Ptr{Ptr{Cvoid}},
-                                                flags::Culonglong,
-                                                driverStatus::Ptr{hipDriverEntryPointQueryResult})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGetDriverEntryPoint(symbol::Cstring,
+                                                     funcPtr::Ptr{Ptr{Cvoid}},
+                                                     flags::Culonglong,
+                                                     driverStatus::Ptr{hipDriverEntryPointQueryResult})::hipError_t
 end
 
 @checked function hipModuleGetTexRef(texRef, hmod, name)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipModuleGetTexRef(texRef::Ptr{Ptr{textureReference}},
-                                            hmod::hipModule_t,
-                                            name::Cstring)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipModuleGetTexRef(texRef::Ptr{Ptr{textureReference}},
+                                                 hmod::hipModule_t,
+                                                 name::Cstring)::hipError_t
 end
 
 @checked function hipModuleLoadData(_module, image)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipModuleLoadData(_module::Ptr{hipModule_t},
-                                           image::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipModuleLoadData(_module::Ptr{hipModule_t},
+                                                image::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipModuleLoadDataEx(_module, image, numOptions, options, optionValues)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipModuleLoadDataEx(_module::Ptr{hipModule_t},
-                                             image::Ptr{Cvoid}, numOptions::Cuint,
-                                             options::Ptr{hipJitOption},
-                                             optionValues::Ptr{Ptr{Cvoid}})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipModuleLoadDataEx(_module::Ptr{hipModule_t},
+                                                  image::Ptr{Cvoid}, numOptions::Cuint,
+                                                  options::Ptr{hipJitOption},
+                                                  optionValues::Ptr{Ptr{Cvoid}})::hipError_t
 end
 
-@checked function hipLinkAddData(state, type, data, size, name, numOptions, options, optionValues)
+@checked function hipLinkAddData(state, type, data, size, name, numOptions, options,
+                                 optionValues)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLinkAddData(state::hipLinkState_t, type::hipJitInputType,
-                                        data::Ptr{Cvoid}, size::Csize_t,
-                                        name::Cstring, numOptions::Cuint,
-                                        options::Ptr{hipJitOption},
-                                        optionValues::Ptr{Ptr{Cvoid}})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLinkAddData(state::hipLinkState_t, type::hipJitInputType,
+                                             data::Ptr{Cvoid}, size::Csize_t, name::Cstring,
+                                             numOptions::Cuint, options::Ptr{hipJitOption},
+                                             optionValues::Ptr{Ptr{Cvoid}})::hipError_t
 end
 
 @checked function hipLinkAddFile(state, type, path, numOptions, options, optionValues)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLinkAddFile(state::hipLinkState_t, type::hipJitInputType,
-                                        path::Cstring, numOptions::Cuint,
-                                        options::Ptr{hipJitOption},
-                                        optionValues::Ptr{Ptr{Cvoid}})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLinkAddFile(state::hipLinkState_t, type::hipJitInputType,
+                                             path::Cstring, numOptions::Cuint,
+                                             options::Ptr{hipJitOption},
+                                             optionValues::Ptr{Ptr{Cvoid}})::hipError_t
 end
 
 @checked function hipLinkComplete(state, hipBinOut, sizeOut)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLinkComplete(state::hipLinkState_t,
-                                         hipBinOut::Ptr{Ptr{Cvoid}},
-                                         sizeOut::Ptr{Csize_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLinkComplete(state::hipLinkState_t,
+                                              hipBinOut::Ptr{Ptr{Cvoid}},
+                                              sizeOut::Ptr{Csize_t})::hipError_t
 end
 
 @checked function hipLinkCreate(numOptions, options, optionValues, stateOut)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLinkCreate(numOptions::Cuint, options::Ptr{hipJitOption},
-                                       optionValues::Ptr{Ptr{Cvoid}},
-                                       stateOut::Ptr{hipLinkState_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLinkCreate(numOptions::Cuint, options::Ptr{hipJitOption},
+                                            optionValues::Ptr{Ptr{Cvoid}},
+                                            stateOut::Ptr{hipLinkState_t})::hipError_t
 end
 
 @checked function hipLinkDestroy(state)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLinkDestroy(state::hipLinkState_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLinkDestroy(state::hipLinkState_t)::hipError_t
 end
 
-@checked function hipModuleLaunchKernel(f, gridDimX, gridDimY, gridDimZ, blockDimX, blockDimY,
-                                        blockDimZ, sharedMemBytes, stream, kernelParams, extra)
+@checked function hipModuleLaunchKernel(f, gridDimX, gridDimY, gridDimZ, blockDimX,
+                                        blockDimY, blockDimZ, sharedMemBytes, stream,
+                                        kernelParams, extra)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipModuleLaunchKernel(f::hipFunction_t, gridDimX::Cuint,
-                                               gridDimY::Cuint, gridDimZ::Cuint,
-                                               blockDimX::Cuint, blockDimY::Cuint,
-                                               blockDimZ::Cuint,
-                                               sharedMemBytes::Cuint,
-                                               stream::hipStream_t,
-                                               kernelParams::Ref{Ptr{Cvoid}},
-                                               extra::Ptr{Ptr{Cvoid}})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipModuleLaunchKernel(f::hipFunction_t, gridDimX::Cuint,
+                                                    gridDimY::Cuint, gridDimZ::Cuint,
+                                                    blockDimX::Cuint, blockDimY::Cuint,
+                                                    blockDimZ::Cuint, sharedMemBytes::Cuint,
+                                                    stream::hipStream_t,
+                                                    kernelParams::Ref{Ptr{Cvoid}},
+                                                    extra::Ptr{Ptr{Cvoid}})::hipError_t
 end
 
-@checked function hipModuleLaunchCooperativeKernel(f, gridDimX, gridDimY, gridDimZ, blockDimX,
-                                                   blockDimY, blockDimZ, sharedMemBytes, stream,
-                                                   kernelParams)
+@checked function hipModuleLaunchCooperativeKernel(f, gridDimX, gridDimY, gridDimZ,
+                                                   blockDimX, blockDimY, blockDimZ,
+                                                   sharedMemBytes, stream, kernelParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipModuleLaunchCooperativeKernel(f::hipFunction_t,
-                                                          gridDimX::Cuint,
-                                                          gridDimY::Cuint,
-                                                          gridDimZ::Cuint,
-                                                          blockDimX::Cuint,
-                                                          blockDimY::Cuint,
-                                                          blockDimZ::Cuint,
-                                                          sharedMemBytes::Cuint,
-                                                          stream::hipStream_t,
-                                                          kernelParams::Ref{Ptr{Cvoid}})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipModuleLaunchCooperativeKernel(f::hipFunction_t,
+                                                               gridDimX::Cuint,
+                                                               gridDimY::Cuint,
+                                                               gridDimZ::Cuint,
+                                                               blockDimX::Cuint,
+                                                               blockDimY::Cuint,
+                                                               blockDimZ::Cuint,
+                                                               sharedMemBytes::Cuint,
+                                                               stream::hipStream_t,
+                                                               kernelParams::Ref{Ptr{Cvoid}})::hipError_t
 end
 
-@checked function hipModuleLaunchCooperativeKernelMultiDevice(launchParamsList, numDevices, flags)
+@checked function hipModuleLaunchCooperativeKernelMultiDevice(launchParamsList, numDevices,
+                                                              flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipModuleLaunchCooperativeKernelMultiDevice(launchParamsList::Ptr{hipFunctionLaunchParams},
-                                                                     numDevices::Cuint,
-                                                                     flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipModuleLaunchCooperativeKernelMultiDevice(launchParamsList::Ptr{hipFunctionLaunchParams},
+                                                                          numDevices::Cuint,
+                                                                          flags::Cuint)::hipError_t
 end
 
-@checked function hipLaunchCooperativeKernel(f, gridDim, blockDimX, kernelParams, sharedMemBytes,
-                                             stream)
+@checked function hipLaunchCooperativeKernel(f, gridDim, blockDimX, kernelParams,
+                                             sharedMemBytes, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLaunchCooperativeKernel(f::Ptr{Cvoid}, gridDim::dim3,
-                                                    blockDimX::dim3,
-                                                    kernelParams::Ptr{Ptr{Cvoid}},
-                                                    sharedMemBytes::Cuint,
-                                                    stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLaunchCooperativeKernel(f::Ptr{Cvoid}, gridDim::dim3,
+                                                         blockDimX::dim3,
+                                                         kernelParams::Ptr{Ptr{Cvoid}},
+                                                         sharedMemBytes::Cuint,
+                                                         stream::hipStream_t)::hipError_t
 end
 
 @checked function hipLaunchCooperativeKernelMultiDevice(launchParamsList, numDevices, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLaunchCooperativeKernelMultiDevice(launchParamsList::Ptr{hipLaunchParams},
-                                                               numDevices::Cint,
-                                                               flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLaunchCooperativeKernelMultiDevice(launchParamsList::Ptr{hipLaunchParams},
+                                                                    numDevices::Cint,
+                                                                    flags::Cuint)::hipError_t
 end
 
 @checked function hipExtLaunchMultiKernelMultiDevice(launchParamsList, numDevices, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipExtLaunchMultiKernelMultiDevice(launchParamsList::Ptr{hipLaunchParams},
-                                                            numDevices::Cint,
-                                                            flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipExtLaunchMultiKernelMultiDevice(launchParamsList::Ptr{hipLaunchParams},
+                                                                 numDevices::Cint,
+                                                                 flags::Cuint)::hipError_t
 end
 
 @checked function hipLaunchKernelExC(config, fPtr, args)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLaunchKernelExC(config::Ptr{hipLaunchConfig_t},
-                                            fPtr::Ptr{Cvoid},
-                                            args::Ptr{Ptr{Cvoid}})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLaunchKernelExC(config::Ptr{hipLaunchConfig_t},
+                                                 fPtr::Ptr{Cvoid},
+                                                 args::Ptr{Ptr{Cvoid}})::hipError_t
 end
 
 @checked function hipDrvLaunchKernelEx(config, f, params, extra)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDrvLaunchKernelEx(config::Ptr{HIP_LAUNCH_CONFIG},
-                                              f::hipFunction_t,
-                                              params::Ptr{Ptr{Cvoid}},
-                                              extra::Ptr{Ptr{Cvoid}})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDrvLaunchKernelEx(config::Ptr{HIP_LAUNCH_CONFIG},
+                                                   f::hipFunction_t,
+                                                   params::Ptr{Ptr{Cvoid}},
+                                                   extra::Ptr{Ptr{Cvoid}})::hipError_t
 end
 
 @checked function hipMemGetHandleForAddressRange(handle, dptr, size, handleType, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemGetHandleForAddressRange(handle::Ptr{Cvoid},
-                                                        dptr::hipDeviceptr_t,
-                                                        size::Csize_t,
-                                                        handleType::hipMemRangeHandleType,
-                                                        flags::Culonglong)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemGetHandleForAddressRange(handle::Ptr{Cvoid},
+                                                             dptr::hipDeviceptr_t,
+                                                             size::Csize_t,
+                                                             handleType::hipMemRangeHandleType,
+                                                             flags::Culonglong)::hipError_t
 end
 
-@checked function hipModuleOccupancyMaxPotentialBlockSize(gridSize, blockSize, f, dynSharedMemPerBlk,
+@checked function hipModuleOccupancyMaxPotentialBlockSize(gridSize, blockSize, f,
+                                                          dynSharedMemPerBlk,
                                                           blockSizeLimit)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipModuleOccupancyMaxPotentialBlockSize(gridSize::Ptr{Cint},
-                                                                 blockSize::Ptr{Cint},
-                                                                 f::hipFunction_t,
-                                                                 dynSharedMemPerBlk::Csize_t,
-                                                                 blockSizeLimit::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipModuleOccupancyMaxPotentialBlockSize(gridSize::Ptr{Cint},
+                                                                      blockSize::Ptr{Cint},
+                                                                      f::hipFunction_t,
+                                                                      dynSharedMemPerBlk::Csize_t,
+                                                                      blockSizeLimit::Cint)::hipError_t
 end
 
 @checked function hipModuleOccupancyMaxPotentialBlockSizeWithFlags(gridSize, blockSize, f,
                                                                    dynSharedMemPerBlk,
                                                                    blockSizeLimit, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipModuleOccupancyMaxPotentialBlockSizeWithFlags(gridSize::Ptr{Cint},
-                                                                          blockSize::Ptr{Cint},
-                                                                          f::hipFunction_t,
-                                                                          dynSharedMemPerBlk::Csize_t,
-                                                                          blockSizeLimit::Cint,
-                                                                          flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipModuleOccupancyMaxPotentialBlockSizeWithFlags(gridSize::Ptr{Cint},
+                                                                               blockSize::Ptr{Cint},
+                                                                               f::hipFunction_t,
+                                                                               dynSharedMemPerBlk::Csize_t,
+                                                                               blockSizeLimit::Cint,
+                                                                               flags::Cuint)::hipError_t
 end
 
-@checked function hipModuleOccupancyMaxActiveBlocksPerMultiprocessor(numBlocks, f, blockSize,
+@checked function hipModuleOccupancyMaxActiveBlocksPerMultiprocessor(numBlocks, f,
+                                                                     blockSize,
                                                                      dynSharedMemPerBlk)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipModuleOccupancyMaxActiveBlocksPerMultiprocessor(numBlocks::Ptr{Cint},
-                                                                            f::hipFunction_t,
-                                                                            blockSize::Cint,
-                                                                            dynSharedMemPerBlk::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipModuleOccupancyMaxActiveBlocksPerMultiprocessor(numBlocks::Ptr{Cint},
+                                                                                 f::hipFunction_t,
+                                                                                 blockSize::Cint,
+                                                                                 dynSharedMemPerBlk::Csize_t)::hipError_t
 end
 
 @checked function hipModuleOccupancyMaxActiveBlocksPerMultiprocessorWithFlags(numBlocks, f,
@@ -5716,1714 +6232,1724 @@ end
                                                                               dynSharedMemPerBlk,
                                                                               flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipModuleOccupancyMaxActiveBlocksPerMultiprocessorWithFlags(numBlocks::Ptr{Cint},
-                                                                                     f::hipFunction_t,
-                                                                                     blockSize::Cint,
-                                                                                     dynSharedMemPerBlk::Csize_t,
-                                                                                     flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipModuleOccupancyMaxActiveBlocksPerMultiprocessorWithFlags(numBlocks::Ptr{Cint},
+                                                                                          f::hipFunction_t,
+                                                                                          blockSize::Cint,
+                                                                                          dynSharedMemPerBlk::Csize_t,
+                                                                                          flags::Cuint)::hipError_t
 end
 
 @checked function hipOccupancyMaxActiveBlocksPerMultiprocessor(numBlocks, f, blockSize,
                                                                dynSharedMemPerBlk)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipOccupancyMaxActiveBlocksPerMultiprocessor(numBlocks::Ptr{Cint},
-                                                                      f::Ptr{Cvoid},
-                                                                      blockSize::Cint,
-                                                                      dynSharedMemPerBlk::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipOccupancyMaxActiveBlocksPerMultiprocessor(numBlocks::Ptr{Cint},
+                                                                           f::Ptr{Cvoid},
+                                                                           blockSize::Cint,
+                                                                           dynSharedMemPerBlk::Csize_t)::hipError_t
 end
 
-@checked function hipOccupancyMaxActiveBlocksPerMultiprocessorWithFlags(numBlocks, f, blockSize,
-                                                                        dynSharedMemPerBlk, flags)
+@checked function hipOccupancyMaxActiveBlocksPerMultiprocessorWithFlags(numBlocks, f,
+                                                                        blockSize,
+                                                                        dynSharedMemPerBlk,
+                                                                        flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipOccupancyMaxActiveBlocksPerMultiprocessorWithFlags(numBlocks::Ptr{Cint},
-                                                                               f::Ptr{Cvoid},
-                                                                               blockSize::Cint,
-                                                                               dynSharedMemPerBlk::Csize_t,
-                                                                               flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipOccupancyMaxActiveBlocksPerMultiprocessorWithFlags(numBlocks::Ptr{Cint},
+                                                                                    f::Ptr{Cvoid},
+                                                                                    blockSize::Cint,
+                                                                                    dynSharedMemPerBlk::Csize_t,
+                                                                                    flags::Cuint)::hipError_t
 end
 
-@checked function hipOccupancyMaxPotentialBlockSize(gridSize, blockSize, f, dynSharedMemPerBlk,
-                                                    blockSizeLimit)
+@checked function hipOccupancyMaxPotentialBlockSize(gridSize, blockSize, f,
+                                                    dynSharedMemPerBlk, blockSizeLimit)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipOccupancyMaxPotentialBlockSize(gridSize::Ptr{Cint},
-                                                           blockSize::Ptr{Cint},
-                                                           f::Ptr{Cvoid},
-                                                           dynSharedMemPerBlk::Csize_t,
-                                                           blockSizeLimit::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipOccupancyMaxPotentialBlockSize(gridSize::Ptr{Cint},
+                                                                blockSize::Ptr{Cint},
+                                                                f::Ptr{Cvoid},
+                                                                dynSharedMemPerBlk::Csize_t,
+                                                                blockSizeLimit::Cint)::hipError_t
 end
 
-@checked function hipOccupancyAvailableDynamicSMemPerBlock(dynamicSmemSize, f, numBlocks, blockSize)
+@checked function hipOccupancyAvailableDynamicSMemPerBlock(dynamicSmemSize, f, numBlocks,
+                                                           blockSize)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipOccupancyAvailableDynamicSMemPerBlock(dynamicSmemSize::Ptr{Csize_t},
-                                                                  f::Ptr{Cvoid},
-                                                                  numBlocks::Cint,
-                                                                  blockSize::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipOccupancyAvailableDynamicSMemPerBlock(dynamicSmemSize::Ptr{Csize_t},
+                                                                       f::Ptr{Cvoid},
+                                                                       numBlocks::Cint,
+                                                                       blockSize::Cint)::hipError_t
 end
 
 @checked function hipOccupancyMaxActiveClusters(numClusters, f, config)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipOccupancyMaxActiveClusters(numClusters::Ptr{Cint},
-                                                       f::Ptr{Cvoid},
-                                                       config::Ptr{hipLaunchConfig_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipOccupancyMaxActiveClusters(numClusters::Ptr{Cint},
+                                                            f::Ptr{Cvoid},
+                                                            config::Ptr{hipLaunchConfig_t})::hipError_t
 end
 
 @checked function hipOccupancyMaxPotentialClusterSize(clusterSize, f, config)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipOccupancyMaxPotentialClusterSize(clusterSize::Ptr{Cint},
-                                                             f::Ptr{Cvoid},
-                                                             config::Ptr{hipLaunchConfig_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipOccupancyMaxPotentialClusterSize(clusterSize::Ptr{Cint},
+                                                                  f::Ptr{Cvoid},
+                                                                  config::Ptr{hipLaunchConfig_t})::hipError_t
 end
 
-# no prototype is found for this function at hip_runtime_api.h:7168:12, please use with caution
+# no prototype is found for this function at hip_runtime_api.h:7941:12, please use with caution
 @checked function hipProfilerStart()
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipProfilerStart()::hipError_t)
+    @gcsafe_ccall libamdhip64.hipProfilerStart()::hipError_t
 end
 
-# no prototype is found for this function at hip_runtime_api.h:7176:12, please use with caution
+# no prototype is found for this function at hip_runtime_api.h:7949:12, please use with caution
 @checked function hipProfilerStop()
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipProfilerStop()::hipError_t)
+    @gcsafe_ccall libamdhip64.hipProfilerStop()::hipError_t
 end
 
 @checked function hipConfigureCall(gridDim, blockDim, sharedMem, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipConfigureCall(gridDim::dim3, blockDim::dim3,
-                                          sharedMem::Csize_t,
-                                          stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipConfigureCall(gridDim::dim3, blockDim::dim3,
+                                               sharedMem::Csize_t,
+                                               stream::hipStream_t)::hipError_t
 end
 
 @checked function hipSetupArgument(arg, size, offset)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipSetupArgument(arg::Ptr{Cvoid}, size::Csize_t,
-                                          offset::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipSetupArgument(arg::Ptr{Cvoid}, size::Csize_t,
+                                               offset::Csize_t)::hipError_t
 end
 
 @checked function hipLaunchByPtr(func)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLaunchByPtr(func::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLaunchByPtr(func::Ptr{Cvoid})::hipError_t
 end
 
 @checked function __hipPushCallConfiguration(gridDim, blockDim, sharedMem, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.__hipPushCallConfiguration(gridDim::dim3, blockDim::dim3,
-                                                    sharedMem::Csize_t,
-                                                    stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.__hipPushCallConfiguration(gridDim::dim3, blockDim::dim3,
+                                                         sharedMem::Csize_t,
+                                                         stream::hipStream_t)::hipError_t
 end
 
 @checked function __hipPopCallConfiguration(gridDim, blockDim, sharedMem, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.__hipPopCallConfiguration(gridDim::Ptr{dim3},
-                                                   blockDim::Ptr{dim3},
-                                                   sharedMem::Ptr{Csize_t},
-                                                   stream::Ptr{hipStream_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.__hipPopCallConfiguration(gridDim::Ptr{dim3},
+                                                        blockDim::Ptr{dim3},
+                                                        sharedMem::Ptr{Csize_t},
+                                                        stream::Ptr{hipStream_t})::hipError_t
 end
 
-@checked function hipLaunchKernel(function_address, numBlocks, dimBlocks, args, sharedMemBytes,
-                                  stream)
+@checked function hipLaunchKernel(function_address, numBlocks, dimBlocks, args,
+                                  sharedMemBytes, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLaunchKernel(function_address::Ptr{Cvoid},
-                                         numBlocks::dim3, dimBlocks::dim3,
-                                         args::Ptr{Ptr{Cvoid}},
-                                         sharedMemBytes::Csize_t,
-                                         stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLaunchKernel(function_address::Ptr{Cvoid}, numBlocks::dim3,
+                                              dimBlocks::dim3, args::Ptr{Ptr{Cvoid}},
+                                              sharedMemBytes::Csize_t,
+                                              stream::hipStream_t)::hipError_t
 end
 
 @checked function hipLaunchHostFunc(stream, fn, userData)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLaunchHostFunc(stream::hipStream_t, fn::hipHostFn_t,
-                                           userData::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLaunchHostFunc(stream::hipStream_t, fn::hipHostFn_t,
+                                                userData::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipDrvMemcpy2DUnaligned(pCopy)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDrvMemcpy2DUnaligned(pCopy::Ptr{hip_Memcpy2D})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDrvMemcpy2DUnaligned(pCopy::Ptr{hip_Memcpy2D})::hipError_t
 end
 
-@checked function hipExtLaunchKernel(function_address, numBlocks, dimBlocks, args, sharedMemBytes,
-                                     stream, startEvent, stopEvent, flags)
+@checked function hipExtLaunchKernel(function_address, numBlocks, dimBlocks, args,
+                                     sharedMemBytes, stream, startEvent, stopEvent, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipExtLaunchKernel(function_address::Ptr{Cvoid},
-                                            numBlocks::dim3, dimBlocks::dim3,
-                                            args::Ptr{Ptr{Cvoid}},
-                                            sharedMemBytes::Csize_t,
-                                            stream::hipStream_t,
-                                            startEvent::hipEvent_t,
-                                            stopEvent::hipEvent_t,
-                                            flags::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipExtLaunchKernel(function_address::Ptr{Cvoid},
+                                                 numBlocks::dim3, dimBlocks::dim3,
+                                                 args::Ptr{Ptr{Cvoid}},
+                                                 sharedMemBytes::Csize_t,
+                                                 stream::hipStream_t,
+                                                 startEvent::hipEvent_t,
+                                                 stopEvent::hipEvent_t,
+                                                 flags::Cint)::hipError_t
 end
 
 @checked function hipCreateTextureObject(pTexObject, pResDesc, pTexDesc, pResViewDesc)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipCreateTextureObject(pTexObject::Ptr{hipTextureObject_t},
-                                                pResDesc::Ptr{hipResourceDesc},
-                                                pTexDesc::Ptr{hipTextureDesc},
-                                                pResViewDesc::Ptr{hipResourceViewDesc})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipCreateTextureObject(pTexObject::Ptr{hipTextureObject_t},
+                                                     pResDesc::Ptr{hipResourceDesc},
+                                                     pTexDesc::Ptr{hipTextureDesc},
+                                                     pResViewDesc::Ptr{hipResourceViewDesc})::hipError_t
 end
 
 @checked function hipDestroyTextureObject(textureObject)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDestroyTextureObject(textureObject::hipTextureObject_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDestroyTextureObject(textureObject::hipTextureObject_t)::hipError_t
 end
 
 @checked function hipGetChannelDesc(desc, array)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetChannelDesc(desc::Ptr{hipChannelFormatDesc},
-                                           array::hipArray_const_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGetChannelDesc(desc::Ptr{hipChannelFormatDesc},
+                                                array::hipArray_const_t)::hipError_t
 end
 
 @checked function hipGetTextureObjectResourceDesc(pResDesc, textureObject)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetTextureObjectResourceDesc(pResDesc::Ptr{hipResourceDesc},
-                                                         textureObject::hipTextureObject_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGetTextureObjectResourceDesc(pResDesc::Ptr{hipResourceDesc},
+                                                              textureObject::hipTextureObject_t)::hipError_t
 end
 
 @checked function hipGetTextureObjectResourceViewDesc(pResViewDesc, textureObject)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetTextureObjectResourceViewDesc(pResViewDesc::Ptr{hipResourceViewDesc},
-                                                             textureObject::hipTextureObject_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGetTextureObjectResourceViewDesc(pResViewDesc::Ptr{hipResourceViewDesc},
+                                                                  textureObject::hipTextureObject_t)::hipError_t
 end
 
 @checked function hipGetTextureObjectTextureDesc(pTexDesc, textureObject)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetTextureObjectTextureDesc(pTexDesc::Ptr{hipTextureDesc},
-                                                        textureObject::hipTextureObject_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGetTextureObjectTextureDesc(pTexDesc::Ptr{hipTextureDesc},
+                                                             textureObject::hipTextureObject_t)::hipError_t
 end
 
 @checked function hipTexObjectCreate(pTexObject, pResDesc, pTexDesc, pResViewDesc)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexObjectCreate(pTexObject::Ptr{hipTextureObject_t},
-                                            pResDesc::Ptr{HIP_RESOURCE_DESC},
-                                            pTexDesc::Ptr{HIP_TEXTURE_DESC},
-                                            pResViewDesc::Ptr{HIP_RESOURCE_VIEW_DESC})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexObjectCreate(pTexObject::Ptr{hipTextureObject_t},
+                                                 pResDesc::Ptr{HIP_RESOURCE_DESC},
+                                                 pTexDesc::Ptr{HIP_TEXTURE_DESC},
+                                                 pResViewDesc::Ptr{HIP_RESOURCE_VIEW_DESC})::hipError_t
 end
 
 @checked function hipTexObjectDestroy(texObject)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexObjectDestroy(texObject::hipTextureObject_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexObjectDestroy(texObject::hipTextureObject_t)::hipError_t
 end
 
 @checked function hipTexObjectGetResourceDesc(pResDesc, texObject)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexObjectGetResourceDesc(pResDesc::Ptr{HIP_RESOURCE_DESC},
-                                                     texObject::hipTextureObject_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexObjectGetResourceDesc(pResDesc::Ptr{HIP_RESOURCE_DESC},
+                                                          texObject::hipTextureObject_t)::hipError_t
 end
 
 @checked function hipTexObjectGetResourceViewDesc(pResViewDesc, texObject)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexObjectGetResourceViewDesc(pResViewDesc::Ptr{HIP_RESOURCE_VIEW_DESC},
-                                                         texObject::hipTextureObject_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexObjectGetResourceViewDesc(pResViewDesc::Ptr{HIP_RESOURCE_VIEW_DESC},
+                                                              texObject::hipTextureObject_t)::hipError_t
 end
 
 @checked function hipTexObjectGetTextureDesc(pTexDesc, texObject)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexObjectGetTextureDesc(pTexDesc::Ptr{HIP_TEXTURE_DESC},
-                                                    texObject::hipTextureObject_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexObjectGetTextureDesc(pTexDesc::Ptr{HIP_TEXTURE_DESC},
+                                                         texObject::hipTextureObject_t)::hipError_t
 end
 
 @checked function hipMallocMipmappedArray(mipmappedArray, desc, extent, numLevels, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMallocMipmappedArray(mipmappedArray::Ptr{hipMipmappedArray_t},
-                                                 desc::Ptr{hipChannelFormatDesc},
-                                                 extent::hipExtent, numLevels::Cuint,
-                                                 flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMallocMipmappedArray(mipmappedArray::Ptr{hipMipmappedArray_t},
+                                                      desc::Ptr{hipChannelFormatDesc},
+                                                      extent::hipExtent, numLevels::Cuint,
+                                                      flags::Cuint)::hipError_t
 end
 
 @checked function hipFreeMipmappedArray(mipmappedArray)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipFreeMipmappedArray(mipmappedArray::hipMipmappedArray_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipFreeMipmappedArray(mipmappedArray::hipMipmappedArray_t)::hipError_t
 end
 
 @checked function hipGetMipmappedArrayLevel(levelArray, mipmappedArray, level)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetMipmappedArrayLevel(levelArray::Ptr{hipArray_t},
-                                                   mipmappedArray::hipMipmappedArray_const_t,
-                                                   level::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGetMipmappedArrayLevel(levelArray::Ptr{hipArray_t},
+                                                        mipmappedArray::hipMipmappedArray_const_t,
+                                                        level::Cuint)::hipError_t
 end
 
 @checked function hipMipmappedArrayCreate(pHandle, pMipmappedArrayDesc, numMipmapLevels)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMipmappedArrayCreate(pHandle::Ptr{hipMipmappedArray_t},
-                                                 pMipmappedArrayDesc::Ptr{HIP_ARRAY3D_DESCRIPTOR},
-                                                 numMipmapLevels::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMipmappedArrayCreate(pHandle::Ptr{hipMipmappedArray_t},
+                                                      pMipmappedArrayDesc::Ptr{HIP_ARRAY3D_DESCRIPTOR},
+                                                      numMipmapLevels::Cuint)::hipError_t
 end
 
 @checked function hipMipmappedArrayDestroy(hMipmappedArray)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMipmappedArrayDestroy(hMipmappedArray::hipMipmappedArray_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMipmappedArrayDestroy(hMipmappedArray::hipMipmappedArray_t)::hipError_t
 end
 
 @checked function hipMipmappedArrayGetLevel(pLevelArray, hMipMappedArray, level)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMipmappedArrayGetLevel(pLevelArray::Ptr{hipArray_t},
-                                                   hMipMappedArray::hipMipmappedArray_t,
-                                                   level::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMipmappedArrayGetLevel(pLevelArray::Ptr{hipArray_t},
+                                                        hMipMappedArray::hipMipmappedArray_t,
+                                                        level::Cuint)::hipError_t
 end
 
 @checked function hipBindTextureToMipmappedArray(tex, mipmappedArray, desc)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipBindTextureToMipmappedArray(tex::Ptr{textureReference},
-                                                        mipmappedArray::hipMipmappedArray_const_t,
-                                                        desc::Ptr{hipChannelFormatDesc})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipBindTextureToMipmappedArray(tex::Ptr{textureReference},
+                                                             mipmappedArray::hipMipmappedArray_const_t,
+                                                             desc::Ptr{hipChannelFormatDesc})::hipError_t
 end
 
 @checked function hipGetTextureReference(texref, symbol)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetTextureReference(texref::Ptr{Ptr{textureReference}},
-                                                symbol::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGetTextureReference(texref::Ptr{Ptr{textureReference}},
+                                                     symbol::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipTexRefGetBorderColor(pBorderColor, texRef)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefGetBorderColor(pBorderColor::Ptr{Cfloat},
-                                                 texRef::Ptr{textureReference})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefGetBorderColor(pBorderColor::Ptr{Cfloat},
+                                                      texRef::Ptr{textureReference})::hipError_t
 end
 
 @checked function hipTexRefGetArray(pArray, texRef)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefGetArray(pArray::Ptr{hipArray_t},
-                                           texRef::Ptr{textureReference})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefGetArray(pArray::Ptr{hipArray_t},
+                                                texRef::Ptr{textureReference})::hipError_t
 end
 
 @checked function hipTexRefSetAddressMode(texRef, dim, am)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefSetAddressMode(texRef::Ptr{textureReference},
-                                                 dim::Cint,
-                                                 am::hipTextureAddressMode)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefSetAddressMode(texRef::Ptr{textureReference},
+                                                      dim::Cint,
+                                                      am::hipTextureAddressMode)::hipError_t
 end
 
 @checked function hipTexRefSetArray(tex, array, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefSetArray(tex::Ptr{textureReference},
-                                           array::hipArray_const_t,
-                                           flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefSetArray(tex::Ptr{textureReference},
+                                                array::hipArray_const_t,
+                                                flags::Cuint)::hipError_t
 end
 
 @checked function hipTexRefSetFilterMode(texRef, fm)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefSetFilterMode(texRef::Ptr{textureReference},
-                                                fm::hipTextureFilterMode)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefSetFilterMode(texRef::Ptr{textureReference},
+                                                     fm::hipTextureFilterMode)::hipError_t
 end
 
 @checked function hipTexRefSetFlags(texRef, Flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefSetFlags(texRef::Ptr{textureReference},
-                                           Flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefSetFlags(texRef::Ptr{textureReference},
+                                                Flags::Cuint)::hipError_t
 end
 
 @checked function hipTexRefSetFormat(texRef, fmt, NumPackedComponents)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefSetFormat(texRef::Ptr{textureReference},
-                                            fmt::hipArray_Format,
-                                            NumPackedComponents::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefSetFormat(texRef::Ptr{textureReference},
+                                                 fmt::hipArray_Format,
+                                                 NumPackedComponents::Cint)::hipError_t
 end
 
 @checked function hipBindTexture(offset, tex, devPtr, desc, size)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipBindTexture(offset::Ptr{Csize_t},
-                                        tex::Ptr{textureReference},
-                                        devPtr::Ptr{Cvoid},
-                                        desc::Ptr{hipChannelFormatDesc},
-                                        size::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipBindTexture(offset::Ptr{Csize_t},
+                                             tex::Ptr{textureReference}, devPtr::Ptr{Cvoid},
+                                             desc::Ptr{hipChannelFormatDesc},
+                                             size::Csize_t)::hipError_t
 end
 
 @checked function hipBindTexture2D(offset, tex, devPtr, desc, width, height, pitch)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipBindTexture2D(offset::Ptr{Csize_t},
-                                          tex::Ptr{textureReference},
-                                          devPtr::Ptr{Cvoid},
-                                          desc::Ptr{hipChannelFormatDesc},
-                                          width::Csize_t, height::Csize_t,
-                                          pitch::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipBindTexture2D(offset::Ptr{Csize_t},
+                                               tex::Ptr{textureReference},
+                                               devPtr::Ptr{Cvoid},
+                                               desc::Ptr{hipChannelFormatDesc},
+                                               width::Csize_t, height::Csize_t,
+                                               pitch::Csize_t)::hipError_t
 end
 
 @checked function hipBindTextureToArray(tex, array, desc)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipBindTextureToArray(tex::Ptr{textureReference},
-                                               array::hipArray_const_t,
-                                               desc::Ptr{hipChannelFormatDesc})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipBindTextureToArray(tex::Ptr{textureReference},
+                                                    array::hipArray_const_t,
+                                                    desc::Ptr{hipChannelFormatDesc})::hipError_t
 end
 
 @checked function hipGetTextureAlignmentOffset(offset, texref)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetTextureAlignmentOffset(offset::Ptr{Csize_t},
-                                                      texref::Ptr{textureReference})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGetTextureAlignmentOffset(offset::Ptr{Csize_t},
+                                                           texref::Ptr{textureReference})::hipError_t
 end
 
 @checked function hipUnbindTexture(tex)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipUnbindTexture(tex::Ptr{textureReference})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipUnbindTexture(tex::Ptr{textureReference})::hipError_t
 end
 
 @checked function hipTexRefGetAddress(dev_ptr, texRef)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefGetAddress(dev_ptr::Ptr{hipDeviceptr_t},
-                                             texRef::Ptr{textureReference})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefGetAddress(dev_ptr::Ptr{hipDeviceptr_t},
+                                                  texRef::Ptr{textureReference})::hipError_t
 end
 
 @checked function hipTexRefGetAddressMode(pam, texRef, dim)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefGetAddressMode(pam::Ptr{hipTextureAddressMode},
-                                                 texRef::Ptr{textureReference},
-                                                 dim::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefGetAddressMode(pam::Ptr{hipTextureAddressMode},
+                                                      texRef::Ptr{textureReference},
+                                                      dim::Cint)::hipError_t
 end
 
 @checked function hipTexRefGetFilterMode(pfm, texRef)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefGetFilterMode(pfm::Ptr{hipTextureFilterMode},
-                                                texRef::Ptr{textureReference})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefGetFilterMode(pfm::Ptr{hipTextureFilterMode},
+                                                     texRef::Ptr{textureReference})::hipError_t
 end
 
 @checked function hipTexRefGetFlags(pFlags, texRef)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefGetFlags(pFlags::Ptr{Cuint},
-                                           texRef::Ptr{textureReference})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefGetFlags(pFlags::Ptr{Cuint},
+                                                texRef::Ptr{textureReference})::hipError_t
 end
 
 @checked function hipTexRefGetFormat(pFormat, pNumChannels, texRef)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefGetFormat(pFormat::Ptr{hipArray_Format},
-                                            pNumChannels::Ptr{Cint},
-                                            texRef::Ptr{textureReference})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefGetFormat(pFormat::Ptr{hipArray_Format},
+                                                 pNumChannels::Ptr{Cint},
+                                                 texRef::Ptr{textureReference})::hipError_t
 end
 
 @checked function hipTexRefGetMaxAnisotropy(pmaxAnsio, texRef)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefGetMaxAnisotropy(pmaxAnsio::Ptr{Cint},
-                                                   texRef::Ptr{textureReference})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefGetMaxAnisotropy(pmaxAnsio::Ptr{Cint},
+                                                        texRef::Ptr{textureReference})::hipError_t
 end
 
 @checked function hipTexRefGetMipmapFilterMode(pfm, texRef)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefGetMipmapFilterMode(pfm::Ptr{hipTextureFilterMode},
-                                                      texRef::Ptr{textureReference})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefGetMipmapFilterMode(pfm::Ptr{hipTextureFilterMode},
+                                                           texRef::Ptr{textureReference})::hipError_t
 end
 
 @checked function hipTexRefGetMipmapLevelBias(pbias, texRef)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefGetMipmapLevelBias(pbias::Ptr{Cfloat},
-                                                     texRef::Ptr{textureReference})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefGetMipmapLevelBias(pbias::Ptr{Cfloat},
+                                                          texRef::Ptr{textureReference})::hipError_t
 end
 
-@checked function hipTexRefGetMipmapLevelClamp(pminMipmapLevelClamp, pmaxMipmapLevelClamp, texRef)
+@checked function hipTexRefGetMipmapLevelClamp(pminMipmapLevelClamp, pmaxMipmapLevelClamp,
+                                               texRef)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefGetMipmapLevelClamp(pminMipmapLevelClamp::Ptr{Cfloat},
-                                                      pmaxMipmapLevelClamp::Ptr{Cfloat},
-                                                      texRef::Ptr{textureReference})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefGetMipmapLevelClamp(pminMipmapLevelClamp::Ptr{Cfloat},
+                                                           pmaxMipmapLevelClamp::Ptr{Cfloat},
+                                                           texRef::Ptr{textureReference})::hipError_t
 end
 
 @checked function hipTexRefGetMipMappedArray(pArray, texRef)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefGetMipMappedArray(pArray::Ptr{hipMipmappedArray_t},
-                                                    texRef::Ptr{textureReference})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefGetMipMappedArray(pArray::Ptr{hipMipmappedArray_t},
+                                                         texRef::Ptr{textureReference})::hipError_t
 end
 
 @checked function hipTexRefSetAddress(ByteOffset, texRef, dptr, bytes)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefSetAddress(ByteOffset::Ptr{Csize_t},
-                                             texRef::Ptr{textureReference},
-                                             dptr::hipDeviceptr_t,
-                                             bytes::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefSetAddress(ByteOffset::Ptr{Csize_t},
+                                                  texRef::Ptr{textureReference},
+                                                  dptr::hipDeviceptr_t,
+                                                  bytes::Csize_t)::hipError_t
 end
 
 @checked function hipTexRefSetAddress2D(texRef, desc, dptr, Pitch)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefSetAddress2D(texRef::Ptr{textureReference},
-                                               desc::Ptr{HIP_ARRAY_DESCRIPTOR},
-                                               dptr::hipDeviceptr_t,
-                                               Pitch::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefSetAddress2D(texRef::Ptr{textureReference},
+                                                    desc::Ptr{HIP_ARRAY_DESCRIPTOR},
+                                                    dptr::hipDeviceptr_t,
+                                                    Pitch::Csize_t)::hipError_t
 end
 
 @checked function hipTexRefSetMaxAnisotropy(texRef, maxAniso)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefSetMaxAnisotropy(texRef::Ptr{textureReference},
-                                                   maxAniso::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefSetMaxAnisotropy(texRef::Ptr{textureReference},
+                                                        maxAniso::Cuint)::hipError_t
 end
 
 @checked function hipTexRefSetBorderColor(texRef, pBorderColor)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefSetBorderColor(texRef::Ptr{textureReference},
-                                                 pBorderColor::Ptr{Cfloat})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefSetBorderColor(texRef::Ptr{textureReference},
+                                                      pBorderColor::Ptr{Cfloat})::hipError_t
 end
 
 @checked function hipTexRefSetMipmapFilterMode(texRef, fm)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefSetMipmapFilterMode(texRef::Ptr{textureReference},
-                                                      fm::hipTextureFilterMode)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefSetMipmapFilterMode(texRef::Ptr{textureReference},
+                                                           fm::hipTextureFilterMode)::hipError_t
 end
 
 @checked function hipTexRefSetMipmapLevelBias(texRef, bias)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefSetMipmapLevelBias(texRef::Ptr{textureReference},
-                                                     bias::Cfloat)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefSetMipmapLevelBias(texRef::Ptr{textureReference},
+                                                          bias::Cfloat)::hipError_t
 end
 
-@checked function hipTexRefSetMipmapLevelClamp(texRef, minMipMapLevelClamp, maxMipMapLevelClamp)
+@checked function hipTexRefSetMipmapLevelClamp(texRef, minMipMapLevelClamp,
+                                               maxMipMapLevelClamp)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefSetMipmapLevelClamp(texRef::Ptr{textureReference},
-                                                      minMipMapLevelClamp::Cfloat,
-                                                      maxMipMapLevelClamp::Cfloat)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefSetMipmapLevelClamp(texRef::Ptr{textureReference},
+                                                           minMipMapLevelClamp::Cfloat,
+                                                           maxMipMapLevelClamp::Cfloat)::hipError_t
 end
 
 @checked function hipTexRefSetMipmappedArray(texRef, mipmappedArray, Flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipTexRefSetMipmappedArray(texRef::Ptr{textureReference},
-                                                    mipmappedArray::Ptr{hipMipmappedArray},
-                                                    Flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipTexRefSetMipmappedArray(texRef::Ptr{textureReference},
+                                                         mipmappedArray::Ptr{hipMipmappedArray},
+                                                         Flags::Cuint)::hipError_t
 end
 
 @checked function hipApiName(id)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipApiName(id::UInt32)::Cstring)
+    @gcsafe_ccall libamdhip64.hipApiName(id::UInt32)::Cstring
 end
 
 @checked function hipKernelNameRef(f)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipKernelNameRef(f::hipFunction_t)::Cstring)
+    @gcsafe_ccall libamdhip64.hipKernelNameRef(f::hipFunction_t)::Cstring
 end
 
 @checked function hipKernelNameRefByPtr(hostFunction, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipKernelNameRefByPtr(hostFunction::Ptr{Cvoid},
-                                               stream::hipStream_t)::Cstring)
+    @gcsafe_ccall libamdhip64.hipKernelNameRefByPtr(hostFunction::Ptr{Cvoid},
+                                                    stream::hipStream_t)::Cstring
 end
 
 @checked function hipGetStreamDeviceId(stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetStreamDeviceId(stream::hipStream_t)::Cint)
+    @gcsafe_ccall libamdhip64.hipGetStreamDeviceId(stream::hipStream_t)::Cint
 end
 
 @checked function hipStreamBeginCapture(stream, mode)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamBeginCapture(stream::hipStream_t,
-                                               mode::hipStreamCaptureMode)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamBeginCapture(stream::hipStream_t,
+                                                    mode::hipStreamCaptureMode)::hipError_t
 end
 
 @checked function hipStreamBeginCaptureToGraph(stream, graph, dependencies, dependencyData,
                                                numDependencies, mode)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamBeginCaptureToGraph(stream::hipStream_t,
-                                                      graph::hipGraph_t,
-                                                      dependencies::Ptr{hipGraphNode_t},
-                                                      dependencyData::Ptr{hipGraphEdgeData},
-                                                      numDependencies::Csize_t,
-                                                      mode::hipStreamCaptureMode)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamBeginCaptureToGraph(stream::hipStream_t,
+                                                           graph::hipGraph_t,
+                                                           dependencies::Ptr{hipGraphNode_t},
+                                                           dependencyData::Ptr{hipGraphEdgeData},
+                                                           numDependencies::Csize_t,
+                                                           mode::hipStreamCaptureMode)::hipError_t
 end
 
 @checked function hipStreamEndCapture(stream, pGraph)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamEndCapture(stream::hipStream_t,
-                                             pGraph::Ptr{hipGraph_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamEndCapture(stream::hipStream_t,
+                                                  pGraph::Ptr{hipGraph_t})::hipError_t
 end
 
 @checked function hipStreamGetCaptureInfo(stream, pCaptureStatus, pId)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamGetCaptureInfo(stream::hipStream_t,
-                                                 pCaptureStatus::Ptr{hipStreamCaptureStatus},
-                                                 pId::Ptr{Culonglong})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamGetCaptureInfo(stream::hipStream_t,
+                                                      pCaptureStatus::Ptr{hipStreamCaptureStatus},
+                                                      pId::Ptr{Culonglong})::hipError_t
 end
 
 @checked function hipStreamGetCaptureInfo_v2(stream, captureStatus_out, id_out, graph_out,
                                              dependencies_out, numDependencies_out)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamGetCaptureInfo_v2(stream::hipStream_t,
-                                                    captureStatus_out::Ptr{hipStreamCaptureStatus},
-                                                    id_out::Ptr{Culonglong},
-                                                    graph_out::Ptr{hipGraph_t},
-                                                    dependencies_out::Ptr{Ptr{hipGraphNode_t}},
-                                                    numDependencies_out::Ptr{Csize_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamGetCaptureInfo_v2(stream::hipStream_t,
+                                                         captureStatus_out::Ptr{hipStreamCaptureStatus},
+                                                         id_out::Ptr{Culonglong},
+                                                         graph_out::Ptr{hipGraph_t},
+                                                         dependencies_out::Ptr{Ptr{hipGraphNode_t}},
+                                                         numDependencies_out::Ptr{Csize_t})::hipError_t
 end
 
 @checked function hipStreamIsCapturing(stream, pCaptureStatus)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamIsCapturing(stream::hipStream_t,
-                                              pCaptureStatus::Ptr{hipStreamCaptureStatus})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamIsCapturing(stream::hipStream_t,
+                                                   pCaptureStatus::Ptr{hipStreamCaptureStatus})::hipError_t
 end
 
-@checked function hipStreamUpdateCaptureDependencies(stream, dependencies, numDependencies, flags)
+@checked function hipStreamUpdateCaptureDependencies(stream, dependencies, numDependencies,
+                                                     flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamUpdateCaptureDependencies(stream::hipStream_t,
-                                                            dependencies::Ptr{hipGraphNode_t},
-                                                            numDependencies::Csize_t,
-                                                            flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamUpdateCaptureDependencies(stream::hipStream_t,
+                                                                 dependencies::Ptr{hipGraphNode_t},
+                                                                 numDependencies::Csize_t,
+                                                                 flags::Cuint)::hipError_t
 end
 
 @checked function hipThreadExchangeStreamCaptureMode(mode)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipThreadExchangeStreamCaptureMode(mode::Ptr{hipStreamCaptureMode})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipThreadExchangeStreamCaptureMode(mode::Ptr{hipStreamCaptureMode})::hipError_t
 end
 
 @checked function hipGraphCreate(pGraph, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphCreate(pGraph::Ptr{hipGraph_t},
-                                        flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphCreate(pGraph::Ptr{hipGraph_t},
+                                             flags::Cuint)::hipError_t
 end
 
 @checked function hipGraphDestroy(graph)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphDestroy(graph::hipGraph_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphDestroy(graph::hipGraph_t)::hipError_t
 end
 
 @checked function hipGraphAddDependencies(graph, from, to, numDependencies)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphAddDependencies(graph::hipGraph_t,
-                                                 from::Ptr{hipGraphNode_t},
-                                                 to::Ptr{hipGraphNode_t},
-                                                 numDependencies::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphAddDependencies(graph::hipGraph_t,
+                                                      from::Ptr{hipGraphNode_t},
+                                                      to::Ptr{hipGraphNode_t},
+                                                      numDependencies::Csize_t)::hipError_t
 end
 
 @checked function hipGraphRemoveDependencies(graph, from, to, numDependencies)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphRemoveDependencies(graph::hipGraph_t,
-                                                    from::Ptr{hipGraphNode_t},
-                                                    to::Ptr{hipGraphNode_t},
-                                                    numDependencies::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphRemoveDependencies(graph::hipGraph_t,
+                                                         from::Ptr{hipGraphNode_t},
+                                                         to::Ptr{hipGraphNode_t},
+                                                         numDependencies::Csize_t)::hipError_t
 end
 
 @checked function hipGraphGetEdges(graph, from, to, numEdges)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphGetEdges(graph::hipGraph_t,
-                                          from::Ptr{hipGraphNode_t},
-                                          to::Ptr{hipGraphNode_t},
-                                          numEdges::Ptr{Csize_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphGetEdges(graph::hipGraph_t, from::Ptr{hipGraphNode_t},
+                                               to::Ptr{hipGraphNode_t},
+                                               numEdges::Ptr{Csize_t})::hipError_t
 end
 
 @checked function hipGraphGetNodes(graph, nodes, numNodes)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphGetNodes(graph::hipGraph_t,
-                                          nodes::Ptr{hipGraphNode_t},
-                                          numNodes::Ptr{Csize_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphGetNodes(graph::hipGraph_t,
+                                               nodes::Ptr{hipGraphNode_t},
+                                               numNodes::Ptr{Csize_t})::hipError_t
 end
 
 @checked function hipGraphGetRootNodes(graph, pRootNodes, pNumRootNodes)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphGetRootNodes(graph::hipGraph_t,
-                                              pRootNodes::Ptr{hipGraphNode_t},
-                                              pNumRootNodes::Ptr{Csize_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphGetRootNodes(graph::hipGraph_t,
+                                                   pRootNodes::Ptr{hipGraphNode_t},
+                                                   pNumRootNodes::Ptr{Csize_t})::hipError_t
 end
 
 @checked function hipGraphNodeGetDependencies(node, pDependencies, pNumDependencies)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphNodeGetDependencies(node::hipGraphNode_t,
-                                                     pDependencies::Ptr{hipGraphNode_t},
-                                                     pNumDependencies::Ptr{Csize_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphNodeGetDependencies(node::hipGraphNode_t,
+                                                          pDependencies::Ptr{hipGraphNode_t},
+                                                          pNumDependencies::Ptr{Csize_t})::hipError_t
 end
 
 @checked function hipGraphNodeGetDependentNodes(node, pDependentNodes, pNumDependentNodes)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphNodeGetDependentNodes(node::hipGraphNode_t,
-                                                       pDependentNodes::Ptr{hipGraphNode_t},
-                                                       pNumDependentNodes::Ptr{Csize_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphNodeGetDependentNodes(node::hipGraphNode_t,
+                                                            pDependentNodes::Ptr{hipGraphNode_t},
+                                                            pNumDependentNodes::Ptr{Csize_t})::hipError_t
 end
 
 @checked function hipGraphNodeGetType(node, pType)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphNodeGetType(node::hipGraphNode_t,
-                                             pType::Ptr{hipGraphNodeType})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphNodeGetType(node::hipGraphNode_t,
+                                                  pType::Ptr{hipGraphNodeType})::hipError_t
 end
 
 @checked function hipGraphDestroyNode(node)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphDestroyNode(node::hipGraphNode_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphDestroyNode(node::hipGraphNode_t)::hipError_t
 end
 
 @checked function hipGraphClone(pGraphClone, originalGraph)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphClone(pGraphClone::Ptr{hipGraph_t},
-                                       originalGraph::hipGraph_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphClone(pGraphClone::Ptr{hipGraph_t},
+                                            originalGraph::hipGraph_t)::hipError_t
 end
 
 @checked function hipGraphNodeFindInClone(pNode, originalNode, clonedGraph)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphNodeFindInClone(pNode::Ptr{hipGraphNode_t},
-                                                 originalNode::hipGraphNode_t,
-                                                 clonedGraph::hipGraph_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphNodeFindInClone(pNode::Ptr{hipGraphNode_t},
+                                                      originalNode::hipGraphNode_t,
+                                                      clonedGraph::hipGraph_t)::hipError_t
 end
 
 @checked function hipGraphInstantiate(pGraphExec, graph, pErrorNode, pLogBuffer, bufferSize)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphInstantiate(pGraphExec::Ptr{hipGraphExec_t},
-                                             graph::hipGraph_t,
-                                             pErrorNode::Ptr{hipGraphNode_t},
-                                             pLogBuffer::Cstring,
-                                             bufferSize::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphInstantiate(pGraphExec::Ptr{hipGraphExec_t},
+                                                  graph::hipGraph_t,
+                                                  pErrorNode::Ptr{hipGraphNode_t},
+                                                  pLogBuffer::Cstring,
+                                                  bufferSize::Csize_t)::hipError_t
 end
 
 @checked function hipGraphInstantiateWithFlags(pGraphExec, graph, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphInstantiateWithFlags(pGraphExec::Ptr{hipGraphExec_t},
-                                                      graph::hipGraph_t,
-                                                      flags::Culonglong)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphInstantiateWithFlags(pGraphExec::Ptr{hipGraphExec_t},
+                                                           graph::hipGraph_t,
+                                                           flags::Culonglong)::hipError_t
 end
 
 @checked function hipGraphInstantiateWithParams(pGraphExec, graph, instantiateParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphInstantiateWithParams(pGraphExec::Ptr{hipGraphExec_t},
-                                                       graph::hipGraph_t,
-                                                       instantiateParams::Ptr{hipGraphInstantiateParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphInstantiateWithParams(pGraphExec::Ptr{hipGraphExec_t},
+                                                            graph::hipGraph_t,
+                                                            instantiateParams::Ptr{hipGraphInstantiateParams})::hipError_t
 end
 
 @checked function hipGraphLaunch(graphExec, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphLaunch(graphExec::hipGraphExec_t,
-                                        stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphLaunch(graphExec::hipGraphExec_t,
+                                             stream::hipStream_t)::hipError_t
 end
 
 @checked function hipGraphUpload(graphExec, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphUpload(graphExec::hipGraphExec_t,
-                                        stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphUpload(graphExec::hipGraphExec_t,
+                                             stream::hipStream_t)::hipError_t
 end
 
-@checked function hipGraphAddNode(pGraphNode, graph, pDependencies, numDependencies, nodeParams)
+@checked function hipGraphAddNode(pGraphNode, graph, pDependencies, numDependencies,
+                                  nodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphAddNode(pGraphNode::Ptr{hipGraphNode_t},
-                                         graph::hipGraph_t,
-                                         pDependencies::Ptr{hipGraphNode_t},
-                                         numDependencies::Csize_t,
-                                         nodeParams::Ptr{hipGraphNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphAddNode(pGraphNode::Ptr{hipGraphNode_t},
+                                              graph::hipGraph_t,
+                                              pDependencies::Ptr{hipGraphNode_t},
+                                              numDependencies::Csize_t,
+                                              nodeParams::Ptr{hipGraphNodeParams})::hipError_t
 end
 
 @checked function hipGraphExecGetFlags(graphExec, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExecGetFlags(graphExec::hipGraphExec_t,
-                                              flags::Ptr{Culonglong})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExecGetFlags(graphExec::hipGraphExec_t,
+                                                   flags::Ptr{Culonglong})::hipError_t
 end
 
 @checked function hipGraphNodeSetParams(node, nodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphNodeSetParams(node::hipGraphNode_t,
-                                               nodeParams::Ptr{hipGraphNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphNodeSetParams(node::hipGraphNode_t,
+                                                    nodeParams::Ptr{hipGraphNodeParams})::hipError_t
 end
 
 @checked function hipGraphExecNodeSetParams(graphExec, node, nodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExecNodeSetParams(graphExec::hipGraphExec_t,
-                                                   node::hipGraphNode_t,
-                                                   nodeParams::Ptr{hipGraphNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExecNodeSetParams(graphExec::hipGraphExec_t,
+                                                        node::hipGraphNode_t,
+                                                        nodeParams::Ptr{hipGraphNodeParams})::hipError_t
 end
 
 @checked function hipGraphExecDestroy(graphExec)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExecDestroy(graphExec::hipGraphExec_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExecDestroy(graphExec::hipGraphExec_t)::hipError_t
 end
 
 @checked function hipGraphExecUpdate(hGraphExec, hGraph, hErrorNode_out, updateResult_out)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExecUpdate(hGraphExec::hipGraphExec_t,
-                                            hGraph::hipGraph_t,
-                                            hErrorNode_out::Ptr{hipGraphNode_t},
-                                            updateResult_out::Ptr{hipGraphExecUpdateResult})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExecUpdate(hGraphExec::hipGraphExec_t,
+                                                 hGraph::hipGraph_t,
+                                                 hErrorNode_out::Ptr{hipGraphNode_t},
+                                                 updateResult_out::Ptr{hipGraphExecUpdateResult})::hipError_t
 end
 
 @checked function hipGraphAddKernelNode(pGraphNode, graph, pDependencies, numDependencies,
                                         pNodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphAddKernelNode(pGraphNode::Ptr{hipGraphNode_t},
-                                               graph::hipGraph_t,
-                                               pDependencies::Ptr{hipGraphNode_t},
-                                               numDependencies::Csize_t,
-                                               pNodeParams::Ptr{hipKernelNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphAddKernelNode(pGraphNode::Ptr{hipGraphNode_t},
+                                                    graph::hipGraph_t,
+                                                    pDependencies::Ptr{hipGraphNode_t},
+                                                    numDependencies::Csize_t,
+                                                    pNodeParams::Ptr{hipKernelNodeParams})::hipError_t
 end
 
 @checked function hipGraphKernelNodeGetParams(node, pNodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphKernelNodeGetParams(node::hipGraphNode_t,
-                                                     pNodeParams::Ptr{hipKernelNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphKernelNodeGetParams(node::hipGraphNode_t,
+                                                          pNodeParams::Ptr{hipKernelNodeParams})::hipError_t
 end
 
 @checked function hipGraphKernelNodeSetParams(node, pNodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphKernelNodeSetParams(node::hipGraphNode_t,
-                                                     pNodeParams::Ptr{hipKernelNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphKernelNodeSetParams(node::hipGraphNode_t,
+                                                          pNodeParams::Ptr{hipKernelNodeParams})::hipError_t
 end
 
 @checked function hipGraphExecKernelNodeSetParams(hGraphExec, node, pNodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExecKernelNodeSetParams(hGraphExec::hipGraphExec_t,
-                                                         node::hipGraphNode_t,
-                                                         pNodeParams::Ptr{hipKernelNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExecKernelNodeSetParams(hGraphExec::hipGraphExec_t,
+                                                              node::hipGraphNode_t,
+                                                              pNodeParams::Ptr{hipKernelNodeParams})::hipError_t
 end
 
-@checked function hipDrvGraphAddMemcpyNode(phGraphNode, hGraph, dependencies, numDependencies,
-                                           copyParams, ctx)
+@checked function hipDrvGraphAddMemcpyNode(phGraphNode, hGraph, dependencies,
+                                           numDependencies, copyParams, ctx)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDrvGraphAddMemcpyNode(phGraphNode::Ptr{hipGraphNode_t},
-                                                  hGraph::hipGraph_t,
-                                                  dependencies::Ptr{hipGraphNode_t},
-                                                  numDependencies::Csize_t,
-                                                  copyParams::Ptr{HIP_MEMCPY3D},
-                                                  ctx::hipCtx_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDrvGraphAddMemcpyNode(phGraphNode::Ptr{hipGraphNode_t},
+                                                       hGraph::hipGraph_t,
+                                                       dependencies::Ptr{hipGraphNode_t},
+                                                       numDependencies::Csize_t,
+                                                       copyParams::Ptr{HIP_MEMCPY3D},
+                                                       ctx::hipCtx_t)::hipError_t
 end
 
 @checked function hipGraphAddMemcpyNode(pGraphNode, graph, pDependencies, numDependencies,
                                         pCopyParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphAddMemcpyNode(pGraphNode::Ptr{hipGraphNode_t},
-                                               graph::hipGraph_t,
-                                               pDependencies::Ptr{hipGraphNode_t},
-                                               numDependencies::Csize_t,
-                                               pCopyParams::Ptr{hipMemcpy3DParms})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphAddMemcpyNode(pGraphNode::Ptr{hipGraphNode_t},
+                                                    graph::hipGraph_t,
+                                                    pDependencies::Ptr{hipGraphNode_t},
+                                                    numDependencies::Csize_t,
+                                                    pCopyParams::Ptr{hipMemcpy3DParms})::hipError_t
 end
 
 @checked function hipGraphMemcpyNodeGetParams(node, pNodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphMemcpyNodeGetParams(node::hipGraphNode_t,
-                                                     pNodeParams::Ptr{hipMemcpy3DParms})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphMemcpyNodeGetParams(node::hipGraphNode_t,
+                                                          pNodeParams::Ptr{hipMemcpy3DParms})::hipError_t
 end
 
 @checked function hipGraphMemcpyNodeSetParams(node, pNodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphMemcpyNodeSetParams(node::hipGraphNode_t,
-                                                     pNodeParams::Ptr{hipMemcpy3DParms})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphMemcpyNodeSetParams(node::hipGraphNode_t,
+                                                          pNodeParams::Ptr{hipMemcpy3DParms})::hipError_t
 end
 
 @checked function hipGraphKernelNodeSetAttribute(hNode, attr, value)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphKernelNodeSetAttribute(hNode::hipGraphNode_t,
-                                                        attr::hipLaunchAttributeID,
-                                                        value::Ptr{hipLaunchAttributeValue})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphKernelNodeSetAttribute(hNode::hipGraphNode_t,
+                                                             attr::hipLaunchAttributeID,
+                                                             value::Ptr{hipLaunchAttributeValue})::hipError_t
 end
 
 @checked function hipGraphKernelNodeGetAttribute(hNode, attr, value)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphKernelNodeGetAttribute(hNode::hipGraphNode_t,
-                                                        attr::hipLaunchAttributeID,
-                                                        value::Ptr{hipLaunchAttributeValue})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphKernelNodeGetAttribute(hNode::hipGraphNode_t,
+                                                             attr::hipLaunchAttributeID,
+                                                             value::Ptr{hipLaunchAttributeValue})::hipError_t
 end
 
 @checked function hipGraphExecMemcpyNodeSetParams(hGraphExec, node, pNodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExecMemcpyNodeSetParams(hGraphExec::hipGraphExec_t,
-                                                         node::hipGraphNode_t,
-                                                         pNodeParams::Ptr{hipMemcpy3DParms})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExecMemcpyNodeSetParams(hGraphExec::hipGraphExec_t,
+                                                              node::hipGraphNode_t,
+                                                              pNodeParams::Ptr{hipMemcpy3DParms})::hipError_t
 end
 
-@checked function hipGraphAddMemcpyNode1D(pGraphNode, graph, pDependencies, numDependencies, dst,
-                                          src, count, kind)
+@checked function hipGraphAddMemcpyNode1D(pGraphNode, graph, pDependencies, numDependencies,
+                                          dst, src, count, kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphAddMemcpyNode1D(pGraphNode::Ptr{hipGraphNode_t},
-                                                 graph::hipGraph_t,
-                                                 pDependencies::Ptr{hipGraphNode_t},
-                                                 numDependencies::Csize_t,
-                                                 dst::Ptr{Cvoid}, src::Ptr{Cvoid},
-                                                 count::Csize_t,
-                                                 kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphAddMemcpyNode1D(pGraphNode::Ptr{hipGraphNode_t},
+                                                      graph::hipGraph_t,
+                                                      pDependencies::Ptr{hipGraphNode_t},
+                                                      numDependencies::Csize_t,
+                                                      dst::Ptr{Cvoid}, src::Ptr{Cvoid},
+                                                      count::Csize_t,
+                                                      kind::hipMemcpyKind)::hipError_t
 end
 
 @checked function hipGraphMemcpyNodeSetParams1D(node, dst, src, count, kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphMemcpyNodeSetParams1D(node::hipGraphNode_t,
-                                                       dst::Ptr{Cvoid},
-                                                       src::Ptr{Cvoid},
-                                                       count::Csize_t,
-                                                       kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphMemcpyNodeSetParams1D(node::hipGraphNode_t,
+                                                            dst::Ptr{Cvoid},
+                                                            src::Ptr{Cvoid}, count::Csize_t,
+                                                            kind::hipMemcpyKind)::hipError_t
 end
 
 @checked function hipGraphExecMemcpyNodeSetParams1D(hGraphExec, node, dst, src, count, kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExecMemcpyNodeSetParams1D(hGraphExec::hipGraphExec_t,
-                                                           node::hipGraphNode_t,
-                                                           dst::Ptr{Cvoid},
-                                                           src::Ptr{Cvoid},
-                                                           count::Csize_t,
-                                                           kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExecMemcpyNodeSetParams1D(hGraphExec::hipGraphExec_t,
+                                                                node::hipGraphNode_t,
+                                                                dst::Ptr{Cvoid},
+                                                                src::Ptr{Cvoid},
+                                                                count::Csize_t,
+                                                                kind::hipMemcpyKind)::hipError_t
 end
 
-@checked function hipGraphAddMemcpyNodeFromSymbol(pGraphNode, graph, pDependencies, numDependencies,
-                                                  dst, symbol, count, offset, kind)
+@checked function hipGraphAddMemcpyNodeFromSymbol(pGraphNode, graph, pDependencies,
+                                                  numDependencies, dst, symbol, count,
+                                                  offset, kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphAddMemcpyNodeFromSymbol(pGraphNode::Ptr{hipGraphNode_t},
-                                                         graph::hipGraph_t,
-                                                         pDependencies::Ptr{hipGraphNode_t},
-                                                         numDependencies::Csize_t,
-                                                         dst::Ptr{Cvoid},
-                                                         symbol::Ptr{Cvoid},
-                                                         count::Csize_t,
-                                                         offset::Csize_t,
-                                                         kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphAddMemcpyNodeFromSymbol(pGraphNode::Ptr{hipGraphNode_t},
+                                                              graph::hipGraph_t,
+                                                              pDependencies::Ptr{hipGraphNode_t},
+                                                              numDependencies::Csize_t,
+                                                              dst::Ptr{Cvoid},
+                                                              symbol::Ptr{Cvoid},
+                                                              count::Csize_t,
+                                                              offset::Csize_t,
+                                                              kind::hipMemcpyKind)::hipError_t
 end
 
-@checked function hipGraphMemcpyNodeSetParamsFromSymbol(node, dst, symbol, count, offset, kind)
+@checked function hipGraphMemcpyNodeSetParamsFromSymbol(node, dst, symbol, count, offset,
+                                                        kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphMemcpyNodeSetParamsFromSymbol(node::hipGraphNode_t,
-                                                               dst::Ptr{Cvoid},
-                                                               symbol::Ptr{Cvoid},
-                                                               count::Csize_t,
-                                                               offset::Csize_t,
-                                                               kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphMemcpyNodeSetParamsFromSymbol(node::hipGraphNode_t,
+                                                                    dst::Ptr{Cvoid},
+                                                                    symbol::Ptr{Cvoid},
+                                                                    count::Csize_t,
+                                                                    offset::Csize_t,
+                                                                    kind::hipMemcpyKind)::hipError_t
 end
 
-@checked function hipGraphExecMemcpyNodeSetParamsFromSymbol(hGraphExec, node, dst, symbol, count,
-                                                            offset, kind)
+@checked function hipGraphExecMemcpyNodeSetParamsFromSymbol(hGraphExec, node, dst, symbol,
+                                                            count, offset, kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExecMemcpyNodeSetParamsFromSymbol(hGraphExec::hipGraphExec_t,
-                                                                   node::hipGraphNode_t,
-                                                                   dst::Ptr{Cvoid},
-                                                                   symbol::Ptr{Cvoid},
-                                                                   count::Csize_t,
-                                                                   offset::Csize_t,
-                                                                   kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExecMemcpyNodeSetParamsFromSymbol(hGraphExec::hipGraphExec_t,
+                                                                        node::hipGraphNode_t,
+                                                                        dst::Ptr{Cvoid},
+                                                                        symbol::Ptr{Cvoid},
+                                                                        count::Csize_t,
+                                                                        offset::Csize_t,
+                                                                        kind::hipMemcpyKind)::hipError_t
 end
 
-@checked function hipGraphAddMemcpyNodeToSymbol(pGraphNode, graph, pDependencies, numDependencies,
-                                                symbol, src, count, offset, kind)
+@checked function hipGraphAddMemcpyNodeToSymbol(pGraphNode, graph, pDependencies,
+                                                numDependencies, symbol, src, count, offset,
+                                                kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphAddMemcpyNodeToSymbol(pGraphNode::Ptr{hipGraphNode_t},
-                                                       graph::hipGraph_t,
-                                                       pDependencies::Ptr{hipGraphNode_t},
-                                                       numDependencies::Csize_t,
-                                                       symbol::Ptr{Cvoid},
-                                                       src::Ptr{Cvoid},
-                                                       count::Csize_t,
-                                                       offset::Csize_t,
-                                                       kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphAddMemcpyNodeToSymbol(pGraphNode::Ptr{hipGraphNode_t},
+                                                            graph::hipGraph_t,
+                                                            pDependencies::Ptr{hipGraphNode_t},
+                                                            numDependencies::Csize_t,
+                                                            symbol::Ptr{Cvoid},
+                                                            src::Ptr{Cvoid}, count::Csize_t,
+                                                            offset::Csize_t,
+                                                            kind::hipMemcpyKind)::hipError_t
 end
 
-@checked function hipGraphMemcpyNodeSetParamsToSymbol(node, symbol, src, count, offset, kind)
+@checked function hipGraphMemcpyNodeSetParamsToSymbol(node, symbol, src, count, offset,
+                                                      kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphMemcpyNodeSetParamsToSymbol(node::hipGraphNode_t,
-                                                             symbol::Ptr{Cvoid},
-                                                             src::Ptr{Cvoid},
-                                                             count::Csize_t,
-                                                             offset::Csize_t,
-                                                             kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphMemcpyNodeSetParamsToSymbol(node::hipGraphNode_t,
+                                                                  symbol::Ptr{Cvoid},
+                                                                  src::Ptr{Cvoid},
+                                                                  count::Csize_t,
+                                                                  offset::Csize_t,
+                                                                  kind::hipMemcpyKind)::hipError_t
 end
 
-@checked function hipGraphExecMemcpyNodeSetParamsToSymbol(hGraphExec, node, symbol, src, count,
-                                                          offset, kind)
+@checked function hipGraphExecMemcpyNodeSetParamsToSymbol(hGraphExec, node, symbol, src,
+                                                          count, offset, kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExecMemcpyNodeSetParamsToSymbol(hGraphExec::hipGraphExec_t,
-                                                                 node::hipGraphNode_t,
-                                                                 symbol::Ptr{Cvoid},
-                                                                 src::Ptr{Cvoid},
-                                                                 count::Csize_t,
-                                                                 offset::Csize_t,
-                                                                 kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExecMemcpyNodeSetParamsToSymbol(hGraphExec::hipGraphExec_t,
+                                                                      node::hipGraphNode_t,
+                                                                      symbol::Ptr{Cvoid},
+                                                                      src::Ptr{Cvoid},
+                                                                      count::Csize_t,
+                                                                      offset::Csize_t,
+                                                                      kind::hipMemcpyKind)::hipError_t
 end
 
 @checked function hipGraphAddMemsetNode(pGraphNode, graph, pDependencies, numDependencies,
                                         pMemsetParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphAddMemsetNode(pGraphNode::Ptr{hipGraphNode_t},
-                                               graph::hipGraph_t,
-                                               pDependencies::Ptr{hipGraphNode_t},
-                                               numDependencies::Csize_t,
-                                               pMemsetParams::Ptr{hipMemsetParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphAddMemsetNode(pGraphNode::Ptr{hipGraphNode_t},
+                                                    graph::hipGraph_t,
+                                                    pDependencies::Ptr{hipGraphNode_t},
+                                                    numDependencies::Csize_t,
+                                                    pMemsetParams::Ptr{hipMemsetParams})::hipError_t
 end
 
 @checked function hipGraphMemsetNodeGetParams(node, pNodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphMemsetNodeGetParams(node::hipGraphNode_t,
-                                                     pNodeParams::Ptr{hipMemsetParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphMemsetNodeGetParams(node::hipGraphNode_t,
+                                                          pNodeParams::Ptr{hipMemsetParams})::hipError_t
 end
 
 @checked function hipGraphMemsetNodeSetParams(node, pNodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphMemsetNodeSetParams(node::hipGraphNode_t,
-                                                     pNodeParams::Ptr{hipMemsetParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphMemsetNodeSetParams(node::hipGraphNode_t,
+                                                          pNodeParams::Ptr{hipMemsetParams})::hipError_t
 end
 
 @checked function hipGraphExecMemsetNodeSetParams(hGraphExec, node, pNodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExecMemsetNodeSetParams(hGraphExec::hipGraphExec_t,
-                                                         node::hipGraphNode_t,
-                                                         pNodeParams::Ptr{hipMemsetParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExecMemsetNodeSetParams(hGraphExec::hipGraphExec_t,
+                                                              node::hipGraphNode_t,
+                                                              pNodeParams::Ptr{hipMemsetParams})::hipError_t
 end
 
-@checked function hipGraphAddHostNode(pGraphNode, graph, pDependencies, numDependencies, pNodeParams)
+@checked function hipGraphAddHostNode(pGraphNode, graph, pDependencies, numDependencies,
+                                      pNodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphAddHostNode(pGraphNode::Ptr{hipGraphNode_t},
-                                             graph::hipGraph_t,
-                                             pDependencies::Ptr{hipGraphNode_t},
-                                             numDependencies::Csize_t,
-                                             pNodeParams::Ptr{hipHostNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphAddHostNode(pGraphNode::Ptr{hipGraphNode_t},
+                                                  graph::hipGraph_t,
+                                                  pDependencies::Ptr{hipGraphNode_t},
+                                                  numDependencies::Csize_t,
+                                                  pNodeParams::Ptr{hipHostNodeParams})::hipError_t
 end
 
 @checked function hipGraphHostNodeGetParams(node, pNodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphHostNodeGetParams(node::hipGraphNode_t,
-                                                   pNodeParams::Ptr{hipHostNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphHostNodeGetParams(node::hipGraphNode_t,
+                                                        pNodeParams::Ptr{hipHostNodeParams})::hipError_t
 end
 
 @checked function hipGraphHostNodeSetParams(node, pNodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphHostNodeSetParams(node::hipGraphNode_t,
-                                                   pNodeParams::Ptr{hipHostNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphHostNodeSetParams(node::hipGraphNode_t,
+                                                        pNodeParams::Ptr{hipHostNodeParams})::hipError_t
 end
 
 @checked function hipGraphExecHostNodeSetParams(hGraphExec, node, pNodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExecHostNodeSetParams(hGraphExec::hipGraphExec_t,
-                                                       node::hipGraphNode_t,
-                                                       pNodeParams::Ptr{hipHostNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExecHostNodeSetParams(hGraphExec::hipGraphExec_t,
+                                                            node::hipGraphNode_t,
+                                                            pNodeParams::Ptr{hipHostNodeParams})::hipError_t
 end
 
-@checked function hipGraphAddChildGraphNode(pGraphNode, graph, pDependencies, numDependencies,
-                                            childGraph)
+@checked function hipGraphAddChildGraphNode(pGraphNode, graph, pDependencies,
+                                            numDependencies, childGraph)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphAddChildGraphNode(pGraphNode::Ptr{hipGraphNode_t},
-                                                   graph::hipGraph_t,
-                                                   pDependencies::Ptr{hipGraphNode_t},
-                                                   numDependencies::Csize_t,
-                                                   childGraph::hipGraph_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphAddChildGraphNode(pGraphNode::Ptr{hipGraphNode_t},
+                                                        graph::hipGraph_t,
+                                                        pDependencies::Ptr{hipGraphNode_t},
+                                                        numDependencies::Csize_t,
+                                                        childGraph::hipGraph_t)::hipError_t
 end
 
 @checked function hipGraphChildGraphNodeGetGraph(node, pGraph)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphChildGraphNodeGetGraph(node::hipGraphNode_t,
-                                                        pGraph::Ptr{hipGraph_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphChildGraphNodeGetGraph(node::hipGraphNode_t,
+                                                             pGraph::Ptr{hipGraph_t})::hipError_t
 end
 
 @checked function hipGraphExecChildGraphNodeSetParams(hGraphExec, node, childGraph)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExecChildGraphNodeSetParams(hGraphExec::hipGraphExec_t,
-                                                             node::hipGraphNode_t,
-                                                             childGraph::hipGraph_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExecChildGraphNodeSetParams(hGraphExec::hipGraphExec_t,
+                                                                  node::hipGraphNode_t,
+                                                                  childGraph::hipGraph_t)::hipError_t
 end
 
 @checked function hipGraphAddEmptyNode(pGraphNode, graph, pDependencies, numDependencies)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphAddEmptyNode(pGraphNode::Ptr{hipGraphNode_t},
-                                              graph::hipGraph_t,
-                                              pDependencies::Ptr{hipGraphNode_t},
-                                              numDependencies::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphAddEmptyNode(pGraphNode::Ptr{hipGraphNode_t},
+                                                   graph::hipGraph_t,
+                                                   pDependencies::Ptr{hipGraphNode_t},
+                                                   numDependencies::Csize_t)::hipError_t
 end
 
-@checked function hipGraphAddEventRecordNode(pGraphNode, graph, pDependencies, numDependencies,
-                                             event)
+@checked function hipGraphAddEventRecordNode(pGraphNode, graph, pDependencies,
+                                             numDependencies, event)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphAddEventRecordNode(pGraphNode::Ptr{hipGraphNode_t},
-                                                    graph::hipGraph_t,
-                                                    pDependencies::Ptr{hipGraphNode_t},
-                                                    numDependencies::Csize_t,
-                                                    event::hipEvent_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphAddEventRecordNode(pGraphNode::Ptr{hipGraphNode_t},
+                                                         graph::hipGraph_t,
+                                                         pDependencies::Ptr{hipGraphNode_t},
+                                                         numDependencies::Csize_t,
+                                                         event::hipEvent_t)::hipError_t
 end
 
 @checked function hipGraphEventRecordNodeGetEvent(node, event_out)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphEventRecordNodeGetEvent(node::hipGraphNode_t,
-                                                         event_out::Ptr{hipEvent_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphEventRecordNodeGetEvent(node::hipGraphNode_t,
+                                                              event_out::Ptr{hipEvent_t})::hipError_t
 end
 
 @checked function hipGraphEventRecordNodeSetEvent(node, event)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphEventRecordNodeSetEvent(node::hipGraphNode_t,
-                                                         event::hipEvent_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphEventRecordNodeSetEvent(node::hipGraphNode_t,
+                                                              event::hipEvent_t)::hipError_t
 end
 
 @checked function hipGraphExecEventRecordNodeSetEvent(hGraphExec, hNode, event)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExecEventRecordNodeSetEvent(hGraphExec::hipGraphExec_t,
-                                                             hNode::hipGraphNode_t,
-                                                             event::hipEvent_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExecEventRecordNodeSetEvent(hGraphExec::hipGraphExec_t,
+                                                                  hNode::hipGraphNode_t,
+                                                                  event::hipEvent_t)::hipError_t
 end
 
-@checked function hipGraphAddEventWaitNode(pGraphNode, graph, pDependencies, numDependencies, event)
+@checked function hipGraphAddEventWaitNode(pGraphNode, graph, pDependencies,
+                                           numDependencies, event)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphAddEventWaitNode(pGraphNode::Ptr{hipGraphNode_t},
-                                                  graph::hipGraph_t,
-                                                  pDependencies::Ptr{hipGraphNode_t},
-                                                  numDependencies::Csize_t,
-                                                  event::hipEvent_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphAddEventWaitNode(pGraphNode::Ptr{hipGraphNode_t},
+                                                       graph::hipGraph_t,
+                                                       pDependencies::Ptr{hipGraphNode_t},
+                                                       numDependencies::Csize_t,
+                                                       event::hipEvent_t)::hipError_t
 end
 
 @checked function hipGraphEventWaitNodeGetEvent(node, event_out)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphEventWaitNodeGetEvent(node::hipGraphNode_t,
-                                                       event_out::Ptr{hipEvent_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphEventWaitNodeGetEvent(node::hipGraphNode_t,
+                                                            event_out::Ptr{hipEvent_t})::hipError_t
 end
 
 @checked function hipGraphEventWaitNodeSetEvent(node, event)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphEventWaitNodeSetEvent(node::hipGraphNode_t,
-                                                       event::hipEvent_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphEventWaitNodeSetEvent(node::hipGraphNode_t,
+                                                            event::hipEvent_t)::hipError_t
 end
 
 @checked function hipGraphExecEventWaitNodeSetEvent(hGraphExec, hNode, event)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExecEventWaitNodeSetEvent(hGraphExec::hipGraphExec_t,
-                                                           hNode::hipGraphNode_t,
-                                                           event::hipEvent_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExecEventWaitNodeSetEvent(hGraphExec::hipGraphExec_t,
+                                                                hNode::hipGraphNode_t,
+                                                                event::hipEvent_t)::hipError_t
 end
 
 @checked function hipGraphAddMemAllocNode(pGraphNode, graph, pDependencies, numDependencies,
                                           pNodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphAddMemAllocNode(pGraphNode::Ptr{hipGraphNode_t},
-                                                 graph::hipGraph_t,
-                                                 pDependencies::Ptr{hipGraphNode_t},
-                                                 numDependencies::Csize_t,
-                                                 pNodeParams::Ptr{hipMemAllocNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphAddMemAllocNode(pGraphNode::Ptr{hipGraphNode_t},
+                                                      graph::hipGraph_t,
+                                                      pDependencies::Ptr{hipGraphNode_t},
+                                                      numDependencies::Csize_t,
+                                                      pNodeParams::Ptr{hipMemAllocNodeParams})::hipError_t
 end
 
 @checked function hipGraphMemAllocNodeGetParams(node, pNodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphMemAllocNodeGetParams(node::hipGraphNode_t,
-                                                       pNodeParams::Ptr{hipMemAllocNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphMemAllocNodeGetParams(node::hipGraphNode_t,
+                                                            pNodeParams::Ptr{hipMemAllocNodeParams})::hipError_t
 end
 
-@checked function hipGraphAddMemFreeNode(pGraphNode, graph, pDependencies, numDependencies, dev_ptr)
+@checked function hipGraphAddMemFreeNode(pGraphNode, graph, pDependencies, numDependencies,
+                                         dev_ptr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphAddMemFreeNode(pGraphNode::Ptr{hipGraphNode_t},
-                                                graph::hipGraph_t,
-                                                pDependencies::Ptr{hipGraphNode_t},
-                                                numDependencies::Csize_t,
-                                                dev_ptr::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphAddMemFreeNode(pGraphNode::Ptr{hipGraphNode_t},
+                                                     graph::hipGraph_t,
+                                                     pDependencies::Ptr{hipGraphNode_t},
+                                                     numDependencies::Csize_t,
+                                                     dev_ptr::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipGraphMemFreeNodeGetParams(node, dev_ptr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphMemFreeNodeGetParams(node::hipGraphNode_t,
-                                                      dev_ptr::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphMemFreeNodeGetParams(node::hipGraphNode_t,
+                                                           dev_ptr::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipDeviceGetGraphMemAttribute(device, attr, value)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceGetGraphMemAttribute(device::Cint,
-                                                       attr::hipGraphMemAttributeType,
-                                                       value::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceGetGraphMemAttribute(device::Cint,
+                                                            attr::hipGraphMemAttributeType,
+                                                            value::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipDeviceSetGraphMemAttribute(device, attr, value)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceSetGraphMemAttribute(device::Cint,
-                                                       attr::hipGraphMemAttributeType,
-                                                       value::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceSetGraphMemAttribute(device::Cint,
+                                                            attr::hipGraphMemAttributeType,
+                                                            value::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipDeviceGraphMemTrim(device)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDeviceGraphMemTrim(device::Cint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDeviceGraphMemTrim(device::Cint)::hipError_t
 end
 
 @checked function hipUserObjectCreate(object_out, ptr, destroy, initialRefcount, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipUserObjectCreate(object_out::Ptr{hipUserObject_t},
-                                             ptr::Ptr{Cvoid}, destroy::hipHostFn_t,
-                                             initialRefcount::Cuint,
-                                             flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipUserObjectCreate(object_out::Ptr{hipUserObject_t},
+                                                  ptr::Ptr{Cvoid}, destroy::hipHostFn_t,
+                                                  initialRefcount::Cuint,
+                                                  flags::Cuint)::hipError_t
 end
 
 @checked function hipUserObjectRelease(object, count)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipUserObjectRelease(object::hipUserObject_t,
-                                              count::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipUserObjectRelease(object::hipUserObject_t,
+                                                   count::Cuint)::hipError_t
 end
 
 @checked function hipUserObjectRetain(object, count)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipUserObjectRetain(object::hipUserObject_t,
-                                             count::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipUserObjectRetain(object::hipUserObject_t,
+                                                  count::Cuint)::hipError_t
 end
 
 @checked function hipGraphRetainUserObject(graph, object, count, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphRetainUserObject(graph::hipGraph_t,
-                                                  object::hipUserObject_t,
-                                                  count::Cuint,
-                                                  flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphRetainUserObject(graph::hipGraph_t,
+                                                       object::hipUserObject_t,
+                                                       count::Cuint,
+                                                       flags::Cuint)::hipError_t
 end
 
 @checked function hipGraphReleaseUserObject(graph, object, count)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphReleaseUserObject(graph::hipGraph_t,
-                                                   object::hipUserObject_t,
-                                                   count::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphReleaseUserObject(graph::hipGraph_t,
+                                                        object::hipUserObject_t,
+                                                        count::Cuint)::hipError_t
 end
 
 @checked function hipGraphDebugDotPrint(graph, path, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphDebugDotPrint(graph::hipGraph_t, path::Cstring,
-                                               flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphDebugDotPrint(graph::hipGraph_t, path::Cstring,
+                                                    flags::Cuint)::hipError_t
 end
 
 @checked function hipGraphKernelNodeCopyAttributes(hSrc, hDst)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphKernelNodeCopyAttributes(hSrc::hipGraphNode_t,
-                                                          hDst::hipGraphNode_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphKernelNodeCopyAttributes(hSrc::hipGraphNode_t,
+                                                               hDst::hipGraphNode_t)::hipError_t
 end
 
 @checked function hipGraphNodeSetEnabled(hGraphExec, hNode, isEnabled)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphNodeSetEnabled(hGraphExec::hipGraphExec_t,
-                                                hNode::hipGraphNode_t,
-                                                isEnabled::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphNodeSetEnabled(hGraphExec::hipGraphExec_t,
+                                                     hNode::hipGraphNode_t,
+                                                     isEnabled::Cuint)::hipError_t
 end
 
 @checked function hipGraphNodeGetEnabled(hGraphExec, hNode, isEnabled)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphNodeGetEnabled(hGraphExec::hipGraphExec_t,
-                                                hNode::hipGraphNode_t,
-                                                isEnabled::Ptr{Cuint})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphNodeGetEnabled(hGraphExec::hipGraphExec_t,
+                                                     hNode::hipGraphNode_t,
+                                                     isEnabled::Ptr{Cuint})::hipError_t
 end
 
 @checked function hipGraphAddExternalSemaphoresWaitNode(pGraphNode, graph, pDependencies,
                                                         numDependencies, nodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphAddExternalSemaphoresWaitNode(pGraphNode::Ptr{hipGraphNode_t},
-                                                               graph::hipGraph_t,
-                                                               pDependencies::Ptr{hipGraphNode_t},
-                                                               numDependencies::Csize_t,
-                                                               nodeParams::Ptr{hipExternalSemaphoreWaitNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphAddExternalSemaphoresWaitNode(pGraphNode::Ptr{hipGraphNode_t},
+                                                                    graph::hipGraph_t,
+                                                                    pDependencies::Ptr{hipGraphNode_t},
+                                                                    numDependencies::Csize_t,
+                                                                    nodeParams::Ptr{hipExternalSemaphoreWaitNodeParams})::hipError_t
 end
 
 @checked function hipGraphAddExternalSemaphoresSignalNode(pGraphNode, graph, pDependencies,
                                                           numDependencies, nodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphAddExternalSemaphoresSignalNode(pGraphNode::Ptr{hipGraphNode_t},
-                                                                 graph::hipGraph_t,
-                                                                 pDependencies::Ptr{hipGraphNode_t},
-                                                                 numDependencies::Csize_t,
-                                                                 nodeParams::Ptr{hipExternalSemaphoreSignalNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphAddExternalSemaphoresSignalNode(pGraphNode::Ptr{hipGraphNode_t},
+                                                                      graph::hipGraph_t,
+                                                                      pDependencies::Ptr{hipGraphNode_t},
+                                                                      numDependencies::Csize_t,
+                                                                      nodeParams::Ptr{hipExternalSemaphoreSignalNodeParams})::hipError_t
 end
 
 @checked function hipGraphExternalSemaphoresSignalNodeSetParams(hNode, nodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExternalSemaphoresSignalNodeSetParams(hNode::hipGraphNode_t,
-                                                                       nodeParams::Ptr{hipExternalSemaphoreSignalNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExternalSemaphoresSignalNodeSetParams(hNode::hipGraphNode_t,
+                                                                            nodeParams::Ptr{hipExternalSemaphoreSignalNodeParams})::hipError_t
 end
 
 @checked function hipGraphExternalSemaphoresWaitNodeSetParams(hNode, nodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExternalSemaphoresWaitNodeSetParams(hNode::hipGraphNode_t,
-                                                                     nodeParams::Ptr{hipExternalSemaphoreWaitNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExternalSemaphoresWaitNodeSetParams(hNode::hipGraphNode_t,
+                                                                          nodeParams::Ptr{hipExternalSemaphoreWaitNodeParams})::hipError_t
 end
 
 @checked function hipGraphExternalSemaphoresSignalNodeGetParams(hNode, params_out)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExternalSemaphoresSignalNodeGetParams(hNode::hipGraphNode_t,
-                                                                       params_out::Ptr{hipExternalSemaphoreSignalNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExternalSemaphoresSignalNodeGetParams(hNode::hipGraphNode_t,
+                                                                            params_out::Ptr{hipExternalSemaphoreSignalNodeParams})::hipError_t
 end
 
 @checked function hipGraphExternalSemaphoresWaitNodeGetParams(hNode, params_out)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExternalSemaphoresWaitNodeGetParams(hNode::hipGraphNode_t,
-                                                                     params_out::Ptr{hipExternalSemaphoreWaitNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExternalSemaphoresWaitNodeGetParams(hNode::hipGraphNode_t,
+                                                                          params_out::Ptr{hipExternalSemaphoreWaitNodeParams})::hipError_t
 end
 
-@checked function hipGraphExecExternalSemaphoresSignalNodeSetParams(hGraphExec, hNode, nodeParams)
+@checked function hipGraphExecExternalSemaphoresSignalNodeSetParams(hGraphExec, hNode,
+                                                                    nodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExecExternalSemaphoresSignalNodeSetParams(hGraphExec::hipGraphExec_t,
-                                                                           hNode::hipGraphNode_t,
-                                                                           nodeParams::Ptr{hipExternalSemaphoreSignalNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExecExternalSemaphoresSignalNodeSetParams(hGraphExec::hipGraphExec_t,
+                                                                                hNode::hipGraphNode_t,
+                                                                                nodeParams::Ptr{hipExternalSemaphoreSignalNodeParams})::hipError_t
 end
 
-@checked function hipGraphExecExternalSemaphoresWaitNodeSetParams(hGraphExec, hNode, nodeParams)
+@checked function hipGraphExecExternalSemaphoresWaitNodeSetParams(hGraphExec, hNode,
+                                                                  nodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphExecExternalSemaphoresWaitNodeSetParams(hGraphExec::hipGraphExec_t,
-                                                                         hNode::hipGraphNode_t,
-                                                                         nodeParams::Ptr{hipExternalSemaphoreWaitNodeParams})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphExecExternalSemaphoresWaitNodeSetParams(hGraphExec::hipGraphExec_t,
+                                                                              hNode::hipGraphNode_t,
+                                                                              nodeParams::Ptr{hipExternalSemaphoreWaitNodeParams})::hipError_t
 end
 
 @checked function hipDrvGraphMemcpyNodeGetParams(hNode, nodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDrvGraphMemcpyNodeGetParams(hNode::hipGraphNode_t,
-                                                        nodeParams::Ptr{HIP_MEMCPY3D})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDrvGraphMemcpyNodeGetParams(hNode::hipGraphNode_t,
+                                                             nodeParams::Ptr{HIP_MEMCPY3D})::hipError_t
 end
 
 @checked function hipDrvGraphMemcpyNodeSetParams(hNode, nodeParams)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDrvGraphMemcpyNodeSetParams(hNode::hipGraphNode_t,
-                                                        nodeParams::Ptr{HIP_MEMCPY3D})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDrvGraphMemcpyNodeSetParams(hNode::hipGraphNode_t,
+                                                             nodeParams::Ptr{HIP_MEMCPY3D})::hipError_t
 end
 
-@checked function hipDrvGraphAddMemsetNode(phGraphNode, hGraph, dependencies, numDependencies,
-                                           memsetParams, ctx)
+@checked function hipDrvGraphAddMemsetNode(phGraphNode, hGraph, dependencies,
+                                           numDependencies, memsetParams, ctx)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDrvGraphAddMemsetNode(phGraphNode::Ptr{hipGraphNode_t},
-                                                  hGraph::hipGraph_t,
-                                                  dependencies::Ptr{hipGraphNode_t},
-                                                  numDependencies::Csize_t,
-                                                  memsetParams::Ptr{hipMemsetParams},
-                                                  ctx::hipCtx_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDrvGraphAddMemsetNode(phGraphNode::Ptr{hipGraphNode_t},
+                                                       hGraph::hipGraph_t,
+                                                       dependencies::Ptr{hipGraphNode_t},
+                                                       numDependencies::Csize_t,
+                                                       memsetParams::Ptr{hipMemsetParams},
+                                                       ctx::hipCtx_t)::hipError_t
 end
 
-@checked function hipDrvGraphAddMemFreeNode(phGraphNode, hGraph, dependencies, numDependencies, dptr)
+@checked function hipDrvGraphAddMemFreeNode(phGraphNode, hGraph, dependencies,
+                                            numDependencies, dptr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDrvGraphAddMemFreeNode(phGraphNode::Ptr{hipGraphNode_t},
-                                                   hGraph::hipGraph_t,
-                                                   dependencies::Ptr{hipGraphNode_t},
-                                                   numDependencies::Csize_t,
-                                                   dptr::hipDeviceptr_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDrvGraphAddMemFreeNode(phGraphNode::Ptr{hipGraphNode_t},
+                                                        hGraph::hipGraph_t,
+                                                        dependencies::Ptr{hipGraphNode_t},
+                                                        numDependencies::Csize_t,
+                                                        dptr::hipDeviceptr_t)::hipError_t
 end
 
 @checked function hipDrvGraphExecMemcpyNodeSetParams(hGraphExec, hNode, copyParams, ctx)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDrvGraphExecMemcpyNodeSetParams(hGraphExec::hipGraphExec_t,
-                                                            hNode::hipGraphNode_t,
-                                                            copyParams::Ptr{HIP_MEMCPY3D},
-                                                            ctx::hipCtx_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDrvGraphExecMemcpyNodeSetParams(hGraphExec::hipGraphExec_t,
+                                                                 hNode::hipGraphNode_t,
+                                                                 copyParams::Ptr{HIP_MEMCPY3D},
+                                                                 ctx::hipCtx_t)::hipError_t
 end
 
 @checked function hipDrvGraphExecMemsetNodeSetParams(hGraphExec, hNode, memsetParams, ctx)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDrvGraphExecMemsetNodeSetParams(hGraphExec::hipGraphExec_t,
-                                                            hNode::hipGraphNode_t,
-                                                            memsetParams::Ptr{hipMemsetParams},
-                                                            ctx::hipCtx_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDrvGraphExecMemsetNodeSetParams(hGraphExec::hipGraphExec_t,
+                                                                 hNode::hipGraphNode_t,
+                                                                 memsetParams::Ptr{hipMemsetParams},
+                                                                 ctx::hipCtx_t)::hipError_t
 end
 
 @checked function hipMemAddressFree(devPtr, size)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemAddressFree(devPtr::Ptr{Cvoid},
-                                           size::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemAddressFree(devPtr::Ptr{Cvoid},
+                                                size::Csize_t)::hipError_t
 end
 
 @checked function hipMemAddressReserve(ptr, size, alignment, addr, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemAddressReserve(ptr::Ptr{Ptr{Cvoid}}, size::Csize_t,
-                                              alignment::Csize_t, addr::Ptr{Cvoid},
-                                              flags::Culonglong)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemAddressReserve(ptr::Ptr{Ptr{Cvoid}}, size::Csize_t,
+                                                   alignment::Csize_t, addr::Ptr{Cvoid},
+                                                   flags::Culonglong)::hipError_t
 end
 
 @checked function hipMemCreate(handle, size, prop, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemCreate(handle::Ptr{hipMemGenericAllocationHandle_t},
-                                      size::Csize_t, prop::Ptr{hipMemAllocationProp},
-                                      flags::Culonglong)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemCreate(handle::Ptr{hipMemGenericAllocationHandle_t},
+                                           size::Csize_t, prop::Ptr{hipMemAllocationProp},
+                                           flags::Culonglong)::hipError_t
 end
 
 @checked function hipMemExportToShareableHandle(shareableHandle, handle, handleType, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemExportToShareableHandle(shareableHandle::Ptr{Cvoid},
-                                                       handle::hipMemGenericAllocationHandle_t,
-                                                       handleType::hipMemAllocationHandleType,
-                                                       flags::Culonglong)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemExportToShareableHandle(shareableHandle::Ptr{Cvoid},
+                                                            handle::hipMemGenericAllocationHandle_t,
+                                                            handleType::hipMemAllocationHandleType,
+                                                            flags::Culonglong)::hipError_t
 end
 
 @checked function hipMemGetAccess(flags, location, ptr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemGetAccess(flags::Ptr{Culonglong},
-                                         location::Ptr{hipMemLocation},
-                                         ptr::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemGetAccess(flags::Ptr{Culonglong},
+                                              location::Ptr{hipMemLocation},
+                                              ptr::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipMemGetAllocationGranularity(granularity, prop, option)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemGetAllocationGranularity(granularity::Ptr{Csize_t},
-                                                        prop::Ptr{hipMemAllocationProp},
-                                                        option::hipMemAllocationGranularity_flags)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemGetAllocationGranularity(granularity::Ptr{Csize_t},
+                                                             prop::Ptr{hipMemAllocationProp},
+                                                             option::hipMemAllocationGranularity_flags)::hipError_t
 end
 
 @checked function hipMemGetAllocationPropertiesFromHandle(prop, handle)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemGetAllocationPropertiesFromHandle(prop::Ptr{hipMemAllocationProp},
-                                                                 handle::hipMemGenericAllocationHandle_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemGetAllocationPropertiesFromHandle(prop::Ptr{hipMemAllocationProp},
+                                                                      handle::hipMemGenericAllocationHandle_t)::hipError_t
 end
 
 @checked function hipMemImportFromShareableHandle(handle, osHandle, shHandleType)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemImportFromShareableHandle(handle::Ptr{hipMemGenericAllocationHandle_t},
-                                                         osHandle::Ptr{Cvoid},
-                                                         shHandleType::hipMemAllocationHandleType)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemImportFromShareableHandle(handle::Ptr{hipMemGenericAllocationHandle_t},
+                                                              osHandle::Ptr{Cvoid},
+                                                              shHandleType::hipMemAllocationHandleType)::hipError_t
 end
 
 @checked function hipMemMap(ptr, size, offset, handle, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemMap(ptr::Ptr{Cvoid}, size::Csize_t, offset::Csize_t,
-                                   handle::hipMemGenericAllocationHandle_t,
-                                   flags::Culonglong)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemMap(ptr::Ptr{Cvoid}, size::Csize_t, offset::Csize_t,
+                                        handle::hipMemGenericAllocationHandle_t,
+                                        flags::Culonglong)::hipError_t
 end
 
 @checked function hipMemMapArrayAsync(mapInfoList, count, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemMapArrayAsync(mapInfoList::Ptr{hipArrayMapInfo},
-                                             count::Cuint,
-                                             stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemMapArrayAsync(mapInfoList::Ptr{hipArrayMapInfo},
+                                                  count::Cuint,
+                                                  stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemRelease(handle)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemRelease(handle::hipMemGenericAllocationHandle_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemRelease(handle::hipMemGenericAllocationHandle_t)::hipError_t
 end
 
 @checked function hipMemRetainAllocationHandle(handle, addr)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemRetainAllocationHandle(handle::Ptr{hipMemGenericAllocationHandle_t},
-                                                      addr::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemRetainAllocationHandle(handle::Ptr{hipMemGenericAllocationHandle_t},
+                                                           addr::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipMemSetAccess(ptr, size, desc, count)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemSetAccess(ptr::Ptr{Cvoid}, size::Csize_t,
-                                         desc::Ptr{hipMemAccessDesc},
-                                         count::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemSetAccess(ptr::Ptr{Cvoid}, size::Csize_t,
+                                              desc::Ptr{hipMemAccessDesc},
+                                              count::Csize_t)::hipError_t
 end
 
 @checked function hipMemUnmap(ptr, size)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemUnmap(ptr::Ptr{Cvoid}, size::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemUnmap(ptr::Ptr{Cvoid}, size::Csize_t)::hipError_t
 end
 
 @checked function hipGraphicsMapResources(count, resources, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphicsMapResources(count::Cint,
-                                                 resources::Ptr{hipGraphicsResource_t},
-                                                 stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphicsMapResources(count::Cint,
+                                                      resources::Ptr{hipGraphicsResource_t},
+                                                      stream::hipStream_t)::hipError_t
 end
 
-@checked function hipGraphicsSubResourceGetMappedArray(array, resource, arrayIndex, mipLevel)
+@checked function hipGraphicsSubResourceGetMappedArray(array, resource, arrayIndex,
+                                                       mipLevel)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphicsSubResourceGetMappedArray(array::Ptr{hipArray_t},
-                                                              resource::hipGraphicsResource_t,
-                                                              arrayIndex::Cuint,
-                                                              mipLevel::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphicsSubResourceGetMappedArray(array::Ptr{hipArray_t},
+                                                                   resource::hipGraphicsResource_t,
+                                                                   arrayIndex::Cuint,
+                                                                   mipLevel::Cuint)::hipError_t
 end
 
 @checked function hipGraphicsResourceGetMappedPointer(devPtr, size, resource)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphicsResourceGetMappedPointer(devPtr::Ptr{Ptr{Cvoid}},
-                                                             size::Ptr{Csize_t},
-                                                             resource::hipGraphicsResource_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphicsResourceGetMappedPointer(devPtr::Ptr{Ptr{Cvoid}},
+                                                                  size::Ptr{Csize_t},
+                                                                  resource::hipGraphicsResource_t)::hipError_t
 end
 
 @checked function hipGraphicsUnmapResources(count, resources, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphicsUnmapResources(count::Cint,
-                                                   resources::Ptr{hipGraphicsResource_t},
-                                                   stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphicsUnmapResources(count::Cint,
+                                                        resources::Ptr{hipGraphicsResource_t},
+                                                        stream::hipStream_t)::hipError_t
 end
 
 @checked function hipGraphicsUnregisterResource(resource)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphicsUnregisterResource(resource::hipGraphicsResource_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphicsUnregisterResource(resource::hipGraphicsResource_t)::hipError_t
 end
 
 @checked function hipCreateSurfaceObject(pSurfObject, pResDesc)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipCreateSurfaceObject(pSurfObject::Ptr{hipSurfaceObject_t},
-                                                pResDesc::Ptr{hipResourceDesc})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipCreateSurfaceObject(pSurfObject::Ptr{hipSurfaceObject_t},
+                                                     pResDesc::Ptr{hipResourceDesc})::hipError_t
 end
 
 @checked function hipDestroySurfaceObject(surfaceObject)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipDestroySurfaceObject(surfaceObject::hipSurfaceObject_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipDestroySurfaceObject(surfaceObject::hipSurfaceObject_t)::hipError_t
 end
 
-# no prototype is found for this function at hip_runtime_api.h:9827:12, please use with caution
+# no prototype is found for this function at hip_runtime_api.h:10555:12, please use with caution
 @checked function hipExtEnableLogging()
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipExtEnableLogging()::hipError_t)
+    @gcsafe_ccall libamdhip64.hipExtEnableLogging()::hipError_t
 end
 
-# no prototype is found for this function at hip_runtime_api.h:9838:12, please use with caution
+# no prototype is found for this function at hip_runtime_api.h:10566:12, please use with caution
 @checked function hipExtDisableLogging()
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipExtDisableLogging()::hipError_t)
+    @gcsafe_ccall libamdhip64.hipExtDisableLogging()::hipError_t
 end
 
 @checked function hipExtSetLoggingParams(log_level, log_size, log_mask)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipExtSetLoggingParams(log_level::Csize_t,
-                                                log_size::Csize_t,
-                                                log_mask::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipExtSetLoggingParams(log_level::Csize_t, log_size::Csize_t,
+                                                     log_mask::Csize_t)::hipError_t
 end
 
 @checked function hipMemcpy_spt(dst, src, sizeBytes, kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy_spt(dst::Ptr{Cvoid}, src::Ptr{Cvoid},
-                                       sizeBytes::Csize_t,
-                                       kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpy_spt(dst::Ptr{Cvoid}, src::Ptr{Cvoid},
+                                            sizeBytes::Csize_t,
+                                            kind::hipMemcpyKind)::hipError_t
 end
 
 @checked function hipMemcpyToSymbol_spt(symbol, src, sizeBytes, offset, kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyToSymbol_spt(symbol::Ptr{Cvoid}, src::Ptr{Cvoid},
-                                               sizeBytes::Csize_t, offset::Csize_t,
-                                               kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyToSymbol_spt(symbol::Ptr{Cvoid}, src::Ptr{Cvoid},
+                                                    sizeBytes::Csize_t, offset::Csize_t,
+                                                    kind::hipMemcpyKind)::hipError_t
 end
 
 @checked function hipMemcpyFromSymbol_spt(dst, symbol, sizeBytes, offset, kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyFromSymbol_spt(dst::Ptr{Cvoid}, symbol::Ptr{Cvoid},
-                                                 sizeBytes::Csize_t, offset::Csize_t,
-                                                 kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyFromSymbol_spt(dst::Ptr{Cvoid}, symbol::Ptr{Cvoid},
+                                                      sizeBytes::Csize_t, offset::Csize_t,
+                                                      kind::hipMemcpyKind)::hipError_t
 end
 
 @checked function hipMemcpy2D_spt(dst, dpitch, src, spitch, width, height, kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy2D_spt(dst::Ptr{Cvoid}, dpitch::Csize_t,
-                                         src::Ptr{Cvoid}, spitch::Csize_t,
-                                         width::Csize_t, height::Csize_t,
-                                         kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpy2D_spt(dst::Ptr{Cvoid}, dpitch::Csize_t,
+                                              src::Ptr{Cvoid}, spitch::Csize_t,
+                                              width::Csize_t, height::Csize_t,
+                                              kind::hipMemcpyKind)::hipError_t
 end
 
-@checked function hipMemcpy2DFromArray_spt(dst, dpitch, src, wOffset, hOffset, width, height, kind)
+@checked function hipMemcpy2DFromArray_spt(dst, dpitch, src, wOffset, hOffset, width,
+                                           height, kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy2DFromArray_spt(dst::Ptr{Cvoid}, dpitch::Csize_t,
-                                                  src::hipArray_const_t,
-                                                  wOffset::Csize_t, hOffset::Csize_t,
-                                                  width::Csize_t, height::Csize_t,
-                                                  kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpy2DFromArray_spt(dst::Ptr{Cvoid}, dpitch::Csize_t,
+                                                       src::hipArray_const_t,
+                                                       wOffset::Csize_t, hOffset::Csize_t,
+                                                       width::Csize_t, height::Csize_t,
+                                                       kind::hipMemcpyKind)::hipError_t
 end
 
 @checked function hipMemcpy3D_spt(p)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy3D_spt(p::Ptr{hipMemcpy3DParms})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpy3D_spt(p::Ptr{hipMemcpy3DParms})::hipError_t
 end
 
 @checked function hipMemset_spt(dst, value, sizeBytes)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemset_spt(dst::Ptr{Cvoid}, value::Cint,
-                                       sizeBytes::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemset_spt(dst::Ptr{Cvoid}, value::Cint,
+                                            sizeBytes::Csize_t)::hipError_t
 end
 
 @checked function hipMemsetAsync_spt(dst, value, sizeBytes, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemsetAsync_spt(dst::Ptr{Cvoid}, value::Cint,
-                                            sizeBytes::Csize_t,
-                                            stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemsetAsync_spt(dst::Ptr{Cvoid}, value::Cint,
+                                                 sizeBytes::Csize_t,
+                                                 stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemset2D_spt(dst, pitch, value, width, height)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemset2D_spt(dst::Ptr{Cvoid}, pitch::Csize_t,
-                                         value::Cint, width::Csize_t,
-                                         height::Csize_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemset2D_spt(dst::Ptr{Cvoid}, pitch::Csize_t, value::Cint,
+                                              width::Csize_t, height::Csize_t)::hipError_t
 end
 
 @checked function hipMemset2DAsync_spt(dst, pitch, value, width, height, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemset2DAsync_spt(dst::Ptr{Cvoid}, pitch::Csize_t,
-                                              value::Cint, width::Csize_t,
-                                              height::Csize_t,
-                                              stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemset2DAsync_spt(dst::Ptr{Cvoid}, pitch::Csize_t,
+                                                   value::Cint, width::Csize_t,
+                                                   height::Csize_t,
+                                                   stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemset3DAsync_spt(pitchedDevPtr, value, extent, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemset3DAsync_spt(pitchedDevPtr::hipPitchedPtr,
-                                              value::Cint, extent::hipExtent,
-                                              stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemset3DAsync_spt(pitchedDevPtr::hipPitchedPtr,
+                                                   value::Cint, extent::hipExtent,
+                                                   stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemset3D_spt(pitchedDevPtr, value, extent)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemset3D_spt(pitchedDevPtr::hipPitchedPtr, value::Cint,
-                                         extent::hipExtent)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemset3D_spt(pitchedDevPtr::hipPitchedPtr, value::Cint,
+                                              extent::hipExtent)::hipError_t
 end
 
 @checked function hipMemcpyAsync_spt(dst, src, sizeBytes, kind, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyAsync_spt(dst::Ptr{Cvoid}, src::Ptr{Cvoid},
-                                            sizeBytes::Csize_t, kind::hipMemcpyKind,
-                                            stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyAsync_spt(dst::Ptr{Cvoid}, src::Ptr{Cvoid},
+                                                 sizeBytes::Csize_t, kind::hipMemcpyKind,
+                                                 stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemcpy3DAsync_spt(p, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy3DAsync_spt(p::Ptr{hipMemcpy3DParms},
-                                              stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpy3DAsync_spt(p::Ptr{hipMemcpy3DParms},
+                                                   stream::hipStream_t)::hipError_t
 end
 
-@checked function hipMemcpy2DAsync_spt(dst, dpitch, src, spitch, width, height, kind, stream)
+@checked function hipMemcpy2DAsync_spt(dst, dpitch, src, spitch, width, height, kind,
+                                       stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy2DAsync_spt(dst::Ptr{Cvoid}, dpitch::Csize_t,
-                                              src::Ptr{Cvoid}, spitch::Csize_t,
-                                              width::Csize_t, height::Csize_t,
-                                              kind::hipMemcpyKind,
-                                              stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpy2DAsync_spt(dst::Ptr{Cvoid}, dpitch::Csize_t,
+                                                   src::Ptr{Cvoid}, spitch::Csize_t,
+                                                   width::Csize_t, height::Csize_t,
+                                                   kind::hipMemcpyKind,
+                                                   stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemcpyFromSymbolAsync_spt(dst, symbol, sizeBytes, offset, kind, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyFromSymbolAsync_spt(dst::Ptr{Cvoid},
-                                                      symbol::Ptr{Cvoid},
-                                                      sizeBytes::Csize_t,
-                                                      offset::Csize_t,
-                                                      kind::hipMemcpyKind,
-                                                      stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyFromSymbolAsync_spt(dst::Ptr{Cvoid},
+                                                           symbol::Ptr{Cvoid},
+                                                           sizeBytes::Csize_t,
+                                                           offset::Csize_t,
+                                                           kind::hipMemcpyKind,
+                                                           stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemcpyToSymbolAsync_spt(symbol, src, sizeBytes, offset, kind, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyToSymbolAsync_spt(symbol::Ptr{Cvoid},
-                                                    src::Ptr{Cvoid},
-                                                    sizeBytes::Csize_t,
-                                                    offset::Csize_t,
-                                                    kind::hipMemcpyKind,
-                                                    stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyToSymbolAsync_spt(symbol::Ptr{Cvoid},
+                                                         src::Ptr{Cvoid},
+                                                         sizeBytes::Csize_t,
+                                                         offset::Csize_t,
+                                                         kind::hipMemcpyKind,
+                                                         stream::hipStream_t)::hipError_t
 end
 
 @checked function hipMemcpyFromArray_spt(dst, src, wOffsetSrc, hOffset, count, kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpyFromArray_spt(dst::Ptr{Cvoid},
-                                                src::hipArray_const_t,
-                                                wOffsetSrc::Csize_t,
-                                                hOffset::Csize_t, count::Csize_t,
-                                                kind::hipMemcpyKind)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipMemcpyFromArray_spt(dst::Ptr{Cvoid}, src::hipArray_const_t,
+                                                     wOffsetSrc::Csize_t, hOffset::Csize_t,
+                                                     count::Csize_t,
+                                                     kind::hipMemcpyKind)::hipError_t
 end
 
-@checked function hipMemcpy2DToArray_spt(dst, wOffset, hOffset, src, spitch, width, height, kind)
+@checked function hipMemcpy2DToArray_spt(dst, wOffset, hOffset, src, spitch, width, height,
+                                         kind)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy2DToArray_spt(dst::hipArray_t, wOffset::Csize_t,
-                                                hOffset::Csize_t, src::Ptr{Cvoid},
-                                                spitch::Csize_t, width::Csize_t,
-                                                height::Csize_t,
-                                                kind::hipMemcpyKind)::hipError_t)
-end
-
-@checked function hipMemcpy2DFromArrayAsync_spt(dst, dpitch, src, wOffsetSrc, hOffsetSrc, width,
-                                                height, kind, stream)
-    AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy2DFromArrayAsync_spt(dst::Ptr{Cvoid},
-                                                       dpitch::Csize_t,
-                                                       src::hipArray_const_t,
-                                                       wOffsetSrc::Csize_t,
-                                                       hOffsetSrc::Csize_t,
-                                                       width::Csize_t,
-                                                       height::Csize_t,
-                                                       kind::hipMemcpyKind,
-                                                       stream::hipStream_t)::hipError_t)
-end
-
-@checked function hipMemcpy2DToArrayAsync_spt(dst, wOffset, hOffset, src, spitch, width, height,
-                                              kind, stream)
-    AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipMemcpy2DToArrayAsync_spt(dst::hipArray_t,
-                                                     wOffset::Csize_t,
-                                                     hOffset::Csize_t,
-                                                     src::Ptr{Cvoid},
+    @gcsafe_ccall libamdhip64.hipMemcpy2DToArray_spt(dst::hipArray_t, wOffset::Csize_t,
+                                                     hOffset::Csize_t, src::Ptr{Cvoid},
                                                      spitch::Csize_t, width::Csize_t,
                                                      height::Csize_t,
-                                                     kind::hipMemcpyKind,
-                                                     stream::hipStream_t)::hipError_t)
+                                                     kind::hipMemcpyKind)::hipError_t
+end
+
+@checked function hipMemcpy2DFromArrayAsync_spt(dst, dpitch, src, wOffsetSrc, hOffsetSrc,
+                                                width, height, kind, stream)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipMemcpy2DFromArrayAsync_spt(dst::Ptr{Cvoid},
+                                                            dpitch::Csize_t,
+                                                            src::hipArray_const_t,
+                                                            wOffsetSrc::Csize_t,
+                                                            hOffsetSrc::Csize_t,
+                                                            width::Csize_t, height::Csize_t,
+                                                            kind::hipMemcpyKind,
+                                                            stream::hipStream_t)::hipError_t
+end
+
+@checked function hipMemcpy2DToArrayAsync_spt(dst, wOffset, hOffset, src, spitch, width,
+                                              height, kind, stream)
+    AMDGPU.prepare_state()
+    @gcsafe_ccall libamdhip64.hipMemcpy2DToArrayAsync_spt(dst::hipArray_t, wOffset::Csize_t,
+                                                          hOffset::Csize_t, src::Ptr{Cvoid},
+                                                          spitch::Csize_t, width::Csize_t,
+                                                          height::Csize_t,
+                                                          kind::hipMemcpyKind,
+                                                          stream::hipStream_t)::hipError_t
 end
 
 @checked function hipStreamQuery_spt(stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamQuery_spt(stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamQuery_spt(stream::hipStream_t)::hipError_t
 end
 
 @checked function hipStreamSynchronize_spt(stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamSynchronize_spt(stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamSynchronize_spt(stream::hipStream_t)::hipError_t
 end
 
 @checked function hipStreamGetPriority_spt(stream, priority)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamGetPriority_spt(stream::hipStream_t,
-                                                  priority::Ptr{Cint})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamGetPriority_spt(stream::hipStream_t,
+                                                       priority::Ptr{Cint})::hipError_t
 end
 
 @checked function hipStreamWaitEvent_spt(stream, event, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamWaitEvent_spt(stream::hipStream_t,
-                                                event::hipEvent_t,
-                                                flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamWaitEvent_spt(stream::hipStream_t, event::hipEvent_t,
+                                                     flags::Cuint)::hipError_t
 end
 
 @checked function hipStreamGetFlags_spt(stream, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamGetFlags_spt(stream::hipStream_t,
-                                               flags::Ptr{Cuint})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamGetFlags_spt(stream::hipStream_t,
+                                                    flags::Ptr{Cuint})::hipError_t
 end
 
 @checked function hipStreamAddCallback_spt(stream, callback, userData, flags)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamAddCallback_spt(stream::hipStream_t,
-                                                  callback::hipStreamCallback_t,
-                                                  userData::Ptr{Cvoid},
-                                                  flags::Cuint)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamAddCallback_spt(stream::hipStream_t,
+                                                       callback::hipStreamCallback_t,
+                                                       userData::Ptr{Cvoid},
+                                                       flags::Cuint)::hipError_t
 end
 
 @checked function hipEventRecord_spt(event, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipEventRecord_spt(event::hipEvent_t,
-                                            stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipEventRecord_spt(event::hipEvent_t,
+                                                 stream::hipStream_t)::hipError_t
 end
 
-@checked function hipLaunchCooperativeKernel_spt(f, gridDim, blockDim, kernelParams, sharedMemBytes,
-                                                 hStream)
+@checked function hipLaunchCooperativeKernel_spt(f, gridDim, blockDim, kernelParams,
+                                                 sharedMemBytes, hStream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLaunchCooperativeKernel_spt(f::Ptr{Cvoid}, gridDim::dim3,
-                                                        blockDim::dim3,
-                                                        kernelParams::Ptr{Ptr{Cvoid}},
-                                                        sharedMemBytes::UInt32,
-                                                        hStream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLaunchCooperativeKernel_spt(f::Ptr{Cvoid}, gridDim::dim3,
+                                                             blockDim::dim3,
+                                                             kernelParams::Ptr{Ptr{Cvoid}},
+                                                             sharedMemBytes::UInt32,
+                                                             hStream::hipStream_t)::hipError_t
 end
 
-@checked function hipLaunchKernel_spt(function_address, numBlocks, dimBlocks, args, sharedMemBytes,
-                                      stream)
+@checked function hipLaunchKernel_spt(function_address, numBlocks, dimBlocks, args,
+                                      sharedMemBytes, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLaunchKernel_spt(function_address::Ptr{Cvoid},
-                                             numBlocks::dim3, dimBlocks::dim3,
-                                             args::Ptr{Ptr{Cvoid}},
-                                             sharedMemBytes::Csize_t,
-                                             stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLaunchKernel_spt(function_address::Ptr{Cvoid},
+                                                  numBlocks::dim3, dimBlocks::dim3,
+                                                  args::Ptr{Ptr{Cvoid}},
+                                                  sharedMemBytes::Csize_t,
+                                                  stream::hipStream_t)::hipError_t
 end
 
 @checked function hipGraphLaunch_spt(graphExec, stream)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGraphLaunch_spt(graphExec::hipGraphExec_t,
-                                            stream::hipStream_t)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGraphLaunch_spt(graphExec::hipGraphExec_t,
+                                                 stream::hipStream_t)::hipError_t
 end
 
 @checked function hipStreamBeginCapture_spt(stream, mode)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamBeginCapture_spt(stream::hipStream_t,
-                                                   mode::hipStreamCaptureMode)::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamBeginCapture_spt(stream::hipStream_t,
+                                                        mode::hipStreamCaptureMode)::hipError_t
 end
 
 @checked function hipStreamEndCapture_spt(stream, pGraph)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamEndCapture_spt(stream::hipStream_t,
-                                                 pGraph::Ptr{hipGraph_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamEndCapture_spt(stream::hipStream_t,
+                                                      pGraph::Ptr{hipGraph_t})::hipError_t
 end
 
 @checked function hipStreamIsCapturing_spt(stream, pCaptureStatus)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamIsCapturing_spt(stream::hipStream_t,
-                                                  pCaptureStatus::Ptr{hipStreamCaptureStatus})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamIsCapturing_spt(stream::hipStream_t,
+                                                       pCaptureStatus::Ptr{hipStreamCaptureStatus})::hipError_t
 end
 
 @checked function hipStreamGetCaptureInfo_spt(stream, pCaptureStatus, pId)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamGetCaptureInfo_spt(stream::hipStream_t,
-                                                     pCaptureStatus::Ptr{hipStreamCaptureStatus},
-                                                     pId::Ptr{Culonglong})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamGetCaptureInfo_spt(stream::hipStream_t,
+                                                          pCaptureStatus::Ptr{hipStreamCaptureStatus},
+                                                          pId::Ptr{Culonglong})::hipError_t
 end
 
-@checked function hipStreamGetCaptureInfo_v2_spt(stream, captureStatus_out, id_out, graph_out,
-                                                 dependencies_out, numDependencies_out)
+@checked function hipStreamGetCaptureInfo_v2_spt(stream, captureStatus_out, id_out,
+                                                 graph_out, dependencies_out,
+                                                 numDependencies_out)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipStreamGetCaptureInfo_v2_spt(stream::hipStream_t,
-                                                        captureStatus_out::Ptr{hipStreamCaptureStatus},
-                                                        id_out::Ptr{Culonglong},
-                                                        graph_out::Ptr{hipGraph_t},
-                                                        dependencies_out::Ptr{Ptr{hipGraphNode_t}},
-                                                        numDependencies_out::Ptr{Csize_t})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipStreamGetCaptureInfo_v2_spt(stream::hipStream_t,
+                                                             captureStatus_out::Ptr{hipStreamCaptureStatus},
+                                                             id_out::Ptr{Culonglong},
+                                                             graph_out::Ptr{hipGraph_t},
+                                                             dependencies_out::Ptr{Ptr{hipGraphNode_t}},
+                                                             numDependencies_out::Ptr{Csize_t})::hipError_t
 end
 
 @checked function hipLaunchHostFunc_spt(stream, fn, userData)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipLaunchHostFunc_spt(stream::hipStream_t, fn::hipHostFn_t,
-                                               userData::Ptr{Cvoid})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipLaunchHostFunc_spt(stream::hipStream_t, fn::hipHostFn_t,
+                                                    userData::Ptr{Cvoid})::hipError_t
 end
 
 @checked function hipGetDriverEntryPoint_spt(symbol, funcPtr, flags, status)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetDriverEntryPoint_spt(symbol::Cstring,
-                                                    funcPtr::Ptr{Ptr{Cvoid}},
-                                                    flags::Culonglong,
-                                                    status::Ptr{hipDriverEntryPointQueryResult})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGetDriverEntryPoint_spt(symbol::Cstring,
+                                                         funcPtr::Ptr{Ptr{Cvoid}},
+                                                         flags::Culonglong,
+                                                         status::Ptr{hipDriverEntryPointQueryResult})::hipError_t
 end
 
 @checked function hipGetProcAddress_spt(symbol, pfn, hipVersion, flags, symbolStatus)
     AMDGPU.prepare_state()
-    @gcsafe_ccall(libamdhip64.hipGetProcAddress_spt(symbol::Cstring, pfn::Ptr{Ptr{Cvoid}},
-                                               hipVersion::Cint, flags::UInt64,
-                                               symbolStatus::Ptr{hipDriverProcAddressQueryResult})::hipError_t)
+    @gcsafe_ccall libamdhip64.hipGetProcAddress_spt(symbol::Cstring, pfn::Ptr{Ptr{Cvoid}},
+                                                    hipVersion::Cint, flags::UInt64,
+                                                    symbolStatus::Ptr{hipDriverProcAddressQueryResult})::hipError_t
 end
 
-struct var"##Ctag#234"
+struct var"##Ctag#144"
     ptr::Ptr{Cvoid}
     rowLength::Csize_t
     layerHeight::Csize_t
     locHint::hipMemLocation
 end
-function Base.getproperty(x::Ptr{var"##Ctag#234"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#144"}, f::Symbol)
     f === :ptr && return Ptr{Ptr{Cvoid}}(x + 0)
     f === :rowLength && return Ptr{Csize_t}(x + 8)
     f === :layerHeight && return Ptr{Csize_t}(x + 16)
@@ -7431,39 +7957,39 @@ function Base.getproperty(x::Ptr{var"##Ctag#234"}, f::Symbol)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#234", f::Symbol)
-    r = Ref{var"##Ctag#234"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#234"}, r)
+function Base.getproperty(x::var"##Ctag#144", f::Symbol)
+    r = Ref{var"##Ctag#144"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#144"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#234"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#144"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-struct var"##Ctag#235"
+struct var"##Ctag#145"
     array::hipArray_t
     offset::hipOffset3D
 end
-function Base.getproperty(x::Ptr{var"##Ctag#235"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#145"}, f::Symbol)
     f === :array && return Ptr{hipArray_t}(x + 0)
     f === :offset && return Ptr{hipOffset3D}(x + 8)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#235", f::Symbol)
-    r = Ref{var"##Ctag#235"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#235"}, r)
+function Base.getproperty(x::var"##Ctag#145", f::Symbol)
+    r = Ref{var"##Ctag#145"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#145"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#235"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#145"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-struct var"##Ctag#238"
+struct var"##Ctag#148"
     level::Cuint
     layer::Cuint
     offsetX::Cuint
@@ -7473,7 +7999,7 @@ struct var"##Ctag#238"
     extentHeight::Cuint
     extentDepth::Cuint
 end
-function Base.getproperty(x::Ptr{var"##Ctag#238"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#148"}, f::Symbol)
     f === :level && return Ptr{Cuint}(x + 0)
     f === :layer && return Ptr{Cuint}(x + 4)
     f === :offsetX && return Ptr{Cuint}(x + 8)
@@ -7485,153 +8011,153 @@ function Base.getproperty(x::Ptr{var"##Ctag#238"}, f::Symbol)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#238", f::Symbol)
-    r = Ref{var"##Ctag#238"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#238"}, r)
+function Base.getproperty(x::var"##Ctag#148", f::Symbol)
+    r = Ref{var"##Ctag#148"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#148"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#238"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#148"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-struct var"##Ctag#239"
+struct var"##Ctag#149"
     layer::Cuint
     offset::Culonglong
     size::Culonglong
 end
-function Base.getproperty(x::Ptr{var"##Ctag#239"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#149"}, f::Symbol)
     f === :layer && return Ptr{Cuint}(x + 0)
     f === :offset && return Ptr{Culonglong}(x + 8)
     f === :size && return Ptr{Culonglong}(x + 16)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#239", f::Symbol)
-    r = Ref{var"##Ctag#239"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#239"}, r)
+function Base.getproperty(x::var"##Ctag#149", f::Symbol)
+    r = Ref{var"##Ctag#149"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#149"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#239"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#149"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-struct var"##Ctag#241"
+struct var"##Ctag#151"
     x::Cuint
     y::Cuint
     z::Cuint
 end
-function Base.getproperty(x::Ptr{var"##Ctag#241"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#151"}, f::Symbol)
     f === :x && return Ptr{Cuint}(x + 0)
     f === :y && return Ptr{Cuint}(x + 4)
     f === :z && return Ptr{Cuint}(x + 8)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#241", f::Symbol)
-    r = Ref{var"##Ctag#241"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#241"}, r)
+function Base.getproperty(x::var"##Ctag#151", f::Symbol)
+    r = Ref{var"##Ctag#151"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#151"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#241"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#151"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-struct var"##Ctag#247"
+struct var"##Ctag#157"
     handle::Ptr{Cvoid}
     name::Ptr{Cvoid}
 end
-function Base.getproperty(x::Ptr{var"##Ctag#247"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#157"}, f::Symbol)
     f === :handle && return Ptr{Ptr{Cvoid}}(x + 0)
     f === :name && return Ptr{Ptr{Cvoid}}(x + 8)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#247", f::Symbol)
-    r = Ref{var"##Ctag#247"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#247"}, r)
+function Base.getproperty(x::var"##Ctag#157", f::Symbol)
+    r = Ref{var"##Ctag#157"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#157"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#247"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#157"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-struct var"##Ctag#249"
+struct var"##Ctag#159"
     array::hipArray_t
 end
-function Base.getproperty(x::Ptr{var"##Ctag#249"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#159"}, f::Symbol)
     f === :array && return Ptr{hipArray_t}(x + 0)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#249", f::Symbol)
-    r = Ref{var"##Ctag#249"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#249"}, r)
+function Base.getproperty(x::var"##Ctag#159", f::Symbol)
+    r = Ref{var"##Ctag#159"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#159"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#249"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#159"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-struct var"##Ctag#250"
+struct var"##Ctag#160"
     mipmap::hipMipmappedArray_t
 end
-function Base.getproperty(x::Ptr{var"##Ctag#250"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#160"}, f::Symbol)
     f === :mipmap && return Ptr{hipMipmappedArray_t}(x + 0)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#250", f::Symbol)
-    r = Ref{var"##Ctag#250"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#250"}, r)
+function Base.getproperty(x::var"##Ctag#160", f::Symbol)
+    r = Ref{var"##Ctag#160"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#160"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#250"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#160"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-struct var"##Ctag#251"
+struct var"##Ctag#161"
     devPtr::Ptr{Cvoid}
     desc::hipChannelFormatDesc
     sizeInBytes::Csize_t
 end
-function Base.getproperty(x::Ptr{var"##Ctag#251"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#161"}, f::Symbol)
     f === :devPtr && return Ptr{Ptr{Cvoid}}(x + 0)
     f === :desc && return Ptr{hipChannelFormatDesc}(x + 8)
     f === :sizeInBytes && return Ptr{Csize_t}(x + 32)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#251", f::Symbol)
-    r = Ref{var"##Ctag#251"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#251"}, r)
+function Base.getproperty(x::var"##Ctag#161", f::Symbol)
+    r = Ref{var"##Ctag#161"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#161"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#251"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#161"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-struct var"##Ctag#252"
+struct var"##Ctag#162"
     devPtr::Ptr{Cvoid}
     desc::hipChannelFormatDesc
     width::Csize_t
     height::Csize_t
     pitchInBytes::Csize_t
 end
-function Base.getproperty(x::Ptr{var"##Ctag#252"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#162"}, f::Symbol)
     f === :devPtr && return Ptr{Ptr{Cvoid}}(x + 0)
     f === :desc && return Ptr{hipChannelFormatDesc}(x + 8)
     f === :width && return Ptr{Csize_t}(x + 32)
@@ -7640,14 +8166,14 @@ function Base.getproperty(x::Ptr{var"##Ctag#252"}, f::Symbol)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#252", f::Symbol)
-    r = Ref{var"##Ctag#252"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#252"}, r)
+function Base.getproperty(x::var"##Ctag#162", f::Symbol)
+    r = Ref{var"##Ctag#162"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#162"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#252"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#162"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
@@ -7777,72 +8303,72 @@ function Base.propertynames(x::hipStreamMemOpMemoryBarrierParams_t, private::Boo
             end...)
 end
 
-struct var"##Ctag#254"
+struct var"##Ctag#164"
     handle::Ptr{Cvoid}
     name::Ptr{Cvoid}
 end
-function Base.getproperty(x::Ptr{var"##Ctag#254"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#164"}, f::Symbol)
     f === :handle && return Ptr{Ptr{Cvoid}}(x + 0)
     f === :name && return Ptr{Ptr{Cvoid}}(x + 8)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#254", f::Symbol)
-    r = Ref{var"##Ctag#254"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#254"}, r)
+function Base.getproperty(x::var"##Ctag#164", f::Symbol)
+    r = Ref{var"##Ctag#164"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#164"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#254"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#164"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-struct var"##Ctag#256"
+struct var"##Ctag#166"
     hArray::hipArray_t
 end
-function Base.getproperty(x::Ptr{var"##Ctag#256"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#166"}, f::Symbol)
     f === :hArray && return Ptr{hipArray_t}(x + 0)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#256", f::Symbol)
-    r = Ref{var"##Ctag#256"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#256"}, r)
+function Base.getproperty(x::var"##Ctag#166", f::Symbol)
+    r = Ref{var"##Ctag#166"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#166"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#256"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#166"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-struct var"##Ctag#257"
+struct var"##Ctag#167"
     hMipmappedArray::hipMipmappedArray_t
 end
-function Base.getproperty(x::Ptr{var"##Ctag#257"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#167"}, f::Symbol)
     f === :hMipmappedArray && return Ptr{hipMipmappedArray_t}(x + 0)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#257", f::Symbol)
-    r = Ref{var"##Ctag#257"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#257"}, r)
+function Base.getproperty(x::var"##Ctag#167", f::Symbol)
+    r = Ref{var"##Ctag#167"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#167"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#257"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#167"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-struct var"##Ctag#258"
+struct var"##Ctag#168"
     devPtr::hipDeviceptr_t
     format::hipArray_Format
     numChannels::Cuint
     sizeInBytes::Csize_t
 end
-function Base.getproperty(x::Ptr{var"##Ctag#258"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#168"}, f::Symbol)
     f === :devPtr && return Ptr{hipDeviceptr_t}(x + 0)
     f === :format && return Ptr{hipArray_Format}(x + 8)
     f === :numChannels && return Ptr{Cuint}(x + 12)
@@ -7850,18 +8376,18 @@ function Base.getproperty(x::Ptr{var"##Ctag#258"}, f::Symbol)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#258", f::Symbol)
-    r = Ref{var"##Ctag#258"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#258"}, r)
+function Base.getproperty(x::var"##Ctag#168", f::Symbol)
+    r = Ref{var"##Ctag#168"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#168"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#258"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#168"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-struct var"##Ctag#259"
+struct var"##Ctag#169"
     devPtr::hipDeviceptr_t
     format::hipArray_Format
     numChannels::Cuint
@@ -7869,7 +8395,7 @@ struct var"##Ctag#259"
     height::Csize_t
     pitchInBytes::Csize_t
 end
-function Base.getproperty(x::Ptr{var"##Ctag#259"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#169"}, f::Symbol)
     f === :devPtr && return Ptr{hipDeviceptr_t}(x + 0)
     f === :format && return Ptr{hipArray_Format}(x + 8)
     f === :numChannels && return Ptr{Cuint}(x + 12)
@@ -7879,43 +8405,43 @@ function Base.getproperty(x::Ptr{var"##Ctag#259"}, f::Symbol)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#259", f::Symbol)
-    r = Ref{var"##Ctag#259"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#259"}, r)
+function Base.getproperty(x::var"##Ctag#169", f::Symbol)
+    r = Ref{var"##Ctag#169"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#169"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#259"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#169"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
-struct var"##Ctag#260"
+struct var"##Ctag#170"
     reserved::NTuple{32,Cint}
 end
-function Base.getproperty(x::Ptr{var"##Ctag#260"}, f::Symbol)
+function Base.getproperty(x::Ptr{var"##Ctag#170"}, f::Symbol)
     f === :reserved && return Ptr{NTuple{32,Cint}}(x + 0)
     return getfield(x, f)
 end
 
-function Base.getproperty(x::var"##Ctag#260", f::Symbol)
-    r = Ref{var"##Ctag#260"}(x)
-    ptr = Base.unsafe_convert(Ptr{var"##Ctag#260"}, r)
+function Base.getproperty(x::var"##Ctag#170", f::Symbol)
+    r = Ref{var"##Ctag#170"}(x)
+    ptr = Base.unsafe_convert(Ptr{var"##Ctag#170"}, r)
     fptr = getproperty(ptr, f)
     GC.@preserve r unsafe_load(fptr)
 end
 
-function Base.setproperty!(x::Ptr{var"##Ctag#260"}, f::Symbol, v)
+function Base.setproperty!(x::Ptr{var"##Ctag#170"}, f::Symbol, v)
     return unsafe_store!(getproperty(x, f), v)
 end
 
 const HIP_VERSION_MAJOR = 7
 
-const HIP_VERSION_MINOR = 13
+const HIP_VERSION_MINOR = 17
 
-const HIP_VERSION_PATCH = 99004
+const HIP_VERSION_PATCH = 26434
 
-const HIP_VERSION_GITHASH = "3309c6114a"
+const HIP_VERSION_GITHASH = "0000000"
 
 const HIP_VERSION_BUILD_ID = 0
 
@@ -7924,11 +8450,7 @@ const HIP_VERSION_BUILD_NAME = ""
 const HIP_VERSION = HIP_VERSION_MAJOR * 10000000 + HIP_VERSION_MINOR * 100000 +
                     HIP_VERSION_PATCH
 
-const __HIP_HAS_GET_PCH = 1
-
-# Skipping MacroDefinition: HIP_PUBLIC_API __attribute__ ( ( visibility ( "default" ) ) )
-
-# Skipping MacroDefinition: HIP_INTERNAL_EXPORTED_API __attribute__ ( ( visibility ( "default" ) ) )
+const __HIP_HAS_GET_PCH = 0
 
 const __HIP_ARCH_HAS_GLOBAL_INT32_ATOMICS__ = 0
 
@@ -7964,11 +8486,9 @@ const __HIP_ARCH_HAS_3DGRID__ = 0
 
 const __HIP_ARCH_HAS_DYNAMIC_PARALLEL__ = 0
 
-const hipGetDeviceProperties = hipGetDevicePropertiesR0600
+const HIP_API_VERSION = HIP_VERSION_MAJOR * 100 + HIP_VERSION_MINOR
 
-const hipDeviceProp_t = hipDeviceProp_tR0600
-
-const hipChooseDevice = hipChooseDeviceR0600
+const HIP_FORCE_API_VERSION = HIP_API_VERSION
 
 const HIP_GET_PROC_ADDRESS_DEFAULT = 0x00
 
@@ -8018,6 +8538,8 @@ const HIP_TEXTURE_OBJECT_SIZE_DWORD = HIP_IMAGE_OBJECT_SIZE_DWORD +
 # Skipping MacroDefinition: HIP_LAUNCH_PARAM_BUFFER_SIZE ( ( void * ) 0x02 )
 
 # Skipping MacroDefinition: HIP_LAUNCH_PARAM_END ( ( void * ) 0x03 )
+
+const HIP_RESOURCE_ABI_BYTES = 40
 
 const hipIpcMemLazyEnablePeerAccess = 0x01
 
@@ -8125,6 +8647,8 @@ const hipDeviceMapHost = 0x08
 
 const hipDeviceLmemResizeToMax = 0x10
 
+const hipInitDeviceFlagsAreValid = 0x01
+
 const hipArrayDefault = 0x00
 
 const hipArrayLayered = 0x01
@@ -8168,6 +8692,8 @@ const hipStreamPerThread = hipStream_t(2)
 const hipStreamLegacy = hipStream_t(1)
 
 const hipExternalMemoryDedicated = 0x01
+
+const HIP_EXT_DYN_DATA_PREFETCH_MAX_REGIONS = 2
 
 const hipStreamAttrID = hipLaunchAttributeID
 

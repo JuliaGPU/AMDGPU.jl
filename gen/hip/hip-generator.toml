@@ -1,5 +1,5 @@
 [general]
-library_name = "libhip"
+library_name = "libamdhip64"
 output_file_path = "../src/hip/libhip.jl"
 output_ignorelist = [
     "__HOST_DEVICE__",
@@ -9,3 +9,15 @@ output_ignorelist = [
 [codegen]
 use_ccall_macro = true
 always_NUL_terminated_string = true
+
+# The types of arguments that differ from what the headers say, see `gen/argtypes.jl`.
+
+# passed as a `Ref` to avoid allocations
+[api.hipCtxGetCurrent.argtypes]
+1 = "Ref"
+
+[api.hipModuleLaunchKernel.argtypes]
+10 = "Ref"
+
+[api.hipModuleLaunchCooperativeKernel.argtypes]
+10 = "Ref"

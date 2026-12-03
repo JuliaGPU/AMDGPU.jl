@@ -4,6 +4,8 @@
 using Clang, Clang.Generators
 using JuliaFormatter
 
+include(joinpath(@__DIR__, "..", "argtypes.jl"))
+
 include_dir = normpath(joinpath(ENV["ROCM_PATH"], "include"))
 rocblas_dir = joinpath(include_dir, "rocblas")#, "internal")
 rocsolver_dir = joinpath(include_dir, "rocsolver")
@@ -52,6 +54,7 @@ function rewrite!(e::Expr)
     map!(stmts, stmts) do ex
         Meta.isexpr(ex, :macrocall) || return ex
         ex.args[1] === Symbol("@ccall") || return ex
+        rewrite_argtypes!(ex.args[end].args[1], options)
         # TODO: should this be `@gcsafe_ccall`?
         # ex.args[1] = Symbol("@gcsafe_ccall")
         Expr(:macrocall, Symbol("@check"), nothing, ex)
