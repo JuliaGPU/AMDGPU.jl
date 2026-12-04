@@ -126,7 +126,7 @@ mutable struct ROCSparseMatrixDescriptor
 
     function ROCSparseMatrixDescriptor(::Type{ROCSparseMatrixCOO}, Tv::DataType, Ti::DataType, m::Integer, n::Integer, IndexBase::Char)
         desc_ref = Ref{rocsparse_spmat_descr}()
-        rocsparse_create_coo_descr(desc_ref, m, n, Ti(0), C_NULL, C_NULL, C_NULL, Ti, IndexBase, Tv)
+        rocsparse_create_coo_descr(desc_ref, m, n, Ti(0), ROC_NULL, ROC_NULL, ROC_NULL, Ti, IndexBase, Tv)
         obj = new(desc_ref[])
         finalizer(rocsparse_destroy_spmat_descr, obj)
         return obj
@@ -151,7 +151,7 @@ mutable struct ROCSparseMatrixDescriptor
 
     function ROCSparseMatrixDescriptor(::Type{ROCSparseMatrixCSR}, rowPtr::ROCVector, Tv::DataType, Ti::DataType, m::Integer, n::Integer, IndexBase::Char)
         desc_ref = Ref{rocsparse_spmat_descr}()
-        rocsparse_create_csr_descr(desc_ref, m, n, Ti(0), rowPtr, C_NULL, C_NULL, Ti, Ti, IndexBase, Tv)
+        rocsparse_create_csr_descr(desc_ref, m, n, Ti(0), rowPtr, ROC_NULL, ROC_NULL, Ti, Ti, IndexBase, Tv)
         obj = new(desc_ref[])
         finalizer(rocsparse_destroy_spmat_descr, obj)
         return obj
@@ -176,7 +176,7 @@ mutable struct ROCSparseMatrixDescriptor
 
     function ROCSparseMatrixDescriptor(::Type{ROCSparseMatrixCSC}, colPtr::ROCVector, Tv::DataType, Ti::DataType, m::Integer, n::Integer, IndexBase::Char)
         desc_ref = Ref{rocsparse_spmat_descr}()
-        rocsparse_create_csc_descr(desc_ref, m, n, Ti(0), colPtr, C_NULL, C_NULL, Ti, Ti, IndexBase, Tv)
+        rocsparse_create_csc_descr(desc_ref, m, n, Ti(0), colPtr, ROC_NULL, ROC_NULL, Ti, Ti, IndexBase, Tv)
         obj = new(desc_ref[])
         finalizer(rocsparse_destroy_spmat_descr, obj)
         return obj

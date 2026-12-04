@@ -11,7 +11,7 @@ function sparsetodense(A::Union{ROCSparseMatrixCSC{T},ROCSparseMatrixCSR{T},ROCS
 
     function bufferSize()
         out = Ref{Csize_t}()
-        rocsparse_sparse_to_dense(handle(), desc_sparse, desc_dense, algo, out, C_NULL)
+        rocsparse_sparse_to_dense(handle(), desc_sparse, desc_dense, algo, out, ROC_NULL)
         return out[]
     end
 
@@ -41,7 +41,7 @@ function densetosparse(A::ROCMatrix{T}, fmt::Symbol, index::SparseChar,
 
     function bufferSize()
         out = Ref{Csize_t}()
-        rocsparse_dense_to_sparse(handle(), desc_dense, desc_sparse, algo, out, C_NULL)
+        rocsparse_dense_to_sparse(handle(), desc_dense, desc_sparse, algo, out, ROC_NULL)
         return out[]
     end
 
@@ -111,7 +111,7 @@ function vv!(transx::SparseChar, X::ROCSparseVector{T}, Y::DenseROCVector{T}, in
 
     function bufferSize()
         out = Ref{Csize_t}()
-        rocsparse_spvv(handle(), transx, descX, descY, result, T, out, C_NULL)
+        rocsparse_spvv(handle(), transx, descX, descY, result, T, out, ROC_NULL)
         return out[]
     end
 
@@ -168,7 +168,7 @@ function AnalysisPlan(
     buffer_size = Ref{Csize_t}()
     rocsparse_spmv(
         handle(), transa, alpha, descA, descX, beta, descY, T, algo,
-        rocsparse_spmv_stage_buffer_size, buffer_size, C_NULL)
+        rocsparse_spmv_stage_buffer_size, buffer_size, ROC_NULL)
     buffer = ROCVector{UInt8}(undef, Int(buffer_size[]))
     rocsparse_spmv(
         handle(), transa, alpha, descA, descX, beta, descY, T, algo,
@@ -188,7 +188,7 @@ function AnalysisPlan(
     buffer_size = Ref{Csize_t}()
     rocsparse_spmm(
         handle(), transa, transb, alpha, descA, descB, beta, descC, T, algo,
-        rocsparse_spmm_stage_buffer_size, buffer_size, C_NULL)
+        rocsparse_spmm_stage_buffer_size, buffer_size, ROC_NULL)
     buffer = ROCVector{UInt8}(undef, Int(buffer_size[]))
     rocsparse_spmm(
         handle(), transa, transb, alpha, descA, descB, beta, descC, T, algo,
@@ -278,7 +278,7 @@ function mv!(
             out = Ref{Csize_t}()
             rocsparse_spmv(
                 handle(), transa, Ref{T}(alpha), descA, descX,
-                Ref{T}(beta), descY, T, algo, out, C_NULL)
+                Ref{T}(beta), descY, T, algo, out, ROC_NULL)
             return out[]
         end
         with_workspace(bufferSize) do buffer
@@ -418,7 +418,7 @@ function gemm!(
         rocsparse_spgemm(
             handle(), transa, transb, Ref{T}(alpha), descA, descB, Ref{T}(beta),
             descC, descC, T, rocsparse_spgemm_alg_default,
-            rocsparse_spgemm_stage_buffer_size, out, C_NULL)
+            rocsparse_spgemm_stage_buffer_size, out, ROC_NULL)
         return out[]
     end
     with_workspace(bufferSize) do buffer
@@ -461,7 +461,7 @@ function gemm(
         rocsparse_spgemm(
             handle(), transa, transb, Ref{T}(alpha), descA, descB, Ref{T}(beta),
             descC, descC, T, rocsparse_spgemm_alg_default,
-            rocsparse_spgemm_stage_buffer_size, out, C_NULL)
+            rocsparse_spgemm_stage_buffer_size, out, ROC_NULL)
         return out[]
     end
 
@@ -493,7 +493,7 @@ function spsv!(transa, alpha, descA, descX, descY, ::Type{T}, algo) where T
         out = Ref{Csize_t}()
         rocsparse_spsv(
             handle(), transa, Ref{T}(alpha), descA, descX, descY, T,
-            algo, rocsparse_spsv_stage_buffer_size, out, C_NULL)
+            algo, rocsparse_spsv_stage_buffer_size, out, ROC_NULL)
         return out[]
     end
 
@@ -554,7 +554,7 @@ function spsm!(transa, transb, alpha, descA, descB, descC, ::Type{T}, algo) wher
         out = Ref{Csize_t}()
         rocsparse_spsm(
             handle(), transa, transb, Ref{T}(alpha), descA, descB, descC, T,
-            algo, rocsparse_spsm_stage_buffer_size, out, C_NULL)
+            algo, rocsparse_spsm_stage_buffer_size, out, ROC_NULL)
         return out[]
     end
 

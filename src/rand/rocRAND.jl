@@ -2,6 +2,7 @@ module rocRAND
 
 import ..AMDGPU
 import .AMDGPU: ROCArray, HandleCache, library_state
+import .AMDGPU: ROCPtr, ROC_NULL, PtrOrROCPtr
 import AMDGPU: librocrand
 import ..HIP
 import .HIP: HIPContext, HIPStream, hipStream_t

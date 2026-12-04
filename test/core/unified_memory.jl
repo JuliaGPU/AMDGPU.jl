@@ -33,7 +33,8 @@ end
     ptr = convert(Ptr{Int}, buf)
     @test ptr != C_NULL
     @test Mem.is_managed(ptr)
-    @test Mem.device_ptr(buf) == Mem.host_ptr(buf) == buf.ptr
+    @test convert(ROCPtr{Int}, buf) === ROCPtr{Int}(buf.ptr)
+    @test UInt(convert(ROCPtr{Int}, buf)) == UInt(ptr)
     @test !Mem.is_managed(pointer(zeros(Int, 1)))
     @test !Mem.is_managed(C_NULL)
 
@@ -115,7 +116,7 @@ end
     @test unsafe_load(pointer(a, 2; type=HostBuffer)) == 3
     @test_throws "invalid pointer type" pointer(a; type=UnifiedBuffer)
     if B == UnifiedBuffer
-        @test pointer(a; type=HostBuffer) == pointer(a)
+        @test UInt(pointer(a; type=HostBuffer)) == UInt(pointer(a))
     end
 
     # empty arrays
@@ -206,7 +207,7 @@ end
         @test_throws "Cannot wrap system memory as unified memory" unsafe_wrap(ROCVector{Float32, UnifiedBuffer}, a)
         @test_throws "Cannot wrap system memory as unified memory" unsafe_wrap(ROCVector{Float32, UnifiedBuffer}, pointer(a), 3)
     end
-    @test !Mem.is_registered(Ptr{Cvoid}(pointer(a)))
+    @test !Mem.is_registered(pointer(a))
 
     # unified memory
     u = ROCVector{Float32, UnifiedBuffer}(a)

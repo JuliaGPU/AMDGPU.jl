@@ -382,18 +382,19 @@ function miopenOpTensor(handle, tensorOp, alpha1, aDesc, A, alpha2, bDesc, B, be
     AMDGPU.prepare_state()
     @check @ccall(libMIOpen.miopenOpTensor(handle::miopenHandle_t,
                                            tensorOp::miopenTensorOp_t, alpha1::Ptr{Cvoid},
-                                           aDesc::miopenTensorDescriptor_t, A::Ptr{Cvoid},
-                                           alpha2::Ptr{Cvoid},
-                                           bDesc::miopenTensorDescriptor_t, B::Ptr{Cvoid},
-                                           beta::Ptr{Cvoid},
+                                           aDesc::miopenTensorDescriptor_t,
+                                           A::ROCPtr{Cvoid}, alpha2::Ptr{Cvoid},
+                                           bDesc::miopenTensorDescriptor_t,
+                                           B::ROCPtr{Cvoid}, beta::Ptr{Cvoid},
                                            cDesc::miopenTensorDescriptor_t,
-                                           C::Ptr{Cvoid})::miopenStatus_t)
+                                           C::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenSetTensor(handle, yDesc, y, alpha)
     AMDGPU.prepare_state()
     @check @ccall(libMIOpen.miopenSetTensor(handle::miopenHandle_t,
-                                            yDesc::miopenTensorDescriptor_t, y::Ptr{Cvoid},
+                                            yDesc::miopenTensorDescriptor_t,
+                                            y::ROCPtr{Cvoid},
                                             alpha::Ptr{Cvoid})::miopenStatus_t)
 end
 
@@ -401,7 +402,7 @@ function miopenScaleTensor(handle, yDesc, y, alpha)
     AMDGPU.prepare_state()
     @check @ccall(libMIOpen.miopenScaleTensor(handle::miopenHandle_t,
                                               yDesc::miopenTensorDescriptor_t,
-                                              y::Ptr{Cvoid},
+                                              y::ROCPtr{Cvoid},
                                               alpha::Ptr{Cvoid})::miopenStatus_t)
 end
 
@@ -415,9 +416,9 @@ function miopenTransformTensor(handle, alpha, xDesc, x, beta, yDesc, y)
     AMDGPU.prepare_state()
     @check @ccall(libMIOpen.miopenTransformTensor(handle::miopenHandle_t, alpha::Ptr{Cvoid},
                                                   xDesc::miopenTensorDescriptor_t,
-                                                  x::Ptr{Cvoid}, beta::Ptr{Cvoid},
+                                                  x::ROCPtr{Cvoid}, beta::Ptr{Cvoid},
                                                   yDesc::miopenTensorDescriptor_t,
-                                                  y::Ptr{Cvoid})::miopenStatus_t)
+                                                  y::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenCreateConvolutionDescriptor(convDesc)
@@ -680,13 +681,13 @@ function miopenConvolutionForwardImmediate(handle, wDesc, w, xDesc, x, convDesc,
     AMDGPU.prepare_state()
     @check @ccall(libMIOpen.miopenConvolutionForwardImmediate(handle::miopenHandle_t,
                                                               wDesc::miopenTensorDescriptor_t,
-                                                              w::Ptr{Cvoid},
+                                                              w::ROCPtr{Cvoid},
                                                               xDesc::miopenTensorDescriptor_t,
-                                                              x::Ptr{Cvoid},
+                                                              x::ROCPtr{Cvoid},
                                                               convDesc::miopenConvolutionDescriptor_t,
                                                               yDesc::miopenTensorDescriptor_t,
-                                                              y::Ptr{Cvoid},
-                                                              workSpace::Ptr{Cvoid},
+                                                              y::ROCPtr{Cvoid},
+                                                              workSpace::ROCPtr{Cvoid},
                                                               workSpaceSize::Csize_t,
                                                               solution_id::UInt64)::miopenStatus_t)
 end
@@ -746,13 +747,13 @@ function miopenConvolutionBackwardDataImmediate(handle, dyDesc, dy, wDesc, w, co
     AMDGPU.prepare_state()
     @check @ccall(libMIOpen.miopenConvolutionBackwardDataImmediate(handle::miopenHandle_t,
                                                                    dyDesc::miopenTensorDescriptor_t,
-                                                                   dy::Ptr{Cvoid},
+                                                                   dy::ROCPtr{Cvoid},
                                                                    wDesc::miopenTensorDescriptor_t,
-                                                                   w::Ptr{Cvoid},
+                                                                   w::ROCPtr{Cvoid},
                                                                    convDesc::miopenConvolutionDescriptor_t,
                                                                    dxDesc::miopenTensorDescriptor_t,
-                                                                   dx::Ptr{Cvoid},
-                                                                   workSpace::Ptr{Cvoid},
+                                                                   dx::ROCPtr{Cvoid},
+                                                                   workSpace::ROCPtr{Cvoid},
                                                                    workSpaceSize::Csize_t,
                                                                    solution_id::UInt64)::miopenStatus_t)
 end
@@ -813,13 +814,13 @@ function miopenConvolutionBackwardWeightsImmediate(handle, dyDesc, dy, xDesc, x,
     AMDGPU.prepare_state()
     @check @ccall(libMIOpen.miopenConvolutionBackwardWeightsImmediate(handle::miopenHandle_t,
                                                                       dyDesc::miopenTensorDescriptor_t,
-                                                                      dy::Ptr{Cvoid},
+                                                                      dy::ROCPtr{Cvoid},
                                                                       xDesc::miopenTensorDescriptor_t,
-                                                                      x::Ptr{Cvoid},
+                                                                      x::ROCPtr{Cvoid},
                                                                       convDesc::miopenConvolutionDescriptor_t,
                                                                       dwDesc::miopenTensorDescriptor_t,
-                                                                      dw::Ptr{Cvoid},
-                                                                      workSpace::Ptr{Cvoid},
+                                                                      dw::ROCPtr{Cvoid},
+                                                                      workSpace::ROCPtr{Cvoid},
                                                                       workSpaceSize::Csize_t,
                                                                       solution_id::UInt64)::miopenStatus_t)
 end
@@ -842,16 +843,16 @@ function miopenFindConvolutionForwardAlgorithm(handle, xDesc, x, wDesc, w, convD
     AMDGPU.prepare_state()
     @check @ccall(libMIOpen.miopenFindConvolutionForwardAlgorithm(handle::miopenHandle_t,
                                                                   xDesc::miopenTensorDescriptor_t,
-                                                                  x::Ptr{Cvoid},
+                                                                  x::ROCPtr{Cvoid},
                                                                   wDesc::miopenTensorDescriptor_t,
-                                                                  w::Ptr{Cvoid},
+                                                                  w::ROCPtr{Cvoid},
                                                                   convDesc::miopenConvolutionDescriptor_t,
                                                                   yDesc::miopenTensorDescriptor_t,
-                                                                  y::Ptr{Cvoid},
+                                                                  y::ROCPtr{Cvoid},
                                                                   requestAlgoCount::Cint,
                                                                   returnedAlgoCount::Ptr{Cint},
                                                                   perfResults::Ptr{miopenConvAlgoPerf_t},
-                                                                  workSpace::Ptr{Cvoid},
+                                                                  workSpace::ROCPtr{Cvoid},
                                                                   workSpaceSize::Csize_t,
                                                                   exhaustiveSearch::Bool)::miopenStatus_t)
 end
@@ -862,14 +863,15 @@ function miopenConvolutionForward(handle, alpha, xDesc, x, wDesc, w, convDesc, a
     @check @ccall(libMIOpen.miopenConvolutionForward(handle::miopenHandle_t,
                                                      alpha::Ptr{Cvoid},
                                                      xDesc::miopenTensorDescriptor_t,
-                                                     x::Ptr{Cvoid},
+                                                     x::ROCPtr{Cvoid},
                                                      wDesc::miopenTensorDescriptor_t,
-                                                     w::Ptr{Cvoid},
+                                                     w::ROCPtr{Cvoid},
                                                      convDesc::miopenConvolutionDescriptor_t,
                                                      algo::miopenConvFwdAlgorithm_t,
                                                      beta::Ptr{Cvoid},
                                                      yDesc::miopenTensorDescriptor_t,
-                                                     y::Ptr{Cvoid}, workSpace::Ptr{Cvoid},
+                                                     y::ROCPtr{Cvoid},
+                                                     workSpace::ROCPtr{Cvoid},
                                                      workSpaceSize::Csize_t)::miopenStatus_t)
 end
 
@@ -878,9 +880,9 @@ function miopenConvolutionForwardBias(handle, alpha, bDesc, b, beta, yDesc, y)
     @check @ccall(libMIOpen.miopenConvolutionForwardBias(handle::miopenHandle_t,
                                                          alpha::Ptr{Cvoid},
                                                          bDesc::miopenTensorDescriptor_t,
-                                                         b::Ptr{Cvoid}, beta::Ptr{Cvoid},
+                                                         b::ROCPtr{Cvoid}, beta::Ptr{Cvoid},
                                                          yDesc::miopenTensorDescriptor_t,
-                                                         y::Ptr{Cvoid})::miopenStatus_t)
+                                                         y::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenConvolutionBackwardDataGetWorkSpaceSize(handle, dyDesc, wDesc, convDesc,
@@ -902,16 +904,16 @@ function miopenFindConvolutionBackwardDataAlgorithm(handle, dyDesc, dy, wDesc, w
     AMDGPU.prepare_state()
     @check @ccall(libMIOpen.miopenFindConvolutionBackwardDataAlgorithm(handle::miopenHandle_t,
                                                                        dyDesc::miopenTensorDescriptor_t,
-                                                                       dy::Ptr{Cvoid},
+                                                                       dy::ROCPtr{Cvoid},
                                                                        wDesc::miopenTensorDescriptor_t,
-                                                                       w::Ptr{Cvoid},
+                                                                       w::ROCPtr{Cvoid},
                                                                        convDesc::miopenConvolutionDescriptor_t,
                                                                        dxDesc::miopenTensorDescriptor_t,
-                                                                       dx::Ptr{Cvoid},
+                                                                       dx::ROCPtr{Cvoid},
                                                                        requestAlgoCount::Cint,
                                                                        returnedAlgoCount::Ptr{Cint},
                                                                        perfResults::Ptr{miopenConvAlgoPerf_t},
-                                                                       workSpace::Ptr{Cvoid},
+                                                                       workSpace::ROCPtr{Cvoid},
                                                                        workSpaceSize::Csize_t,
                                                                        exhaustiveSearch::Bool)::miopenStatus_t)
 end
@@ -922,15 +924,15 @@ function miopenConvolutionBackwardData(handle, alpha, dyDesc, dy, wDesc, w, conv
     @check @ccall(libMIOpen.miopenConvolutionBackwardData(handle::miopenHandle_t,
                                                           alpha::Ptr{Cvoid},
                                                           dyDesc::miopenTensorDescriptor_t,
-                                                          dy::Ptr{Cvoid},
+                                                          dy::ROCPtr{Cvoid},
                                                           wDesc::miopenTensorDescriptor_t,
-                                                          w::Ptr{Cvoid},
+                                                          w::ROCPtr{Cvoid},
                                                           convDesc::miopenConvolutionDescriptor_t,
                                                           algo::miopenConvBwdDataAlgorithm_t,
                                                           beta::Ptr{Cvoid},
                                                           dxDesc::miopenTensorDescriptor_t,
-                                                          dx::Ptr{Cvoid},
-                                                          workSpace::Ptr{Cvoid},
+                                                          dx::ROCPtr{Cvoid},
+                                                          workSpace::ROCPtr{Cvoid},
                                                           workSpaceSize::Csize_t)::miopenStatus_t)
 end
 
@@ -953,16 +955,16 @@ function miopenFindConvolutionBackwardWeightsAlgorithm(handle, dyDesc, dy, xDesc
     AMDGPU.prepare_state()
     @check @ccall(libMIOpen.miopenFindConvolutionBackwardWeightsAlgorithm(handle::miopenHandle_t,
                                                                           dyDesc::miopenTensorDescriptor_t,
-                                                                          dy::Ptr{Cvoid},
+                                                                          dy::ROCPtr{Cvoid},
                                                                           xDesc::miopenTensorDescriptor_t,
-                                                                          x::Ptr{Cvoid},
+                                                                          x::ROCPtr{Cvoid},
                                                                           convDesc::miopenConvolutionDescriptor_t,
                                                                           dwDesc::miopenTensorDescriptor_t,
-                                                                          dw::Ptr{Cvoid},
+                                                                          dw::ROCPtr{Cvoid},
                                                                           requestAlgoCount::Cint,
                                                                           returnedAlgoCount::Ptr{Cint},
                                                                           perfResults::Ptr{miopenConvAlgoPerf_t},
-                                                                          workSpace::Ptr{Cvoid},
+                                                                          workSpace::ROCPtr{Cvoid},
                                                                           workSpaceSize::Csize_t,
                                                                           exhaustiveSearch::Bool)::miopenStatus_t)
 end
@@ -973,15 +975,15 @@ function miopenConvolutionBackwardWeights(handle, alpha, dyDesc, dy, xDesc, x, c
     @check @ccall(libMIOpen.miopenConvolutionBackwardWeights(handle::miopenHandle_t,
                                                              alpha::Ptr{Cvoid},
                                                              dyDesc::miopenTensorDescriptor_t,
-                                                             dy::Ptr{Cvoid},
+                                                             dy::ROCPtr{Cvoid},
                                                              xDesc::miopenTensorDescriptor_t,
-                                                             x::Ptr{Cvoid},
+                                                             x::ROCPtr{Cvoid},
                                                              convDesc::miopenConvolutionDescriptor_t,
                                                              algo::miopenConvBwdWeightsAlgorithm_t,
                                                              beta::Ptr{Cvoid},
                                                              dwDesc::miopenTensorDescriptor_t,
-                                                             dw::Ptr{Cvoid},
-                                                             workSpace::Ptr{Cvoid},
+                                                             dw::ROCPtr{Cvoid},
+                                                             workSpace::ROCPtr{Cvoid},
                                                              workSpaceSize::Csize_t)::miopenStatus_t)
 end
 
@@ -990,9 +992,10 @@ function miopenConvolutionBackwardBias(handle, alpha, dyDesc, dy, beta, dbDesc, 
     @check @ccall(libMIOpen.miopenConvolutionBackwardBias(handle::miopenHandle_t,
                                                           alpha::Ptr{Cvoid},
                                                           dyDesc::miopenTensorDescriptor_t,
-                                                          dy::Ptr{Cvoid}, beta::Ptr{Cvoid},
+                                                          dy::ROCPtr{Cvoid},
+                                                          beta::Ptr{Cvoid},
                                                           dbDesc::miopenTensorDescriptor_t,
-                                                          db::Ptr{Cvoid})::miopenStatus_t)
+                                                          db::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenCreatePoolingDescriptor(poolDesc)
@@ -1106,10 +1109,10 @@ function miopenPoolingForward(handle, poolDesc, alpha, xDesc, x, beta, yDesc, y,
                                                  poolDesc::miopenPoolingDescriptor_t,
                                                  alpha::Ptr{Cvoid},
                                                  xDesc::miopenTensorDescriptor_t,
-                                                 x::Ptr{Cvoid}, beta::Ptr{Cvoid},
+                                                 x::ROCPtr{Cvoid}, beta::Ptr{Cvoid},
                                                  yDesc::miopenTensorDescriptor_t,
-                                                 y::Ptr{Cvoid}, do_backward::Bool,
-                                                 workSpace::Ptr{Cvoid},
+                                                 y::ROCPtr{Cvoid}, do_backward::Bool,
+                                                 workSpace::ROCPtr{Cvoid},
                                                  workSpaceSize::Csize_t)::miopenStatus_t)
 end
 
@@ -1120,14 +1123,14 @@ function miopenPoolingBackward(handle, poolDesc, alpha, yDesc, y, dyDesc, dy, xD
                                                   poolDesc::miopenPoolingDescriptor_t,
                                                   alpha::Ptr{Cvoid},
                                                   yDesc::miopenTensorDescriptor_t,
-                                                  y::Ptr{Cvoid},
+                                                  y::ROCPtr{Cvoid},
                                                   dyDesc::miopenTensorDescriptor_t,
-                                                  dy::Ptr{Cvoid},
+                                                  dy::ROCPtr{Cvoid},
                                                   xDesc::miopenTensorDescriptor_t,
-                                                  x::Ptr{Cvoid}, beta::Ptr{Cvoid},
+                                                  x::ROCPtr{Cvoid}, beta::Ptr{Cvoid},
                                                   dxDesc::miopenTensorDescriptor_t,
-                                                  dx::Ptr{Cvoid},
-                                                  workSpace::Ptr{Cvoid})::miopenStatus_t)
+                                                  dx::ROCPtr{Cvoid},
+                                                  workSpace::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenDestroyPoolingDescriptor(poolDesc)
@@ -1169,11 +1172,11 @@ function miopenLRNForward(handle, lrnDesc, alpha, xDesc, x, beta, yDesc, y, do_b
     @check @ccall(libMIOpen.miopenLRNForward(handle::miopenHandle_t,
                                              lrnDesc::miopenLRNDescriptor_t,
                                              alpha::Ptr{Cvoid},
-                                             xDesc::miopenTensorDescriptor_t, x::Ptr{Cvoid},
-                                             beta::Ptr{Cvoid},
-                                             yDesc::miopenTensorDescriptor_t, y::Ptr{Cvoid},
-                                             do_backward::Bool,
-                                             workSpace::Ptr{Cvoid})::miopenStatus_t)
+                                             xDesc::miopenTensorDescriptor_t,
+                                             x::ROCPtr{Cvoid}, beta::Ptr{Cvoid},
+                                             yDesc::miopenTensorDescriptor_t,
+                                             y::ROCPtr{Cvoid}, do_backward::Bool,
+                                             workSpace::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenLRNBackward(handle, lrnDesc, alpha, yDesc, y, dyDesc, dy, xDesc, x, beta,
@@ -1183,14 +1186,14 @@ function miopenLRNBackward(handle, lrnDesc, alpha, yDesc, y, dyDesc, dy, xDesc, 
                                               lrnDesc::miopenLRNDescriptor_t,
                                               alpha::Ptr{Cvoid},
                                               yDesc::miopenTensorDescriptor_t,
-                                              y::Ptr{Cvoid},
+                                              y::ROCPtr{Cvoid},
                                               dyDesc::miopenTensorDescriptor_t,
-                                              dy::Ptr{Cvoid},
+                                              dy::ROCPtr{Cvoid},
                                               xDesc::miopenTensorDescriptor_t,
-                                              x::Ptr{Cvoid}, beta::Ptr{Cvoid},
+                                              x::ROCPtr{Cvoid}, beta::Ptr{Cvoid},
                                               dxDesc::miopenTensorDescriptor_t,
-                                              dx::Ptr{Cvoid},
-                                              workSpace::Ptr{Cvoid})::miopenStatus_t)
+                                              dx::ROCPtr{Cvoid},
+                                              workSpace::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenDestroyLRNDescriptor(lrnDesc)
@@ -1216,18 +1219,18 @@ function miopenBatchNormalizationForwardTraining(handle, bn_mode, alpha, beta, x
                                                                     alpha::Ptr{Cvoid},
                                                                     beta::Ptr{Cvoid},
                                                                     xDesc::miopenTensorDescriptor_t,
-                                                                    x::Ptr{Cvoid},
+                                                                    x::ROCPtr{Cvoid},
                                                                     yDesc::miopenTensorDescriptor_t,
-                                                                    y::Ptr{Cvoid},
+                                                                    y::ROCPtr{Cvoid},
                                                                     bnScaleBiasMeanVarDesc::miopenTensorDescriptor_t,
-                                                                    bnScale::Ptr{Cvoid},
-                                                                    bnBias::Ptr{Cvoid},
+                                                                    bnScale::ROCPtr{Cvoid},
+                                                                    bnBias::ROCPtr{Cvoid},
                                                                     expAvgFactor::Cdouble,
-                                                                    resultRunningMean::Ptr{Cvoid},
-                                                                    resultRunningVariance::Ptr{Cvoid},
+                                                                    resultRunningMean::ROCPtr{Cvoid},
+                                                                    resultRunningVariance::ROCPtr{Cvoid},
                                                                     epsilon::Cdouble,
-                                                                    resultSaveMean::Ptr{Cvoid},
-                                                                    resultSaveInvVariance::Ptr{Cvoid})::miopenStatus_t)
+                                                                    resultSaveMean::ROCPtr{Cvoid},
+                                                                    resultSaveInvVariance::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenBatchNormalizationForwardTraining_V2(handle, bn_mode, alpha, beta, xDesc, x,
@@ -1242,21 +1245,21 @@ function miopenBatchNormalizationForwardTraining_V2(handle, bn_mode, alpha, beta
                                                                        alpha::Ptr{Cvoid},
                                                                        beta::Ptr{Cvoid},
                                                                        xDesc::miopenTensorDescriptor_t,
-                                                                       x::Ptr{Cvoid},
+                                                                       x::ROCPtr{Cvoid},
                                                                        yDesc::miopenTensorDescriptor_t,
-                                                                       y::Ptr{Cvoid},
+                                                                       y::ROCPtr{Cvoid},
                                                                        scaleDesc::miopenTensorDescriptor_t,
                                                                        biasVarDesc::miopenTensorDescriptor_t,
                                                                        savedMeanDesc::miopenTensorDescriptor_t,
                                                                        savedVarDesc::miopenTensorDescriptor_t,
-                                                                       bnScale::Ptr{Cvoid},
-                                                                       bnBias::Ptr{Cvoid},
+                                                                       bnScale::ROCPtr{Cvoid},
+                                                                       bnBias::ROCPtr{Cvoid},
                                                                        expAvgFactor::Cdouble,
-                                                                       resultRunningMean::Ptr{Cvoid},
-                                                                       resultRunningVariance::Ptr{Cvoid},
+                                                                       resultRunningMean::ROCPtr{Cvoid},
+                                                                       resultRunningVariance::ROCPtr{Cvoid},
                                                                        epsilon::Cdouble,
-                                                                       resultSaveMean::Ptr{Cvoid},
-                                                                       resultSaveInvVariance::Ptr{Cvoid})::miopenStatus_t)
+                                                                       resultSaveMean::ROCPtr{Cvoid},
+                                                                       resultSaveInvVariance::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenBatchNormalizationForwardTraining_V3(handle, bn_mode, alpha, beta, xDesc, x,
@@ -1274,23 +1277,23 @@ function miopenBatchNormalizationForwardTraining_V3(handle, bn_mode, alpha, beta
                                                                        alpha::Ptr{Cvoid},
                                                                        beta::Ptr{Cvoid},
                                                                        xDesc::miopenTensorDescriptor_t,
-                                                                       x::Ptr{Cvoid},
+                                                                       x::ROCPtr{Cvoid},
                                                                        yDesc::miopenTensorDescriptor_t,
-                                                                       y::Ptr{Cvoid},
+                                                                       y::ROCPtr{Cvoid},
                                                                        scaleDesc::miopenTensorDescriptor_t,
                                                                        biasVarDesc::miopenTensorDescriptor_t,
                                                                        savedMeanDesc::miopenTensorDescriptor_t,
                                                                        savedVarDesc::miopenTensorDescriptor_t,
-                                                                       bnScale::Ptr{Cvoid},
-                                                                       bnBias::Ptr{Cvoid},
+                                                                       bnScale::ROCPtr{Cvoid},
+                                                                       bnBias::ROCPtr{Cvoid},
                                                                        expAvgFactor::Cdouble,
-                                                                       prevResultRunningMean::Ptr{Cvoid},
-                                                                       prevResultRunningVariance::Ptr{Cvoid},
-                                                                       nextResultRunningMean::Ptr{Cvoid},
-                                                                       nextResultRunningVariance::Ptr{Cvoid},
+                                                                       prevResultRunningMean::ROCPtr{Cvoid},
+                                                                       prevResultRunningVariance::ROCPtr{Cvoid},
+                                                                       nextResultRunningMean::ROCPtr{Cvoid},
+                                                                       nextResultRunningVariance::ROCPtr{Cvoid},
                                                                        epsilon::Cdouble,
-                                                                       resultSaveMean::Ptr{Cvoid},
-                                                                       resultSaveInvVariance::Ptr{Cvoid})::miopenStatus_t)
+                                                                       resultSaveMean::ROCPtr{Cvoid},
+                                                                       resultSaveInvVariance::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenBatchNormForwardTrainingActivation(handle, bn_mode, alpha, beta, xDesc, x,
@@ -1306,21 +1309,21 @@ function miopenBatchNormForwardTrainingActivation(handle, bn_mode, alpha, beta, 
                                                                      alpha::Ptr{Cvoid},
                                                                      beta::Ptr{Cvoid},
                                                                      xDesc::miopenTensorDescriptor_t,
-                                                                     x::Ptr{Cvoid},
+                                                                     x::ROCPtr{Cvoid},
                                                                      yDesc::miopenTensorDescriptor_t,
-                                                                     y::Ptr{Cvoid},
+                                                                     y::ROCPtr{Cvoid},
                                                                      scaleDesc::miopenTensorDescriptor_t,
                                                                      biasVarDesc::miopenTensorDescriptor_t,
                                                                      savedMeanDesc::miopenTensorDescriptor_t,
                                                                      savedVarDesc::miopenTensorDescriptor_t,
-                                                                     bnScale::Ptr{Cvoid},
-                                                                     bnBias::Ptr{Cvoid},
+                                                                     bnScale::ROCPtr{Cvoid},
+                                                                     bnBias::ROCPtr{Cvoid},
                                                                      expAvgFactor::Cdouble,
-                                                                     resultRunningMean::Ptr{Cvoid},
-                                                                     resultRunningVariance::Ptr{Cvoid},
+                                                                     resultRunningMean::ROCPtr{Cvoid},
+                                                                     resultRunningVariance::ROCPtr{Cvoid},
                                                                      epsilon::Cdouble,
-                                                                     resultSaveMean::Ptr{Cvoid},
-                                                                     resultSaveInvVariance::Ptr{Cvoid},
+                                                                     resultSaveMean::ROCPtr{Cvoid},
+                                                                     resultSaveInvVariance::ROCPtr{Cvoid},
                                                                      activDesc::miopenActivationDescriptor_t)::miopenStatus_t)
 end
 
@@ -1340,23 +1343,23 @@ function miopenBatchNormForwardTrainingActivation_V2(handle, bn_mode, alpha, bet
                                                                         alpha::Ptr{Cvoid},
                                                                         beta::Ptr{Cvoid},
                                                                         xDesc::miopenTensorDescriptor_t,
-                                                                        x::Ptr{Cvoid},
+                                                                        x::ROCPtr{Cvoid},
                                                                         yDesc::miopenTensorDescriptor_t,
-                                                                        y::Ptr{Cvoid},
+                                                                        y::ROCPtr{Cvoid},
                                                                         scaleDesc::miopenTensorDescriptor_t,
                                                                         biasVarDesc::miopenTensorDescriptor_t,
                                                                         savedMeanDesc::miopenTensorDescriptor_t,
                                                                         savedVarDesc::miopenTensorDescriptor_t,
-                                                                        bnScale::Ptr{Cvoid},
-                                                                        bnBias::Ptr{Cvoid},
+                                                                        bnScale::ROCPtr{Cvoid},
+                                                                        bnBias::ROCPtr{Cvoid},
                                                                         expAvgFactor::Cdouble,
-                                                                        prevResultRunningMean::Ptr{Cvoid},
-                                                                        prevResultRunningVariance::Ptr{Cvoid},
-                                                                        nextResultRunningMean::Ptr{Cvoid},
-                                                                        nextResultRunningVariance::Ptr{Cvoid},
+                                                                        prevResultRunningMean::ROCPtr{Cvoid},
+                                                                        prevResultRunningVariance::ROCPtr{Cvoid},
+                                                                        nextResultRunningMean::ROCPtr{Cvoid},
+                                                                        nextResultRunningVariance::ROCPtr{Cvoid},
                                                                         epsilon::Cdouble,
-                                                                        resultSaveMean::Ptr{Cvoid},
-                                                                        resultSaveInvVariance::Ptr{Cvoid},
+                                                                        resultSaveMean::ROCPtr{Cvoid},
+                                                                        resultSaveInvVariance::ROCPtr{Cvoid},
                                                                         activDesc::miopenActivationDescriptor_t)::miopenStatus_t)
 end
 
@@ -1370,14 +1373,14 @@ function miopenBatchNormalizationForwardInference(handle, bn_mode, alpha, beta, 
                                                                      alpha::Ptr{Cvoid},
                                                                      beta::Ptr{Cvoid},
                                                                      xDesc::miopenTensorDescriptor_t,
-                                                                     x::Ptr{Cvoid},
+                                                                     x::ROCPtr{Cvoid},
                                                                      yDesc::miopenTensorDescriptor_t,
-                                                                     y::Ptr{Cvoid},
+                                                                     y::ROCPtr{Cvoid},
                                                                      bnScaleBiasMeanVarDesc::miopenTensorDescriptor_t,
-                                                                     bnScale::Ptr{Cvoid},
-                                                                     bnBias::Ptr{Cvoid},
-                                                                     estimatedMean::Ptr{Cvoid},
-                                                                     estimatedVariance::Ptr{Cvoid},
+                                                                     bnScale::ROCPtr{Cvoid},
+                                                                     bnBias::ROCPtr{Cvoid},
+                                                                     estimatedMean::ROCPtr{Cvoid},
+                                                                     estimatedVariance::ROCPtr{Cvoid},
                                                                      epsilon::Cdouble)::miopenStatus_t)
 end
 
@@ -1392,17 +1395,17 @@ function miopenBatchNormalizationForwardInference_V2(handle, bn_mode, alpha, bet
                                                                         alpha::Ptr{Cvoid},
                                                                         beta::Ptr{Cvoid},
                                                                         xDesc::miopenTensorDescriptor_t,
-                                                                        x::Ptr{Cvoid},
+                                                                        x::ROCPtr{Cvoid},
                                                                         yDesc::miopenTensorDescriptor_t,
-                                                                        y::Ptr{Cvoid},
+                                                                        y::ROCPtr{Cvoid},
                                                                         scaleDesc::miopenTensorDescriptor_t,
                                                                         biasDesc::miopenTensorDescriptor_t,
                                                                         estMeanDesc::miopenTensorDescriptor_t,
                                                                         estVarianceDesc::miopenTensorDescriptor_t,
-                                                                        bnScale::Ptr{Cvoid},
-                                                                        bnBias::Ptr{Cvoid},
-                                                                        estimatedMean::Ptr{Cvoid},
-                                                                        estimatedVariance::Ptr{Cvoid},
+                                                                        bnScale::ROCPtr{Cvoid},
+                                                                        bnBias::ROCPtr{Cvoid},
+                                                                        estimatedMean::ROCPtr{Cvoid},
+                                                                        estimatedVariance::ROCPtr{Cvoid},
                                                                         epsilon::Cdouble)::miopenStatus_t)
 end
 
@@ -1418,17 +1421,17 @@ function miopenBatchNormalizationForwardInferenceInvVariance(handle, bn_mode, al
                                                                                 alpha::Ptr{Cvoid},
                                                                                 beta::Ptr{Cvoid},
                                                                                 xDesc::miopenTensorDescriptor_t,
-                                                                                x::Ptr{Cvoid},
+                                                                                x::ROCPtr{Cvoid},
                                                                                 yDesc::miopenTensorDescriptor_t,
-                                                                                y::Ptr{Cvoid},
+                                                                                y::ROCPtr{Cvoid},
                                                                                 scaleDesc::miopenTensorDescriptor_t,
                                                                                 biasDesc::miopenTensorDescriptor_t,
                                                                                 estMeanDesc::miopenTensorDescriptor_t,
                                                                                 estInvVarianceDesc::miopenTensorDescriptor_t,
-                                                                                bnScale::Ptr{Cvoid},
-                                                                                bnBias::Ptr{Cvoid},
-                                                                                estimatedMean::Ptr{Cvoid},
-                                                                                estimatedInvVariance::Ptr{Cvoid})::miopenStatus_t)
+                                                                                bnScale::ROCPtr{Cvoid},
+                                                                                bnBias::ROCPtr{Cvoid},
+                                                                                estimatedMean::ROCPtr{Cvoid},
+                                                                                estimatedInvVariance::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenBatchNormForwardInferenceActivationInvVariance(handle, bn_mode, alpha, beta,
@@ -1444,17 +1447,17 @@ function miopenBatchNormForwardInferenceActivationInvVariance(handle, bn_mode, a
                                                                                  alpha::Ptr{Cvoid},
                                                                                  beta::Ptr{Cvoid},
                                                                                  xDesc::miopenTensorDescriptor_t,
-                                                                                 x::Ptr{Cvoid},
+                                                                                 x::ROCPtr{Cvoid},
                                                                                  yDesc::miopenTensorDescriptor_t,
-                                                                                 y::Ptr{Cvoid},
+                                                                                 y::ROCPtr{Cvoid},
                                                                                  scaleDesc::miopenTensorDescriptor_t,
                                                                                  biasDesc::miopenTensorDescriptor_t,
                                                                                  estMeanDesc::miopenTensorDescriptor_t,
                                                                                  estInvVarianceDesc::miopenTensorDescriptor_t,
-                                                                                 bnScale::Ptr{Cvoid},
-                                                                                 bnBias::Ptr{Cvoid},
-                                                                                 estimatedMean::Ptr{Cvoid},
-                                                                                 estimatedInvVariance::Ptr{Cvoid},
+                                                                                 bnScale::ROCPtr{Cvoid},
+                                                                                 bnBias::ROCPtr{Cvoid},
+                                                                                 estimatedMean::ROCPtr{Cvoid},
+                                                                                 estimatedInvVariance::ROCPtr{Cvoid},
                                                                                  activDesc::miopenActivationDescriptor_t)::miopenStatus_t)
 end
 
@@ -1469,17 +1472,17 @@ function miopenBatchNormForwardInferenceActivation(handle, bn_mode, alpha, beta,
                                                                       alpha::Ptr{Cvoid},
                                                                       beta::Ptr{Cvoid},
                                                                       xDesc::miopenTensorDescriptor_t,
-                                                                      x::Ptr{Cvoid},
+                                                                      x::ROCPtr{Cvoid},
                                                                       yDesc::miopenTensorDescriptor_t,
-                                                                      y::Ptr{Cvoid},
+                                                                      y::ROCPtr{Cvoid},
                                                                       scaleDesc::miopenTensorDescriptor_t,
                                                                       biasDesc::miopenTensorDescriptor_t,
                                                                       estMeanDesc::miopenTensorDescriptor_t,
                                                                       estVarianceDesc::miopenTensorDescriptor_t,
-                                                                      bnScale::Ptr{Cvoid},
-                                                                      bnBias::Ptr{Cvoid},
-                                                                      estimatedMean::Ptr{Cvoid},
-                                                                      estimatedVariance::Ptr{Cvoid},
+                                                                      bnScale::ROCPtr{Cvoid},
+                                                                      bnBias::ROCPtr{Cvoid},
+                                                                      estimatedMean::ROCPtr{Cvoid},
+                                                                      estimatedVariance::ROCPtr{Cvoid},
                                                                       epsilon::Cdouble,
                                                                       activDesc::miopenActivationDescriptor_t)::miopenStatus_t)
 end
@@ -1497,18 +1500,18 @@ function miopenBatchNormalizationBackward(handle, bn_mode, alphaDataDiff, betaDa
                                                              alphaParamDiff::Ptr{Cvoid},
                                                              betaParamDiff::Ptr{Cvoid},
                                                              xDesc::miopenTensorDescriptor_t,
-                                                             x::Ptr{Cvoid},
+                                                             x::ROCPtr{Cvoid},
                                                              dyDesc::miopenTensorDescriptor_t,
-                                                             dy::Ptr{Cvoid},
+                                                             dy::ROCPtr{Cvoid},
                                                              dxDesc::miopenTensorDescriptor_t,
-                                                             dx::Ptr{Cvoid},
+                                                             dx::ROCPtr{Cvoid},
                                                              bnScaleBiasDiffDesc::miopenTensorDescriptor_t,
-                                                             bnScale::Ptr{Cvoid},
-                                                             resultBnScaleDiff::Ptr{Cvoid},
-                                                             resultBnBiasDiff::Ptr{Cvoid},
+                                                             bnScale::ROCPtr{Cvoid},
+                                                             resultBnScaleDiff::ROCPtr{Cvoid},
+                                                             resultBnBiasDiff::ROCPtr{Cvoid},
                                                              epsilon::Cdouble,
-                                                             savedMean::Ptr{Cvoid},
-                                                             savedInvVariance::Ptr{Cvoid})::miopenStatus_t)
+                                                             savedMean::ROCPtr{Cvoid},
+                                                             savedInvVariance::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenBatchNormalizationBackward_V2(handle, bn_mode, alphaDataDiff, betaDataDiff,
@@ -1525,21 +1528,21 @@ function miopenBatchNormalizationBackward_V2(handle, bn_mode, alphaDataDiff, bet
                                                                 alphaParamDiff::Ptr{Cvoid},
                                                                 betaParamDiff::Ptr{Cvoid},
                                                                 xDesc::miopenTensorDescriptor_t,
-                                                                x::Ptr{Cvoid},
+                                                                x::ROCPtr{Cvoid},
                                                                 dyDesc::miopenTensorDescriptor_t,
-                                                                dy::Ptr{Cvoid},
+                                                                dy::ROCPtr{Cvoid},
                                                                 dxDesc::miopenTensorDescriptor_t,
-                                                                dx::Ptr{Cvoid},
+                                                                dx::ROCPtr{Cvoid},
                                                                 scaleDesc::miopenTensorDescriptor_t,
                                                                 biasDesc::miopenTensorDescriptor_t,
                                                                 savedMeanDesc::miopenTensorDescriptor_t,
                                                                 savedVarDesc::miopenTensorDescriptor_t,
-                                                                bnScale::Ptr{Cvoid},
-                                                                resultBnScaleDiff::Ptr{Cvoid},
-                                                                resultBnBiasDiff::Ptr{Cvoid},
+                                                                bnScale::ROCPtr{Cvoid},
+                                                                resultBnScaleDiff::ROCPtr{Cvoid},
+                                                                resultBnBiasDiff::ROCPtr{Cvoid},
                                                                 epsilon::Cdouble,
-                                                                savedMean::Ptr{Cvoid},
-                                                                savedInvVariance::Ptr{Cvoid})::miopenStatus_t)
+                                                                savedMean::ROCPtr{Cvoid},
+                                                                savedInvVariance::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenBatchNormBackwardActivation(handle, bn_mode, alphaDataDiff, betaDataDiff,
@@ -1556,22 +1559,22 @@ function miopenBatchNormBackwardActivation(handle, bn_mode, alphaDataDiff, betaD
                                                               alphaParamDiff::Ptr{Cvoid},
                                                               betaParamDiff::Ptr{Cvoid},
                                                               xDesc::miopenTensorDescriptor_t,
-                                                              x::Ptr{Cvoid},
+                                                              x::ROCPtr{Cvoid},
                                                               dyDesc::miopenTensorDescriptor_t,
-                                                              dy::Ptr{Cvoid},
+                                                              dy::ROCPtr{Cvoid},
                                                               dxDesc::miopenTensorDescriptor_t,
-                                                              dx::Ptr{Cvoid},
+                                                              dx::ROCPtr{Cvoid},
                                                               scaleDesc::miopenTensorDescriptor_t,
                                                               biasDesc::miopenTensorDescriptor_t,
                                                               savedMeanDesc::miopenTensorDescriptor_t,
                                                               savedVarianceDesc::miopenTensorDescriptor_t,
-                                                              bnScale::Ptr{Cvoid},
-                                                              bnBias::Ptr{Cvoid},
-                                                              resultBnScaleDiff::Ptr{Cvoid},
-                                                              resultBnBiasDiff::Ptr{Cvoid},
+                                                              bnScale::ROCPtr{Cvoid},
+                                                              bnBias::ROCPtr{Cvoid},
+                                                              resultBnScaleDiff::ROCPtr{Cvoid},
+                                                              resultBnBiasDiff::ROCPtr{Cvoid},
                                                               epsilon::Cdouble,
-                                                              savedMean::Ptr{Cvoid},
-                                                              savedInvVariance::Ptr{Cvoid},
+                                                              savedMean::ROCPtr{Cvoid},
+                                                              savedInvVariance::ROCPtr{Cvoid},
                                                               activDesc::miopenActivationDescriptor_t)::miopenStatus_t)
 end
 
@@ -1604,9 +1607,9 @@ function miopenActivationForward(handle, activDesc, alpha, xDesc, x, beta, yDesc
                                                     activDesc::miopenActivationDescriptor_t,
                                                     alpha::Ptr{Cvoid},
                                                     xDesc::miopenTensorDescriptor_t,
-                                                    x::Ptr{Cvoid}, beta::Ptr{Cvoid},
+                                                    x::ROCPtr{Cvoid}, beta::Ptr{Cvoid},
                                                     yDesc::miopenTensorDescriptor_t,
-                                                    y::Ptr{Cvoid})::miopenStatus_t)
+                                                    y::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenActivationBackward(handle, activDesc, alpha, yDesc, y, dyDesc, dy, xDesc, x,
@@ -1616,13 +1619,13 @@ function miopenActivationBackward(handle, activDesc, alpha, yDesc, y, dyDesc, dy
                                                      activDesc::miopenActivationDescriptor_t,
                                                      alpha::Ptr{Cvoid},
                                                      yDesc::miopenTensorDescriptor_t,
-                                                     y::Ptr{Cvoid},
+                                                     y::ROCPtr{Cvoid},
                                                      dyDesc::miopenTensorDescriptor_t,
-                                                     dy::Ptr{Cvoid},
+                                                     dy::ROCPtr{Cvoid},
                                                      xDesc::miopenTensorDescriptor_t,
-                                                     x::Ptr{Cvoid}, beta::Ptr{Cvoid},
+                                                     x::ROCPtr{Cvoid}, beta::Ptr{Cvoid},
                                                      dxDesc::miopenTensorDescriptor_t,
-                                                     dx::Ptr{Cvoid})::miopenStatus_t)
+                                                     dx::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenDestroyActivationDescriptor(activDesc)
@@ -1634,20 +1637,20 @@ function miopenSoftmaxForward(handle, alpha, xDesc, x, beta, yDesc, y)
     AMDGPU.prepare_state()
     @check @ccall(libMIOpen.miopenSoftmaxForward(handle::miopenHandle_t, alpha::Ptr{Cvoid},
                                                  xDesc::miopenTensorDescriptor_t,
-                                                 x::Ptr{Cvoid}, beta::Ptr{Cvoid},
+                                                 x::ROCPtr{Cvoid}, beta::Ptr{Cvoid},
                                                  yDesc::miopenTensorDescriptor_t,
-                                                 y::Ptr{Cvoid})::miopenStatus_t)
+                                                 y::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenSoftmaxBackward(handle, alpha, yDesc, y, dyDesc, dy, beta, dxDesc, dx)
     AMDGPU.prepare_state()
     @check @ccall(libMIOpen.miopenSoftmaxBackward(handle::miopenHandle_t, alpha::Ptr{Cvoid},
                                                   yDesc::miopenTensorDescriptor_t,
-                                                  y::Ptr{Cvoid},
+                                                  y::ROCPtr{Cvoid},
                                                   dyDesc::miopenTensorDescriptor_t,
-                                                  dy::Ptr{Cvoid}, beta::Ptr{Cvoid},
+                                                  dy::ROCPtr{Cvoid}, beta::Ptr{Cvoid},
                                                   dxDesc::miopenTensorDescriptor_t,
-                                                  dx::Ptr{Cvoid})::miopenStatus_t)
+                                                  dx::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenSoftmaxForward_V2(handle, alpha, xDesc, x, beta, yDesc, y, algorithm, mode)
@@ -1655,9 +1658,9 @@ function miopenSoftmaxForward_V2(handle, alpha, xDesc, x, beta, yDesc, y, algori
     @check @ccall(libMIOpen.miopenSoftmaxForward_V2(handle::miopenHandle_t,
                                                     alpha::Ptr{Cvoid},
                                                     xDesc::miopenTensorDescriptor_t,
-                                                    x::Ptr{Cvoid}, beta::Ptr{Cvoid},
+                                                    x::ROCPtr{Cvoid}, beta::Ptr{Cvoid},
                                                     yDesc::miopenTensorDescriptor_t,
-                                                    y::Ptr{Cvoid},
+                                                    y::ROCPtr{Cvoid},
                                                     algorithm::miopenSoftmaxAlgorithm_t,
                                                     mode::miopenSoftmaxMode_t)::miopenStatus_t)
 end
@@ -1668,11 +1671,11 @@ function miopenSoftmaxBackward_V2(handle, alpha, yDesc, y, dyDesc, dy, beta, dxD
     @check @ccall(libMIOpen.miopenSoftmaxBackward_V2(handle::miopenHandle_t,
                                                      alpha::Ptr{Cvoid},
                                                      yDesc::miopenTensorDescriptor_t,
-                                                     y::Ptr{Cvoid},
+                                                     y::ROCPtr{Cvoid},
                                                      dyDesc::miopenTensorDescriptor_t,
-                                                     dy::Ptr{Cvoid}, beta::Ptr{Cvoid},
+                                                     dy::ROCPtr{Cvoid}, beta::Ptr{Cvoid},
                                                      dxDesc::miopenTensorDescriptor_t,
-                                                     dx::Ptr{Cvoid},
+                                                     dx::ROCPtr{Cvoid},
                                                      algorithm::miopenSoftmaxAlgorithm_t,
                                                      mode::miopenSoftmaxMode_t)::miopenStatus_t)
 end
@@ -1813,7 +1816,7 @@ function miopenSetOpArgsConvForward(args, convOp, alpha, beta, w)
     @check @ccall(libMIOpen.miopenSetOpArgsConvForward(args::miopenOperatorArgs_t,
                                                        convOp::miopenFusionOpDescriptor_t,
                                                        alpha::Ptr{Cvoid}, beta::Ptr{Cvoid},
-                                                       w::Ptr{Cvoid})::miopenStatus_t)
+                                                       w::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenSetOpArgsActivForward(args, activFwdOp, alpha, beta, activAlpha, activBeta,
@@ -1833,7 +1836,7 @@ function miopenSetOpArgsActivBackward(args, activBwdOp, alpha, beta, y, reserved
     @check @ccall(libMIOpen.miopenSetOpArgsActivBackward(args::miopenOperatorArgs_t,
                                                          activBwdOp::miopenFusionOpDescriptor_t,
                                                          alpha::Ptr{Cvoid},
-                                                         beta::Ptr{Cvoid}, y::Ptr{Cvoid},
+                                                         beta::Ptr{Cvoid}, y::ROCPtr{Cvoid},
                                                          reserved::Ptr{Cvoid},
                                                          activAlpha::Cdouble,
                                                          activBeta::Cdouble,
@@ -1847,10 +1850,10 @@ function miopenSetOpArgsBatchNormInference(args, bnOp, alpha, beta, bnScale, bnB
                                                               bnOp::miopenFusionOpDescriptor_t,
                                                               alpha::Ptr{Cvoid},
                                                               beta::Ptr{Cvoid},
-                                                              bnScale::Ptr{Cvoid},
-                                                              bnBias::Ptr{Cvoid},
-                                                              estimatedMean::Ptr{Cvoid},
-                                                              estimatedVariance::Ptr{Cvoid},
+                                                              bnScale::ROCPtr{Cvoid},
+                                                              bnBias::ROCPtr{Cvoid},
+                                                              estimatedMean::ROCPtr{Cvoid},
+                                                              estimatedVariance::ROCPtr{Cvoid},
                                                               epsilon::Cdouble)::miopenStatus_t)
 end
 
@@ -1862,12 +1865,12 @@ function miopenSetOpArgsBatchNormForward(args, bnOp, alpha, beta, bnScale, bnBia
                                                             bnOp::miopenFusionOpDescriptor_t,
                                                             alpha::Ptr{Cvoid},
                                                             beta::Ptr{Cvoid},
-                                                            bnScale::Ptr{Cvoid},
-                                                            bnBias::Ptr{Cvoid},
-                                                            savedMean::Ptr{Cvoid},
-                                                            savedInvVariance::Ptr{Cvoid},
-                                                            runningMean::Ptr{Cvoid},
-                                                            runningVariance::Ptr{Cvoid},
+                                                            bnScale::ROCPtr{Cvoid},
+                                                            bnBias::ROCPtr{Cvoid},
+                                                            savedMean::ROCPtr{Cvoid},
+                                                            savedInvVariance::ROCPtr{Cvoid},
+                                                            runningMean::ROCPtr{Cvoid},
+                                                            runningVariance::ROCPtr{Cvoid},
                                                             expAvgFactor::Cdouble,
                                                             epsilon::Cdouble)::miopenStatus_t)
 end
@@ -1880,13 +1883,13 @@ function miopenSetOpArgsBatchNormBackward(args, bnOp, alpha, beta, x, bnScale, b
                                                              bnOp::miopenFusionOpDescriptor_t,
                                                              alpha::Ptr{Cvoid},
                                                              beta::Ptr{Cvoid},
-                                                             x::Ptr{Cvoid},
-                                                             bnScale::Ptr{Cvoid},
-                                                             bnBias::Ptr{Cvoid},
-                                                             resultBnScaleDiff::Ptr{Cvoid},
-                                                             resultBnBiasDiff::Ptr{Cvoid},
-                                                             savedMean::Ptr{Cvoid},
-                                                             savedInvVariance::Ptr{Cvoid})::miopenStatus_t)
+                                                             x::ROCPtr{Cvoid},
+                                                             bnScale::ROCPtr{Cvoid},
+                                                             bnBias::ROCPtr{Cvoid},
+                                                             resultBnScaleDiff::ROCPtr{Cvoid},
+                                                             resultBnBiasDiff::ROCPtr{Cvoid},
+                                                             savedMean::ROCPtr{Cvoid},
+                                                             savedInvVariance::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenSetOpArgsBiasForward(args, biasOp, alpha, beta, bias)
@@ -1894,7 +1897,7 @@ function miopenSetOpArgsBiasForward(args, biasOp, alpha, beta, bias)
     @check @ccall(libMIOpen.miopenSetOpArgsBiasForward(args::miopenOperatorArgs_t,
                                                        biasOp::miopenFusionOpDescriptor_t,
                                                        alpha::Ptr{Cvoid}, beta::Ptr{Cvoid},
-                                                       bias::Ptr{Cvoid})::miopenStatus_t)
+                                                       bias::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenExecuteFusionPlan(handle, fusePlanDesc, inputDesc, input, outputDesc, output,
@@ -1903,9 +1906,9 @@ function miopenExecuteFusionPlan(handle, fusePlanDesc, inputDesc, input, outputD
     @check @ccall(libMIOpen.miopenExecuteFusionPlan(handle::miopenHandle_t,
                                                     fusePlanDesc::miopenFusionPlanDescriptor_t,
                                                     inputDesc::miopenTensorDescriptor_t,
-                                                    input::Ptr{Cvoid},
+                                                    input::ROCPtr{Cvoid},
                                                     outputDesc::miopenTensorDescriptor_t,
-                                                    output::Ptr{Cvoid},
+                                                    output::ROCPtr{Cvoid},
                                                     args::miopenOperatorArgs_t)::miopenStatus_t)
 end
 
@@ -1915,11 +1918,11 @@ function miopenExecuteFusionPlan_v2(handle, fusePlanDesc, inputDesc, input, outp
     @check @ccall(libMIOpen.miopenExecuteFusionPlan_v2(handle::miopenHandle_t,
                                                        fusePlanDesc::miopenFusionPlanDescriptor_t,
                                                        inputDesc::miopenTensorDescriptor_t,
-                                                       input::Ptr{Cvoid},
+                                                       input::ROCPtr{Cvoid},
                                                        outputDesc::miopenTensorDescriptor_t,
-                                                       output::Ptr{Cvoid},
+                                                       output::ROCPtr{Cvoid},
                                                        args::miopenOperatorArgs_t,
-                                                       workspace::Ptr{Cvoid},
+                                                       workspace::ROCPtr{Cvoid},
                                                        workspaceSize::Csize_t)::miopenStatus_t)
 end
 
@@ -1931,21 +1934,21 @@ function miopenConvolutionBiasActivationForward(handle, alpha1, xDesc, x, wDesc,
     @check @ccall(libMIOpen.miopenConvolutionBiasActivationForward(handle::miopenHandle_t,
                                                                    alpha1::Ptr{Cvoid},
                                                                    xDesc::miopenTensorDescriptor_t,
-                                                                   x::Ptr{Cvoid},
+                                                                   x::ROCPtr{Cvoid},
                                                                    wDesc::miopenTensorDescriptor_t,
-                                                                   w::Ptr{Cvoid},
+                                                                   w::ROCPtr{Cvoid},
                                                                    convDesc::miopenConvolutionDescriptor_t,
                                                                    algo::miopenConvFwdAlgorithm_t,
-                                                                   workspace::Ptr{Cvoid},
+                                                                   workspace::ROCPtr{Cvoid},
                                                                    workspaceSizeInBytes::Csize_t,
                                                                    alpha2::Ptr{Cvoid},
                                                                    zDesc::miopenTensorDescriptor_t,
-                                                                   z::Ptr{Cvoid},
+                                                                   z::ROCPtr{Cvoid},
                                                                    biasDesc::miopenTensorDescriptor_t,
-                                                                   bias::Ptr{Cvoid},
+                                                                   bias::ROCPtr{Cvoid},
                                                                    activationDesc::miopenActivationDescriptor_t,
                                                                    yDesc::miopenTensorDescriptor_t,
-                                                                   y::Ptr{Cvoid})::miopenStatus_t)
+                                                                   y::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 @cenum miopenRNNMode_t::UInt32 begin
@@ -2183,9 +2186,9 @@ function miopenGetRNNLayerParam(handle, rnnDesc, layer, xDesc, wDesc, w, paramID
                                                    layer::Cint,
                                                    xDesc::miopenTensorDescriptor_t,
                                                    wDesc::miopenTensorDescriptor_t,
-                                                   w::Ptr{Cvoid}, paramID::Cint,
+                                                   w::ROCPtr{Cvoid}, paramID::Cint,
                                                    paramDesc::miopenTensorDescriptor_t,
-                                                   layerParam::Ptr{Cvoid})::miopenStatus_t)
+                                                   layerParam::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenGetRNNLayerBias(handle, rnnDesc, layer, xDesc, wDesc, w, biasID, biasDesc,
@@ -2196,9 +2199,9 @@ function miopenGetRNNLayerBias(handle, rnnDesc, layer, xDesc, wDesc, w, biasID, 
                                                   layer::Cint,
                                                   xDesc::miopenTensorDescriptor_t,
                                                   wDesc::miopenTensorDescriptor_t,
-                                                  w::Ptr{Cvoid}, biasID::Cint,
+                                                  w::ROCPtr{Cvoid}, biasID::Cint,
                                                   biasDesc::miopenTensorDescriptor_t,
-                                                  layerBias::Ptr{Cvoid})::miopenStatus_t)
+                                                  layerBias::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenGetRNNLayerParamOffset(rnnDesc, layer, xDesc, paramID, paramDesc,
@@ -2231,9 +2234,9 @@ function miopenSetRNNLayerParam(handle, rnnDesc, layer, xDesc, wDesc, w, paramID
                                                    layer::Cint,
                                                    xDesc::miopenTensorDescriptor_t,
                                                    wDesc::miopenTensorDescriptor_t,
-                                                   w::Ptr{Cvoid}, paramID::Cint,
+                                                   w::ROCPtr{Cvoid}, paramID::Cint,
                                                    paramDesc::miopenTensorDescriptor_t,
-                                                   layerParam::Ptr{Cvoid})::miopenStatus_t)
+                                                   layerParam::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenSetRNNLayerBias(handle, rnnDesc, layer, xDesc, wDesc, w, biasID, biasDesc,
@@ -2244,9 +2247,9 @@ function miopenSetRNNLayerBias(handle, rnnDesc, layer, xDesc, wDesc, w, biasID, 
                                                   layer::Cint,
                                                   xDesc::miopenTensorDescriptor_t,
                                                   wDesc::miopenTensorDescriptor_t,
-                                                  w::Ptr{Cvoid}, biasID::Cint,
+                                                  w::ROCPtr{Cvoid}, biasID::Cint,
                                                   biasDesc::miopenTensorDescriptor_t,
-                                                  layerBias::Ptr{Cvoid})::miopenStatus_t)
+                                                  layerBias::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenSetRNNPaddingMode(rnnDesc, paddingMode)
@@ -2269,16 +2272,17 @@ function miopenRNNForward(handle, rnnDesc, fwdMode, xDesc, x, hDesc, hx, hy, cDe
                                              rnnDesc::miopenRNNDescriptor_t,
                                              fwdMode::miopenRNNFWDMode_t,
                                              xDesc::miopenSeqTensorDescriptor_t,
-                                             x::Ptr{Cvoid}, hDesc::miopenTensorDescriptor_t,
-                                             hx::Ptr{Cvoid}, hy::Ptr{Cvoid},
+                                             x::ROCPtr{Cvoid},
+                                             hDesc::miopenTensorDescriptor_t,
+                                             hx::ROCPtr{Cvoid}, hy::ROCPtr{Cvoid},
                                              cDesc::miopenTensorDescriptor_t,
-                                             cx::Ptr{Cvoid}, cy::Ptr{Cvoid},
+                                             cx::ROCPtr{Cvoid}, cy::ROCPtr{Cvoid},
                                              yDesc::miopenSeqTensorDescriptor_t,
-                                             y::Ptr{Cvoid}, w::Ptr{Cvoid},
+                                             y::ROCPtr{Cvoid}, w::ROCPtr{Cvoid},
                                              weightSpaceSize::Csize_t,
-                                             workSpace::Ptr{Cvoid},
+                                             workSpace::ROCPtr{Cvoid},
                                              workSpaceNumBytes::Csize_t,
-                                             reserveSpace::Ptr{Cvoid},
+                                             reserveSpace::ROCPtr{Cvoid},
                                              reserveSpaceNumBytes::Csize_t)::miopenStatus_t)
 end
 
@@ -2289,19 +2293,19 @@ function miopenRNNBackwardSeqData(handle, rnnDesc, yDesc, y, dy, hDesc, hx, dhy,
     @check @ccall(libMIOpen.miopenRNNBackwardSeqData(handle::miopenHandle_t,
                                                      rnnDesc::miopenRNNDescriptor_t,
                                                      yDesc::miopenSeqTensorDescriptor_t,
-                                                     y::Ptr{Cvoid}, dy::Ptr{Cvoid},
+                                                     y::ROCPtr{Cvoid}, dy::ROCPtr{Cvoid},
                                                      hDesc::miopenTensorDescriptor_t,
-                                                     hx::Ptr{Cvoid}, dhy::Ptr{Cvoid},
-                                                     dhx::Ptr{Cvoid},
+                                                     hx::ROCPtr{Cvoid}, dhy::ROCPtr{Cvoid},
+                                                     dhx::ROCPtr{Cvoid},
                                                      cDesc::miopenTensorDescriptor_t,
-                                                     cx::Ptr{Cvoid}, dcy::Ptr{Cvoid},
-                                                     dcx::Ptr{Cvoid},
+                                                     cx::ROCPtr{Cvoid}, dcy::ROCPtr{Cvoid},
+                                                     dcx::ROCPtr{Cvoid},
                                                      xDesc::miopenSeqTensorDescriptor_t,
-                                                     dx::Ptr{Cvoid}, w::Ptr{Cvoid},
+                                                     dx::ROCPtr{Cvoid}, w::ROCPtr{Cvoid},
                                                      weightSpaceSize::Csize_t,
-                                                     workSpace::Ptr{Cvoid},
+                                                     workSpace::ROCPtr{Cvoid},
                                                      workSpaceNumBytes::Csize_t,
-                                                     reserveSpace::Ptr{Cvoid},
+                                                     reserveSpace::ROCPtr{Cvoid},
                                                      reserveSpaceNumBytes::Csize_t)::miopenStatus_t)
 end
 
@@ -2313,15 +2317,16 @@ function miopenRNNBackwardWeightsSeqTensor(handle, rnnDesc, xDesc, x, hDesc, hx,
     @check @ccall(libMIOpen.miopenRNNBackwardWeightsSeqTensor(handle::miopenHandle_t,
                                                               rnnDesc::miopenRNNDescriptor_t,
                                                               xDesc::miopenSeqTensorDescriptor_t,
-                                                              x::Ptr{Cvoid},
+                                                              x::ROCPtr{Cvoid},
                                                               hDesc::miopenTensorDescriptor_t,
-                                                              hx::Ptr{Cvoid},
+                                                              hx::ROCPtr{Cvoid},
                                                               yDesc::miopenSeqTensorDescriptor_t,
-                                                              y::Ptr{Cvoid}, dw::Ptr{Cvoid},
+                                                              y::ROCPtr{Cvoid},
+                                                              dw::ROCPtr{Cvoid},
                                                               weightSpaceSize::Csize_t,
-                                                              workSpace::Ptr{Cvoid},
+                                                              workSpace::ROCPtr{Cvoid},
                                                               workSpaceNumBytes::Csize_t,
-                                                              reserveSpace::Ptr{Cvoid},
+                                                              reserveSpace::ROCPtr{Cvoid},
                                                               reserveSpaceNumBytes::Csize_t)::miopenStatus_t)
 end
 
@@ -2334,21 +2339,22 @@ function miopenRNNForwardTraining(handle, rnnDesc, sequenceLen, xDesc, x, hxDesc
                                                      rnnDesc::miopenRNNDescriptor_t,
                                                      sequenceLen::Cint,
                                                      xDesc::Ptr{miopenTensorDescriptor_t},
-                                                     x::Ptr{Cvoid},
+                                                     x::ROCPtr{Cvoid},
                                                      hxDesc::miopenTensorDescriptor_t,
-                                                     hx::Ptr{Cvoid},
+                                                     hx::ROCPtr{Cvoid},
                                                      cxDesc::miopenTensorDescriptor_t,
-                                                     cx::Ptr{Cvoid},
+                                                     cx::ROCPtr{Cvoid},
                                                      wDesc::miopenTensorDescriptor_t,
-                                                     w::Ptr{Cvoid},
+                                                     w::ROCPtr{Cvoid},
                                                      yDesc::Ptr{miopenTensorDescriptor_t},
-                                                     y::Ptr{Cvoid},
+                                                     y::ROCPtr{Cvoid},
                                                      hyDesc::miopenTensorDescriptor_t,
-                                                     hy::Ptr{Cvoid},
+                                                     hy::ROCPtr{Cvoid},
                                                      cyDesc::miopenTensorDescriptor_t,
-                                                     cy::Ptr{Cvoid}, workSpace::Ptr{Cvoid},
+                                                     cy::ROCPtr{Cvoid},
+                                                     workSpace::ROCPtr{Cvoid},
                                                      workSpaceNumBytes::Csize_t,
-                                                     reserveSpace::Ptr{Cvoid},
+                                                     reserveSpace::ROCPtr{Cvoid},
                                                      reserveSpaceNumBytes::Csize_t)::miopenStatus_t)
 end
 
@@ -2361,27 +2367,28 @@ function miopenRNNBackwardData(handle, rnnDesc, sequenceLen, yDesc, y, dyDesc, d
                                                   rnnDesc::miopenRNNDescriptor_t,
                                                   sequenceLen::Cint,
                                                   yDesc::Ptr{miopenTensorDescriptor_t},
-                                                  y::Ptr{Cvoid},
+                                                  y::ROCPtr{Cvoid},
                                                   dyDesc::Ptr{miopenTensorDescriptor_t},
-                                                  dy::Ptr{Cvoid},
+                                                  dy::ROCPtr{Cvoid},
                                                   dhyDesc::miopenTensorDescriptor_t,
-                                                  dhy::Ptr{Cvoid},
+                                                  dhy::ROCPtr{Cvoid},
                                                   dcyDesc::miopenTensorDescriptor_t,
-                                                  dcy::Ptr{Cvoid},
+                                                  dcy::ROCPtr{Cvoid},
                                                   wDesc::miopenTensorDescriptor_t,
-                                                  w::Ptr{Cvoid},
+                                                  w::ROCPtr{Cvoid},
                                                   hxDesc::miopenTensorDescriptor_t,
-                                                  hx::Ptr{Cvoid},
+                                                  hx::ROCPtr{Cvoid},
                                                   cxDesc::miopenTensorDescriptor_t,
-                                                  cx::Ptr{Cvoid},
+                                                  cx::ROCPtr{Cvoid},
                                                   dxDesc::Ptr{miopenTensorDescriptor_t},
-                                                  dx::Ptr{Cvoid},
+                                                  dx::ROCPtr{Cvoid},
                                                   dhxDesc::miopenTensorDescriptor_t,
-                                                  dhx::Ptr{Cvoid},
+                                                  dhx::ROCPtr{Cvoid},
                                                   dcxDesc::miopenTensorDescriptor_t,
-                                                  dcx::Ptr{Cvoid}, workSpace::Ptr{Cvoid},
+                                                  dcx::ROCPtr{Cvoid},
+                                                  workSpace::ROCPtr{Cvoid},
                                                   workSpaceNumBytes::Csize_t,
-                                                  reserveSpace::Ptr{Cvoid},
+                                                  reserveSpace::ROCPtr{Cvoid},
                                                   reserveSpaceNumBytes::Csize_t)::miopenStatus_t)
 end
 
@@ -2393,15 +2400,16 @@ function miopenRNNBackwardWeights(handle, rnnDesc, sequenceLen, xDesc, x, hxDesc
                                                      rnnDesc::miopenRNNDescriptor_t,
                                                      sequenceLen::Cint,
                                                      xDesc::Ptr{miopenTensorDescriptor_t},
-                                                     x::Ptr{Cvoid},
+                                                     x::ROCPtr{Cvoid},
                                                      hxDesc::miopenTensorDescriptor_t,
-                                                     hx::Ptr{Cvoid},
+                                                     hx::ROCPtr{Cvoid},
                                                      yDesc::Ptr{miopenTensorDescriptor_t},
-                                                     y::Ptr{Cvoid},
+                                                     y::ROCPtr{Cvoid},
                                                      dwDesc::miopenTensorDescriptor_t,
-                                                     dw::Ptr{Cvoid}, workSpace::Ptr{Cvoid},
+                                                     dw::ROCPtr{Cvoid},
+                                                     workSpace::ROCPtr{Cvoid},
                                                      workSpaceNumBytes::Csize_t,
-                                                     reserveSpace::Ptr{Cvoid},
+                                                     reserveSpace::ROCPtr{Cvoid},
                                                      reserveSpaceNumBytes::Csize_t)::miopenStatus_t)
 end
 
@@ -2413,19 +2421,20 @@ function miopenRNNForwardInference(handle, rnnDesc, sequenceLen, xDesc, x, hxDes
                                                       rnnDesc::miopenRNNDescriptor_t,
                                                       sequenceLen::Cint,
                                                       xDesc::Ptr{miopenTensorDescriptor_t},
-                                                      x::Ptr{Cvoid},
+                                                      x::ROCPtr{Cvoid},
                                                       hxDesc::miopenTensorDescriptor_t,
-                                                      hx::Ptr{Cvoid},
+                                                      hx::ROCPtr{Cvoid},
                                                       cxDesc::miopenTensorDescriptor_t,
-                                                      cx::Ptr{Cvoid},
+                                                      cx::ROCPtr{Cvoid},
                                                       wDesc::miopenTensorDescriptor_t,
-                                                      w::Ptr{Cvoid},
+                                                      w::ROCPtr{Cvoid},
                                                       yDesc::Ptr{miopenTensorDescriptor_t},
-                                                      y::Ptr{Cvoid},
+                                                      y::ROCPtr{Cvoid},
                                                       hyDesc::miopenTensorDescriptor_t,
-                                                      hy::Ptr{Cvoid},
+                                                      hy::ROCPtr{Cvoid},
                                                       cyDesc::miopenTensorDescriptor_t,
-                                                      cy::Ptr{Cvoid}, workSpace::Ptr{Cvoid},
+                                                      cy::ROCPtr{Cvoid},
+                                                      workSpace::ROCPtr{Cvoid},
                                                       workSpaceNumBytes::Csize_t)::miopenStatus_t)
 end
 
@@ -2482,13 +2491,14 @@ function miopenCTCLoss(handle, probsDesc, probs, labels, labelLengths, inputLeng
     AMDGPU.prepare_state()
     @check @ccall(libMIOpen.miopenCTCLoss(handle::miopenHandle_t,
                                           probsDesc::miopenTensorDescriptor_t,
-                                          probs::Ptr{Cvoid}, labels::Ptr{Cint},
+                                          probs::ROCPtr{Cvoid}, labels::Ptr{Cint},
                                           labelLengths::Ptr{Cint}, inputLengths::Ptr{Cint},
-                                          losses::Ptr{Cvoid},
+                                          losses::ROCPtr{Cvoid},
                                           gradientsDesc::miopenTensorDescriptor_t,
-                                          gradients::Ptr{Cvoid}, algo::miopenCTCLossAlgo_t,
+                                          gradients::ROCPtr{Cvoid},
+                                          algo::miopenCTCLossAlgo_t,
                                           ctcLossDesc::miopenCTCLossDescriptor_t,
-                                          workSpace::Ptr{Cvoid},
+                                          workSpace::ROCPtr{Cvoid},
                                           workSpaceSize::Csize_t)::miopenStatus_t)
 end
 
@@ -2524,7 +2534,7 @@ function miopenGetDropoutDescriptor(dropoutDesc, handle, dropout, states, seed, 
     @check @ccall(libMIOpen.miopenGetDropoutDescriptor(dropoutDesc::miopenDropoutDescriptor_t,
                                                        handle::miopenHandle_t,
                                                        dropout::Ptr{Cfloat},
-                                                       states::Ptr{Ptr{Cvoid}},
+                                                       states::Ptr{ROCPtr{Cvoid}},
                                                        seed::Ptr{Culonglong},
                                                        use_mask::Ptr{Bool},
                                                        state_evo::Ptr{Bool},
@@ -2538,7 +2548,7 @@ function miopenRestoreDropoutDescriptor(dropoutDesc, handle, dropout, states,
     @check @ccall(libMIOpen.miopenRestoreDropoutDescriptor(dropoutDesc::miopenDropoutDescriptor_t,
                                                            handle::miopenHandle_t,
                                                            dropout::Cfloat,
-                                                           states::Ptr{Cvoid},
+                                                           states::ROCPtr{Cvoid},
                                                            stateSizeInBytes::Csize_t,
                                                            seed::Culonglong, use_mask::Bool,
                                                            state_evo::Bool,
@@ -2550,7 +2560,8 @@ function miopenSetDropoutDescriptor(dropoutDesc, handle, dropout, states, stateS
     AMDGPU.prepare_state()
     @check @ccall(libMIOpen.miopenSetDropoutDescriptor(dropoutDesc::miopenDropoutDescriptor_t,
                                                        handle::miopenHandle_t,
-                                                       dropout::Cfloat, states::Ptr{Cvoid},
+                                                       dropout::Cfloat,
+                                                       states::ROCPtr{Cvoid},
                                                        stateSizeInBytes::Csize_t,
                                                        seed::Culonglong, use_mask::Bool,
                                                        state_evo::Bool,
@@ -2564,9 +2575,10 @@ function miopenDropoutForward(handle, dropoutDesc, noise_shape, xDesc, x, yDesc,
                                                  dropoutDesc::miopenDropoutDescriptor_t,
                                                  noise_shape::miopenTensorDescriptor_t,
                                                  xDesc::miopenTensorDescriptor_t,
-                                                 x::Ptr{Cvoid},
+                                                 x::ROCPtr{Cvoid},
                                                  yDesc::miopenTensorDescriptor_t,
-                                                 y::Ptr{Cvoid}, reserveSpace::Ptr{Cvoid},
+                                                 y::ROCPtr{Cvoid},
+                                                 reserveSpace::ROCPtr{Cvoid},
                                                  reserveSpaceSizeInBytes::Csize_t)::miopenStatus_t)
 end
 
@@ -2577,9 +2589,10 @@ function miopenDropoutBackward(handle, dropoutDesc, noise_shape, dyDesc, dy, dxD
                                                   dropoutDesc::miopenDropoutDescriptor_t,
                                                   noise_shape::miopenTensorDescriptor_t,
                                                   dyDesc::miopenTensorDescriptor_t,
-                                                  dy::Ptr{Cvoid},
+                                                  dy::ROCPtr{Cvoid},
                                                   dxDesc::miopenTensorDescriptor_t,
-                                                  dx::Ptr{Cvoid}, reserveSpace::Ptr{Cvoid},
+                                                  dx::ROCPtr{Cvoid},
+                                                  reserveSpace::ROCPtr{Cvoid},
                                                   reserveSpaceSizeInBytes::Csize_t)::miopenStatus_t)
 end
 
@@ -2642,15 +2655,15 @@ function miopenReduceTensor(handle, reduceTensorDesc, indices, indicesSizeInByte
     AMDGPU.prepare_state()
     @check @ccall(libMIOpen.miopenReduceTensor(handle::miopenHandle_t,
                                                reduceTensorDesc::miopenReduceTensorDescriptor_t,
-                                               indices::Ptr{Cvoid},
+                                               indices::ROCPtr{Cvoid},
                                                indicesSizeInBytes::Csize_t,
-                                               workspace::Ptr{Cvoid},
+                                               workspace::ROCPtr{Cvoid},
                                                workspaceSizeInBytes::Csize_t,
                                                alpha::Ptr{Cvoid},
                                                aDesc::miopenTensorDescriptor_t,
-                                               A::Ptr{Cvoid}, beta::Ptr{Cvoid},
+                                               A::ROCPtr{Cvoid}, beta::Ptr{Cvoid},
                                                cDesc::miopenTensorDescriptor_t,
-                                               C::Ptr{Cvoid})::miopenStatus_t)
+                                               C::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 struct miopenProblem
@@ -2817,7 +2830,7 @@ end
 function miopenSetFindOptionPreallocatedWorkspace(options, buffer, size)
     AMDGPU.prepare_state()
     @check @ccall(libMIOpen.miopenSetFindOptionPreallocatedWorkspace(options::miopenFindOptions_t,
-                                                                     buffer::Ptr{Cvoid},
+                                                                     buffer::ROCPtr{Cvoid},
                                                                      size::Csize_t)::miopenStatus_t)
 end
 
@@ -2825,7 +2838,7 @@ function miopenSetFindOptionPreallocatedTensor(options, id, buffer)
     AMDGPU.prepare_state()
     @check @ccall(libMIOpen.miopenSetFindOptionPreallocatedTensor(options::miopenFindOptions_t,
                                                                   id::miopenTensorArgumentId_t,
-                                                                  buffer::Ptr{Cvoid})::miopenStatus_t)
+                                                                  buffer::ROCPtr{Cvoid})::miopenStatus_t)
 end
 
 function miopenSetFindOptionAttachBinaries(options, attach)
@@ -2861,7 +2874,7 @@ function miopenRunSolution(handle, solution, nInputs, tensors, workspace, worksp
     @check @ccall(libMIOpen.miopenRunSolution(handle::miopenHandle_t,
                                               solution::miopenSolution_t, nInputs::Csize_t,
                                               tensors::Ptr{miopenTensorArgument_t},
-                                              workspace::Ptr{Cvoid},
+                                              workspace::ROCPtr{Cvoid},
                                               workspaceSize::Csize_t)::miopenStatus_t)
 end
 

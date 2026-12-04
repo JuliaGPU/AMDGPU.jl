@@ -21,7 +21,7 @@ function create_output_context!(#= TODO mod::HIP.HIPModule =#)
         Base.unsafe_store!(ptr, holder.hc)
         return holder, buf
     end
-    return Mem.device_ptr(hc_buf)
+    return AMDGPU.kernel_pointer(Cvoid, hc_buf)
 end
 
 function create_printf_output_context!()
@@ -56,5 +56,5 @@ function create_printf_output_context!()
         Base.unsafe_store!(ptr, holder.hc)
         return holder, buf
     end
-    return Mem.device_ptr(hc_buf)
+    return AMDGPU.kernel_pointer(Cvoid, hc_buf)
 end

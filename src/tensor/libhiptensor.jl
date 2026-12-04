@@ -337,9 +337,10 @@ end
 @checked function hiptensorContract(handle, plan, alpha, A, B, beta, C, D, workspace,
                                     workspaceSize, stream)
     @ccall libhiptensor.hiptensorContract(handle::hiptensorHandle_t, plan::hiptensorPlan_t,
-                                          alpha::Ptr{Cvoid}, A::Ptr{Cvoid}, B::Ptr{Cvoid},
-                                          beta::Ptr{Cvoid}, C::Ptr{Cvoid}, D::Ptr{Cvoid},
-                                          workspace::Ptr{Cvoid}, workspaceSize::UInt64,
+                                          alpha::Ptr{Cvoid}, A::ROCPtr{Cvoid},
+                                          B::ROCPtr{Cvoid}, beta::Ptr{Cvoid},
+                                          C::ROCPtr{Cvoid}, D::ROCPtr{Cvoid},
+                                          workspace::ROCPtr{Cvoid}, workspaceSize::UInt64,
                                           stream::hipStream_t)::hiptensorStatus_t
 end
 
@@ -369,17 +370,18 @@ end
                                            workspace, workspaceSize, stream)
     @ccall libhiptensor.hiptensorContractTrinary(handle::hiptensorHandle_t,
                                                  plan::hiptensorPlan_t, alpha::Ptr{Cvoid},
-                                                 A::Ptr{Cvoid}, B::Ptr{Cvoid},
-                                                 C::Ptr{Cvoid}, beta::Ptr{Cvoid},
-                                                 D::Ptr{Cvoid}, E::Ptr{Cvoid},
-                                                 workspace::Ptr{Cvoid},
+                                                 A::ROCPtr{Cvoid}, B::ROCPtr{Cvoid},
+                                                 C::ROCPtr{Cvoid}, beta::Ptr{Cvoid},
+                                                 D::ROCPtr{Cvoid}, E::ROCPtr{Cvoid},
+                                                 workspace::ROCPtr{Cvoid},
                                                  workspaceSize::UInt64,
                                                  stream::hipStream_t)::hiptensorStatus_t
 end
 
 @checked function hiptensorPermute(handle, plan, alpha, A, B, stream)
     @ccall libhiptensor.hiptensorPermute(handle::hiptensorHandle_t, plan::hiptensorPlan_t,
-                                         alpha::Ptr{Cvoid}, A::Ptr{Cvoid}, B::Ptr{Cvoid},
+                                         alpha::Ptr{Cvoid}, A::ROCPtr{Cvoid},
+                                         B::ROCPtr{Cvoid},
                                          stream::hipStream_t)::hiptensorStatus_t
 end
 
@@ -404,9 +406,11 @@ end
                                                     stream)
     @ccall libhiptensor.hiptensorElementwiseBinaryExecute(handle::hiptensorHandle_t,
                                                           plan::hiptensorPlan_t,
-                                                          alpha::Ptr{Cvoid}, A::Ptr{Cvoid},
-                                                          gamma::Ptr{Cvoid}, C::Ptr{Cvoid},
-                                                          D::Ptr{Cvoid},
+                                                          alpha::Ptr{Cvoid},
+                                                          A::ROCPtr{Cvoid},
+                                                          gamma::Ptr{Cvoid},
+                                                          C::ROCPtr{Cvoid},
+                                                          D::ROCPtr{Cvoid},
                                                           stream::hipStream_t)::hiptensorStatus_t
 end
 
@@ -435,10 +439,13 @@ end
                                                      C, D, stream)
     @ccall libhiptensor.hiptensorElementwiseTrinaryExecute(handle::hiptensorHandle_t,
                                                            plan::hiptensorPlan_t,
-                                                           alpha::Ptr{Cvoid}, A::Ptr{Cvoid},
-                                                           beta::Ptr{Cvoid}, B::Ptr{Cvoid},
-                                                           gamma::Ptr{Cvoid}, C::Ptr{Cvoid},
-                                                           D::Ptr{Cvoid},
+                                                           alpha::Ptr{Cvoid},
+                                                           A::ROCPtr{Cvoid},
+                                                           beta::Ptr{Cvoid},
+                                                           B::ROCPtr{Cvoid},
+                                                           gamma::Ptr{Cvoid},
+                                                           C::ROCPtr{Cvoid},
+                                                           D::ROCPtr{Cvoid},
                                                            stream::hipStream_t)::hiptensorStatus_t
 end
 
@@ -461,8 +468,9 @@ end
 @checked function hiptensorReduce(handle, plan, alpha, A, beta, C, D, workspace,
                                   workspaceSize, stream)
     @ccall libhiptensor.hiptensorReduce(handle::hiptensorHandle_t, plan::hiptensorPlan_t,
-                                        alpha::Ptr{Cvoid}, A::Ptr{Cvoid}, beta::Ptr{Cvoid},
-                                        C::Ptr{Cvoid}, D::Ptr{Cvoid}, workspace::Ptr{Cvoid},
+                                        alpha::Ptr{Cvoid}, A::ROCPtr{Cvoid},
+                                        beta::Ptr{Cvoid}, C::ROCPtr{Cvoid},
+                                        D::ROCPtr{Cvoid}, workspace::ROCPtr{Cvoid},
                                         workspaceSize::UInt64,
                                         stream::hipStream_t)::hiptensorStatus_t
 end

@@ -100,8 +100,8 @@ end
 
 function rocfft_execute(plan, in_buffer, out_buffer, info)
     AMDGPU.prepare_state()
-    @check @ccall(librocfft.rocfft_execute(plan::rocfft_plan, in_buffer::Ptr{Ptr{Cvoid}},
-                                           out_buffer::Ptr{Ptr{Cvoid}},
+    @check @ccall(librocfft.rocfft_execute(plan::rocfft_plan, in_buffer::Ptr{ROCPtr{Cvoid}},
+                                           out_buffer::Ptr{ROCPtr{Cvoid}},
                                            info::rocfft_execution_info)::rocfft_status)
 end
 
@@ -245,7 +245,7 @@ end
 function rocfft_execution_info_set_work_buffer(info, work_buffer, size_in_bytes)
     AMDGPU.prepare_state()
     @check @ccall(librocfft.rocfft_execution_info_set_work_buffer(info::rocfft_execution_info,
-                                                                  work_buffer::Ptr{Cvoid},
+                                                                  work_buffer::ROCPtr{Cvoid},
                                                                   size_in_bytes::Csize_t)::rocfft_status)
 end
 

@@ -314,7 +314,7 @@ Base.sizeof(x::ROCArray) = Base.elsize(x) * length(x)
 # GPUArrays implements `Base.dataids` and `Base.mightalias` from where an array lives. Not
 # using `pointer(x)`, which takes ownership of the memory for the current stream.
 function GPUArrays.memory_location(x::ROCArray)
-    return (UInt(Mem.device_ptr(x.buf[].mem)), x.offset)
+    return (UInt(convert(ROCPtr{Cvoid}, x.buf[].mem)), x.offset)
 end
 
 Base.unaliascopy(x::ROCArray) = copy(x)
@@ -359,23 +359,25 @@ else
 typetagdata(a::Array, i=1) = ccall(:jl_array_typetagdata, Ptr{UInt8}, (Any,), a) + i - 1
 end
 
-# the address of the selector byte of element `i`, to use on the device (`Mem.HIPBuffer`)
-# or on the host (`Mem.HostBuffer`), see `pointer`
+# the address of the selector byte of element `i`, as a `ROCPtr` to use on the GPU
+# (`Mem.HIPBuffer`) or a `Ptr` to use on the CPU (`Mem.HostBuffer`), see `pointer`
 function typetagdata(a::ROCArray, i=1; type=Mem.HIPBuffer)
-    ptr = if type == Mem.HIPBuffer
-        convert(Ptr{UInt8}, a.buf[])
+    PT = if type == Mem.HIPBuffer
+        ROCPtr{UInt8}
     elseif type == Mem.HostBuffer
-        host_pointer(Ptr{UInt8}, a.buf[])
+        Ptr{UInt8}
     else
         throw_pointer_type(type)
     end
-    return ptr + a.maxsize + i - 1
+    return convert(PT, a.buf[]) + a.maxsize + i - 1
 end
 
 # `type` says where a pointer is going to be used, not what kind of memory backs the array:
 # an array in unified memory has a device pointer and a host pointer too (which are equal)
 @noinline throw_pointer_type(type) = throw(ArgumentError(
-    """invalid pointer type `$type`. The `type` keyword says where the pointer is used:        `Mem.HIPBuffer` for a pointer to use on the GPU, or `Mem.HostBuffer` for a pointer        to use on the CPU (only available for arrays in unified or host memory)."""))
+    """invalid pointer type `$type`. The `type` keyword says where the pointer is used: \
+       `Mem.HIPBuffer` for a `ROCPtr` to use on the GPU, or `Mem.HostBuffer` for a `Ptr` \
+       to use on the CPU (only available for arrays in unified or host memory)."""))
 
 ## pointers
 
@@ -384,37 +386,32 @@ end
 
 Get the native address of a `ROCArray`, optionally at a given location `index`.
 
-The `type` argument indicates where the pointer will be used: `type=Mem.HIPBuffer` (the
-default) gives a pointer for use on the GPU, e.g. by HIP library functions, and
-`type=Mem.HostBuffer` gives a pointer for use on the CPU, after waiting for the GPU to
-finish the operations that use the array. The latter is only possible for arrays that are
-backed by unified or host memory, and throws an `ArgumentError` otherwise.
+The `type` argument indicates what kind of pointer to return, either a GPU-accessible
+[`ROCPtr`](@ref) when passing `type=Mem.HIPBuffer` (the default), or a CPU-accessible `Ptr`
+when passing `type=Mem.HostBuffer`. Taking the latter waits for the GPU to finish the
+operations that use the array. It is only possible for arrays that are backed by unified
+or host memory, and throws an `ArgumentError` otherwise.
 
 !!! note
 
-    The `type` argument says where the pointer is used, which is separate from the type of
-    memory that backs the array. Arrays backed by `Mem.UnifiedBuffer` or `Mem.HostBuffer`
-    can be accessed from both the CPU and GPU, so both types are valid for them (for
-    unified memory they give the same address, for host memory different ones). That also
-    implies it is not valid to pass `type=Mem.UnifiedBuffer`, as this does not indicate
-    where the pointer is used.
+    The `type` argument indicates what kind of pointer to return, i.e., where the data will
+    be accessed from. This is separate from where the data is stored. Arrays backed by
+    `Mem.UnifiedBuffer` or `Mem.HostBuffer` can be accessed from both the CPU and GPU, so
+    both types are valid for them (for unified memory they give the same address, for host
+    memory they may differ). That also implies it is not valid to pass
+    `type=Mem.UnifiedBuffer`, as this does not indicate where the pointer will be accessed
+    from.
 """
 @inline function Base.pointer(x::StridedROCArray{T}, i::Integer=1; type=Mem.HIPBuffer) where T
-    ptr = if type == Mem.HIPBuffer
-        Base.unsafe_convert(Ptr{T}, x)
+    PT = if type == Mem.HIPBuffer
+        ROCPtr{T}
     elseif type == Mem.HostBuffer
-        host_pointer(x)
+        Ptr{T}
     else
         throw_pointer_type(type)
     end
-    return ptr + Base._memory_offset(x, i)
+    return Base.unsafe_convert(PT, x) + Base._memory_offset(x, i)
 end
-
-host_pointer(x::ROCArray{T}) where T = host_pointer(Ptr{T}, x.buf[]) + x.offset
-host_pointer(V::SubArray{T,N,P,<:Tuple{Vararg{Base.RangeIndex}}}) where {T,N,P<:ROCArray} =
-    host_pointer(parent(V)) + Base._memory_offset(parent(V), map(first, V.indices)...)
-host_pointer(V::StridedSubROCArray{T}) where T =
-    host_pointer(parent(V)) + (Base.first_index(V) - 1) * aligned_sizeof(T)
 
 ## indexing
 
@@ -561,14 +558,19 @@ function Base.copy(X::ROCArray)
 end
 
 """
+    unsafe_wrap(ROCArray, ptr::ROCPtr{T}, dims; own=false)
     unsafe_wrap(ROCArray, ptr::Ptr{T}, dims; own=false)
     unsafe_wrap(ROCArray, a::Array)
-    unsafe_wrap(ROCArray{T,N,B}, ptr::Ptr{T}, dims; own=false)
+    unsafe_wrap(ROCArray{T,N,B}, ptr, dims; own=false)
     unsafe_wrap(ROCArray{T,N,B}, a::Array)
 
-Wrap a `ROCArray` around existing memory, without copying it. `ptr` can point to device
-memory, to unified memory or to host memory; host memory that is not yet page-locked is
-registered with `hipHostRegister` for as long as the wrapper exists, which can be slow.
+Wrap a `ROCArray` around existing memory, without copying it.
+
+A [`ROCPtr`](@ref) is an address that the GPU can access: of device memory, of unified
+memory, or of page-locked host memory (as `hipHostGetDevicePointer` gives). A `Ptr` is an
+address that the CPU can access: of unified memory or of host memory. Host memory that is
+not yet page-locked is registered with `hipHostRegister` for as long as the wrapper exists,
+which can be slow.
 
 The memory type `B` of the wrapper is that of the memory (`Mem.HostBuffer` for host
 memory), and an `ArgumentError` is thrown if another one is asked for. The exception is
@@ -585,7 +587,7 @@ Device operations execute asynchronously, so synchronize (e.g., using
 `AMDGPU.synchronize()`) before accessing wrapped host memory on the host.
 """
 function Base.unsafe_wrap(
-    AT::Type{<:ROCArray}, ptr::Ptr{T}, dims::NTuple{N, <:Integer};
+    AT::Type{<:ROCArray}, ptr::Union{Ptr{T}, ROCPtr{T}}, dims::NTuple{N, <:Integer};
     own::Bool = false,
 ) where {T,N}
     return wrap_memory(ptr, dims, own, nothing, memory_type(AT))
@@ -597,22 +599,27 @@ supports_hmm(dev::HIPDevice) =
 
 # `owner` is kept alive for as long as the wrapper
 # `requested` is the memory type that was asked for, or `Any`
-function wrap_memory(ptr::Ptr{T}, dims::NTuple{N, <:Integer}, own::Bool,
+function wrap_memory(ptr::Union{Ptr{T}, ROCPtr{T}}, dims::NTuple{N, <:Integer}, own::Bool,
                      owner = nothing, requested = Any) where {T,N}
     check_eltype("unsafe_wrap(ROCArray, ...)", T)
     # the selector bytes of such arrays live past the data, outside of the wrapped memory
     Base.isbitsunion(T) && throw(ArgumentError(
         "unsafe_wrap(ROCArray, ...) does not support isbits-union element types like $T"))
 
-    attrs = Mem.pointer_attributes(Ptr{Cvoid}(ptr))
+    attrs = Mem.pointer_attributes(ptr)
     memtype = attrs.type
     B = if Mem.is_managed(attrs)
         Mem.UnifiedBuffer
     elseif memtype == HIP.hipMemoryTypeUnregistered
+        ptr isa ROCPtr && throw(ArgumentError(
+            "Could not identify the memory type; are you passing a valid GPU pointer to unsafe_wrap?"))
         Mem.HostBuffer
     elseif memtype == HIP.hipMemoryTypeHost
         Mem.HostBuffer
     elseif memtype == HIP.hipMemoryTypeDevice
+        ptr isa Ptr && throw(ArgumentError(
+            """cannot wrap a CPU pointer (`Ptr`) that points to device memory. \
+               Pass the address as a GPU pointer instead, e.g. `reinterpret(ROCPtr{$T}, ptr)`."""))
         Mem.HIPBuffer
     else
         error("Unsupported memory type `$memtype` for pointer.")
@@ -633,8 +640,13 @@ function wrap_memory(ptr::Ptr{T}, dims::NTuple{N, <:Integer}, own::Bool,
     if B == Mem.HostBuffer && sz == 0
         # registering an empty range is invalid
         buf = Mem.HostBuffer()
+    elseif B == Mem.HostBuffer
+        # the address of page-locked host memory on the device may differ from the one on
+        # the host, which is what identifies the memory
+        host_ptr = ptr isa Ptr ? Ptr{Cvoid}(ptr) : attrs.hostPointer
+        buf = Mem.HostBuffer(host_ptr, sz; own)
     else
-        buf = B(Ptr{Cvoid}(ptr), sz; own)
+        buf = B(ROCPtr{Cvoid}(UInt(ptr)), sz; own)
     end
     managed = Managed(buf)
     finalize_buffer = if buf isa Mem.HostBuffer && buf.ptr != C_NULL &&
@@ -748,11 +760,13 @@ function release_host_memory(managed::Managed{Mem.HostBuffer}, own::Bool)
     return
 end
 
-Base.unsafe_wrap(AT::Type{<:ROCArray}, ptr::Ptr, dim::Integer; own::Bool=false) =
+Base.unsafe_wrap(AT::Type{<:ROCArray}, ptr::Union{Ptr, ROCPtr}, dim::Integer; own::Bool=false) =
     unsafe_wrap(AT, ptr, (dim,); own)
 
 Base.unsafe_wrap(::Type{ROCArray{T}}, ptr::Ptr, dims::NTuple{N, <:Integer}; kwargs...) where {T, N} =
-    unsafe_wrap(ROCArray, Base.unsafe_convert(Ptr{T}, ptr), dims; kwargs...)
+    unsafe_wrap(ROCArray, convert(Ptr{T}, ptr), dims; kwargs...)
+Base.unsafe_wrap(::Type{ROCArray{T}}, ptr::ROCPtr, dims::NTuple{N, <:Integer}; kwargs...) where {T, N} =
+    unsafe_wrap(ROCArray, convert(ROCPtr{T}, ptr), dims; kwargs...)
 
 # array input: keep the array alive for as long as the wrapper
 Base.unsafe_wrap(::Union{Type{ROCArray}, Type{ROCArray{T}}, Type{ROCArray{T, N}}},
@@ -763,10 +777,11 @@ Base.unsafe_wrap(::Type{ROCArray{T, N, B}}, a::Array{T, N}) where {T, N, B} =
 
 """
     unsafe_wrap(Array, a::ROCArray)
+    unsafe_wrap(Array, ptr::ROCPtr{T}, dims; own=false)
 
-Wrap an `Array` around the memory of a `ROCArray`, without copying it. This is only
-possible for arrays backed by unified or host memory, i.e., with memory type
-`Mem.UnifiedBuffer` or `Mem.HostBuffer`.
+Wrap an `Array` around the memory of a `ROCArray`, or around the memory at the GPU pointer
+`ptr`, without copying it. This is only possible for unified or host memory, i.e., for
+arrays with memory type `Mem.UnifiedBuffer` or `Mem.HostBuffer`.
 
 !!! warning
 
@@ -789,6 +804,26 @@ end
 Base.unsafe_wrap(::Union{Type{Array}, Type{Array{T}}, Type{Array{T, N}}},
                  a::ROCArray{T, N}) where {T, N} =
     throw(ArgumentError("Can only create a CPU array object from a unified or host ROCArray"))
+
+# pointer to unified or host memory to Array
+function Base.unsafe_wrap(
+    ::Union{Type{Array}, Type{Array{T}}, Type{Array{T, N}}},
+    p::ROCPtr{T}, dims::NTuple{N, Int}; own::Bool = false,
+) where {T, N}
+    attrs = Mem.pointer_attributes(p)
+    host_ptr = if Mem.is_managed(attrs)
+        reinterpret(Ptr{T}, p)
+    elseif attrs.type == HIP.hipMemoryTypeHost
+        # may differ from the address on the device
+        convert(Ptr{T}, attrs.hostPointer)
+    else
+        throw(ArgumentError("Can only create a CPU array object from a pointer to unified or host memory"))
+    end
+    return unsafe_wrap(Array{T, N}, host_ptr, dims; own)
+end
+Base.unsafe_wrap(AT::Union{Type{Array}, Type{Array{T}}, Type{Array{T, 1}}},
+                 p::ROCPtr{T}, dim::Int; own::Bool = false) where {T} =
+    unsafe_wrap(AT, p, (dim,); own)
 
 ## interop with CPU arrays
 
@@ -881,8 +916,28 @@ roc([1.0, 2.0]; unified=true)  # backed by unified memory
     adapt(Float32Adaptor{memory}(), xs)
 end
 
+# defer the conversion to Managed, where we handle memory consistency
 Base.unsafe_convert(typ::Type{Ptr{T}}, x::ROCArray{T}) where T =
     convert(typ, x.buf[]) + x.offset
+Base.unsafe_convert(typ::Type{ROCPtr{T}}, x::ROCArray{T}) where T =
+    convert(typ, x.buf[]) + x.offset
+
+## views
+
+# pointer conversions
+function Base.unsafe_convert(::Type{ROCPtr{T}}, V::SubArray{T,N,P,<:Tuple{Vararg{Base.RangeIndex}}}) where {T,N,P}
+    return Base.unsafe_convert(ROCPtr{T}, parent(V)) +
+           Base._memory_offset(V.parent, map(first, V.indices)...)
+end
+function Base.unsafe_convert(::Type{ROCPtr{T}}, V::SubArray{T,N,P,<:Tuple{Vararg{Union{Base.RangeIndex,Base.ReshapedUnitRange}}}}) where {T,N,P}
+    return Base.unsafe_convert(ROCPtr{T}, parent(V)) +
+           (Base.first_index(V)-1)*aligned_sizeof(T)
+end
+
+## PermutedDimsArray
+
+Base.unsafe_convert(::Type{ROCPtr{T}}, A::PermutedDimsArray) where {T} =
+    Base.unsafe_convert(ROCPtr{T}, parent(A))
 
 # some nice utilities
 
@@ -912,13 +967,12 @@ function Base.resize!(A::ROCVector{T, B}, n::Integer) where {T, B}
     bufsize = Base.isbitsunion(T) ? maxsize + n : maxsize
     managed = pool_alloc(B, bufsize)
 
-    # copy the existing elements, and their selector bytes.
-    # `convert(Ptr, managed)` gives the device-visible pointer for host memory
+    # copy the existing elements, and their selector bytes
     m = min(length(A), n)
     if m > 0
-        Mem.memcpy!(convert(Ptr{T}, managed), pointer(A), m * aligned_sizeof(T); stream=stream())
+        Mem.memcpy!(convert(ROCPtr{T}, managed), pointer(A), m * aligned_sizeof(T); stream=stream())
         if Base.isbitsunion(T)
-            Mem.memcpy!(convert(Ptr{UInt8}, managed) + maxsize, typetagdata(A), m; stream=stream())
+            Mem.memcpy!(convert(ROCPtr{UInt8}, managed) + maxsize, typetagdata(A), m; stream=stream())
         end
     end
     unsafe_free!(A)
@@ -938,18 +992,15 @@ device_maxsize(a::ROCArray) = a.maxsize - a.offset
 function Base.convert(
     ::Type{ROCDeviceArray{T, N, AS.Global}}, a::ROCArray{T, N},
 ) where {T, N}
-    buf = convert(Mem.AbstractAMDBuffer, a.buf[])
-    ptr = convert(Ptr{T}, Mem.device_ptr(buf))
-    llvm_ptr = AMDGPU.LLVMPtr{T,AS.Global}(ptr + a.offset)
+    llvm_ptr = reinterpret(AMDGPU.LLVMPtr{T,AS.Global}, pointer(a))
     ROCDeviceArray{T, N, AS.Global}(a.dims, llvm_ptr, device_maxsize(a))
 end
 
 function Adapt.adapt_storage(to::Runtime.Adaptor, x::ROCArray{T,N}) where {T,N}
     managed = x.buf[]
     to.stream === nothing || take_ownership_fast!(managed, to.stream)
-    buf = managed.mem
-    ptr = convert(Ptr{T}, Mem.device_ptr(buf))
-    llvm_ptr = AMDGPU.LLVMPtr{T,AS.Global}(ptr + x.offset)
+    ptr = convert(ROCPtr{T}, managed.mem) + x.offset
+    llvm_ptr = reinterpret(AMDGPU.LLVMPtr{T,AS.Global}, ptr)
     return ROCDeviceArray{T, N, AS.Global}(x.dims, llvm_ptr, device_maxsize(x))
 end
 

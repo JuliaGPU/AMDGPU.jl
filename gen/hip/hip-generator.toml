@@ -4,6 +4,8 @@ output_file_path = "../src/hip/libhip.jl"
 output_ignorelist = [
     "__HOST_DEVICE__",
     "HIP_DEPRECATED_MSG",
+    # defined as `ROCPtr{Cvoid}` in `src/hip/HIP.jl`
+    "hipDeviceptr_t",
 ]
 
 [codegen]
@@ -21,3 +23,164 @@ always_NUL_terminated_string = true
 
 [api.hipModuleLaunchCooperativeKernel.argtypes]
 10 = "Ref"
+
+# pointers to GPU memory, or to either GPU or CPU memory
+
+[api.hipIpcGetMemHandle.argtypes]
+2 = "ROCPtr"
+
+[api.hipIpcOpenMemHandle.argtypes]
+1 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.hipIpcCloseMemHandle.argtypes]
+1 = "ROCPtr"
+
+[api.hipStreamWaitValue32.argtypes]
+2 = "ROCPtr"
+
+[api.hipStreamWaitValue64.argtypes]
+2 = "ROCPtr"
+
+[api.hipStreamWriteValue32.argtypes]
+2 = "ROCPtr"
+
+[api.hipStreamWriteValue64.argtypes]
+2 = "ROCPtr"
+
+[api.hipPointerGetAttributes.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.hipMalloc.argtypes]
+1 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.hipExtMallocWithFlags.argtypes]
+1 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.hipMallocManaged.argtypes]
+1 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.hipMemPrefetchAsync.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemPrefetchAsync_v2.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemDiscardBatchAsync.argtypes]
+1 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.hipMemDiscardAndPrefetchBatchAsync.argtypes]
+1 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.hipMemAdvise_v2.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemAdvise.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemRangeGetAttribute.argtypes]
+4 = "ROCPtr"
+
+[api.hipMemRangeGetAttributes.argtypes]
+5 = "ROCPtr"
+
+[api.hipMallocAsync.argtypes]
+1 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.hipFreeAsync.argtypes]
+1 = "ROCPtr"
+
+[api.hipMallocFromPoolAsync.argtypes]
+1 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.hipHostGetDevicePointer.argtypes]
+1 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.hipMallocPitch.argtypes]
+1 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.hipFree.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemcpy.argtypes]
+1 = "PtrOrROCPtr"
+2 = "PtrOrROCPtr"
+
+[api.hipMemcpyWithStream.argtypes]
+1 = "PtrOrROCPtr"
+2 = "PtrOrROCPtr"
+
+[api.hipMemcpyAsync.argtypes]
+1 = "PtrOrROCPtr"
+2 = "PtrOrROCPtr"
+
+[api.hipMemset.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemsetAsync.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemset2D.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemset2DAsync.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemPtrGetInfo.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemcpy2D.argtypes]
+1 = "PtrOrROCPtr"
+3 = "PtrOrROCPtr"
+
+[api.hipMemcpy2DAsync.argtypes]
+1 = "PtrOrROCPtr"
+3 = "PtrOrROCPtr"
+
+[api.hipMemcpyPeer.argtypes]
+1 = "PtrOrROCPtr"
+3 = "PtrOrROCPtr"
+
+[api.hipMemcpyPeerAsync.argtypes]
+1 = "PtrOrROCPtr"
+3 = "PtrOrROCPtr"
+
+[api.hipLibraryGetGlobal.argtypes]
+1 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.hipLibraryGetManaged.argtypes]
+1 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.hipGraphAddMemcpyNode1D.argtypes]
+5 = "PtrOrROCPtr"
+6 = "PtrOrROCPtr"
+
+[api.hipGraphAddMemFreeNode.argtypes]
+5 = "ROCPtr"
+
+[api.hipMemcpy_spt.argtypes]
+1 = "PtrOrROCPtr"
+2 = "PtrOrROCPtr"
+
+[api.hipMemcpy2D_spt.argtypes]
+1 = "PtrOrROCPtr"
+3 = "PtrOrROCPtr"
+
+[api.hipMemset_spt.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemsetAsync_spt.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemset2D_spt.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemset2DAsync_spt.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemcpyAsync_spt.argtypes]
+1 = "PtrOrROCPtr"
+2 = "PtrOrROCPtr"
+
+[api.hipMemcpy2DAsync_spt.argtypes]
+1 = "PtrOrROCPtr"
+3 = "PtrOrROCPtr"

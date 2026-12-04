@@ -507,11 +507,11 @@ for (fname, elty, relty) in ((:rocsolver_sgesvd, :Float32, :Float32),
             elseif jobu === 'S'
                 ROCMatrix{$elty}(undef, m, k)
             elseif jobu === 'N' || jobu === 'O'
-                C_NULL
+                ROC_NULL
             else
                 error("jobu must be one of 'A', 'S', 'O', or 'N'")
             end
-            ldu = U == C_NULL ? 1 : max(1, stride(U, 2))
+            ldu = U == ROC_NULL ? 1 : max(1, stride(U, 2))
 
             S = ROCVector{$relty}(undef, k)
 
@@ -520,11 +520,11 @@ for (fname, elty, relty) in ((:rocsolver_sgesvd, :Float32, :Float32),
             elseif jobvt === 'S'
                 ROCMatrix{$elty}(undef, k, n)
             elseif jobvt === 'N' || jobvt === 'O'
-                C_NULL
+                ROC_NULL
             else
                 error("jobvt must be one of 'A', 'S', 'O', or 'N'")
             end
-            ldvt = Vt == C_NULL ? 1 : max(1, stride(Vt, 2))
+            ldvt = Vt == ROC_NULL ? 1 : max(1, stride(Vt, 2))
 
             E = ROCVector{$relty}(undef, k-1)
             devinfo = ROCArray{Cint}(undef, 1)
@@ -544,7 +544,7 @@ end
 Singular value decomposition of `A` by bidiagonalization and QR iteration
 (`rocsolver_Xgesvd`), destroying `A`. `jobu` and `jobvt` are LAPACK's: all (`'A'`), the
 first `min(m, n)` (`'S'`), overwriting `A` (`'O'`) or no (`'N'`) singular vectors; a factor
-that is not returned separately is `C_NULL`.
+that is not returned separately is `ROC_NULL`.
 
 Throws a `LAPACKException` when the iteration did not converge; `check = false` skips
 reading the status (no synchronization, failures unreported), see [`check_info`](@ref).
@@ -651,11 +651,11 @@ for (fname, matrix_elty, vector_elty) in (
             elseif jobu === 'S'
                 ROCMatrix{$matrix_elty}(undef, m, k)
             elseif jobu === 'N'
-                C_NULL
+                ROC_NULL
             else
                 error("jobu must be one of 'A', 'S', or 'N'")
             end
-            ldu = U == C_NULL ? 1 : max(1, stride(U, 2))
+            ldu = U == ROC_NULL ? 1 : max(1, stride(U, 2))
 
             S = ROCVector{$vector_elty}(undef, k)
 
@@ -667,11 +667,11 @@ for (fname, matrix_elty, vector_elty) in (
             elseif jobvt === 'S'
                 ROCMatrix{$matrix_elty}(undef, k, n)
             elseif jobvt === 'N'
-                C_NULL
+                ROC_NULL
             else
                 error("jobvt must be one of 'A', 'S', or 'N'")
             end
-            ldvt = Vt == C_NULL ? 1 : max(1, stride(Vt, 2))
+            ldvt = Vt == ROC_NULL ? 1 : max(1, stride(Vt, 2))
 
             dev_residual = ROCVector{$vector_elty}(undef, 1)
             dev_n_sweeps = ROCVector{Cint}(undef, 1)
@@ -716,7 +716,7 @@ end
 
 Singular value decomposition of `A` by rocSOLVER's Jacobi method (`rocsolver_Xgesvdj`),
 destroying `A`. `jobu` and `jobvt` select all (`'A'`), the first `min(m, n)` (`'S'`) or no
-(`'N'`, returned as `C_NULL`) singular vectors; `Vt` holds the adjoint of the right
+(`'N'`, returned as `ROC_NULL`) singular vectors; `Vt` holds the adjoint of the right
 singular vectors, as for `gesvd!`. The iteration stops when the off-diagonal part of the
 implicit `A'A` is below `abstol` relative to its norm (`abstol ≤ 0`: machine precision) or
 after `max_sweeps` sweeps; `residual` and `n_sweeps` report where it stopped.

@@ -20,3 +20,440 @@ output_ignorelist = [
 
 [codegen]
 use_ccall_macro = true
+
+# The pointer types of arguments that are not a plain `Ptr`, see `gen/argtypes.jl`.
+
+[api.miopenOpTensor.argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+11 = "ROCPtr"
+
+[api.miopenSetTensor.argtypes]
+3 = "ROCPtr"
+
+[api.miopenScaleTensor.argtypes]
+3 = "ROCPtr"
+
+[api.miopenTransformTensor.argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+
+[api.miopenConvolutionForwardImmediate.argtypes]
+3 = "ROCPtr"
+5 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api.miopenConvolutionBackwardDataImmediate.argtypes]
+3 = "ROCPtr"
+5 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api.miopenConvolutionBackwardWeightsImmediate.argtypes]
+3 = "ROCPtr"
+5 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api.miopenFindConvolutionForwardAlgorithm.argtypes]
+3 = "ROCPtr"
+5 = "ROCPtr"
+8 = "ROCPtr"
+12 = "ROCPtr"
+
+[api.miopenConvolutionForward.argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+
+[api.miopenConvolutionForwardBias.argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+
+[api.miopenFindConvolutionBackwardDataAlgorithm.argtypes]
+3 = "ROCPtr"
+5 = "ROCPtr"
+8 = "ROCPtr"
+12 = "ROCPtr"
+
+[api.miopenConvolutionBackwardData.argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+
+[api.miopenFindConvolutionBackwardWeightsAlgorithm.argtypes]
+3 = "ROCPtr"
+5 = "ROCPtr"
+8 = "ROCPtr"
+12 = "ROCPtr"
+
+[api.miopenConvolutionBackwardWeights.argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+
+[api.miopenConvolutionBackwardBias.argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+
+[api.miopenPoolingForward.argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+
+[api.miopenPoolingBackward.argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+
+[api.miopenLRNForward.argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+
+[api.miopenLRNBackward.argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+
+[api.miopenBatchNormalizationForwardTraining.argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+17 = "ROCPtr"
+
+[api.miopenBatchNormalizationForwardTraining_V2.argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+17 = "ROCPtr"
+19 = "ROCPtr"
+20 = "ROCPtr"
+
+[api.miopenBatchNormalizationForwardTraining_V3.argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+17 = "ROCPtr"
+18 = "ROCPtr"
+19 = "ROCPtr"
+21 = "ROCPtr"
+22 = "ROCPtr"
+
+[api.miopenBatchNormForwardTrainingActivation.argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+17 = "ROCPtr"
+19 = "ROCPtr"
+20 = "ROCPtr"
+
+[api.miopenBatchNormForwardTrainingActivation_V2.argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+17 = "ROCPtr"
+18 = "ROCPtr"
+19 = "ROCPtr"
+21 = "ROCPtr"
+22 = "ROCPtr"
+
+[api.miopenBatchNormalizationForwardInference.argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+
+[api.miopenBatchNormalizationForwardInference_V2.argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+15 = "ROCPtr"
+16 = "ROCPtr"
+
+[api.miopenBatchNormalizationForwardInferenceInvVariance.argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+15 = "ROCPtr"
+16 = "ROCPtr"
+
+[api.miopenBatchNormForwardInferenceActivationInvVariance.argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+15 = "ROCPtr"
+16 = "ROCPtr"
+
+[api.miopenBatchNormForwardInferenceActivation.argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+15 = "ROCPtr"
+16 = "ROCPtr"
+
+[api.miopenBatchNormalizationBackward.argtypes]
+8 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+14 = "ROCPtr"
+15 = "ROCPtr"
+16 = "ROCPtr"
+18 = "ROCPtr"
+19 = "ROCPtr"
+
+[api.miopenBatchNormalizationBackward_V2.argtypes]
+8 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+17 = "ROCPtr"
+18 = "ROCPtr"
+19 = "ROCPtr"
+21 = "ROCPtr"
+22 = "ROCPtr"
+
+[api.miopenBatchNormBackwardActivation.argtypes]
+8 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+17 = "ROCPtr"
+18 = "ROCPtr"
+19 = "ROCPtr"
+20 = "ROCPtr"
+22 = "ROCPtr"
+23 = "ROCPtr"
+
+[api.miopenActivationForward.argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+
+[api.miopenActivationBackward.argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+12 = "ROCPtr"
+
+[api.miopenSoftmaxForward.argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+
+[api.miopenSoftmaxBackward.argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+9 = "ROCPtr"
+
+[api.miopenSoftmaxForward_V2.argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+
+[api.miopenSoftmaxBackward_V2.argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+9 = "ROCPtr"
+
+[api.miopenSetOpArgsConvForward.argtypes]
+5 = "ROCPtr"
+
+[api.miopenSetOpArgsActivBackward.argtypes]
+5 = "ROCPtr"
+
+[api.miopenSetOpArgsBatchNormInference.argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+
+[api.miopenSetOpArgsBatchNormForward.argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api.miopenSetOpArgsBatchNormBackward.argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+
+[api.miopenSetOpArgsBiasForward.argtypes]
+5 = "ROCPtr"
+
+[api.miopenExecuteFusionPlan.argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api.miopenExecuteFusionPlan_v2.argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+
+[api.miopenConvolutionBiasActivationForward.argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+9 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+18 = "ROCPtr"
+
+[api.miopenGetRNNLayerParam.argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+
+[api.miopenGetRNNLayerBias.argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+
+[api.miopenSetRNNLayerParam.argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+
+[api.miopenSetRNNLayerBias.argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+
+[api.miopenRNNForward.argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+18 = "ROCPtr"
+
+[api.miopenRNNBackwardSeqData.argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+16 = "ROCPtr"
+18 = "ROCPtr"
+20 = "ROCPtr"
+
+[api.miopenRNNBackwardWeightsSeqTensor.argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+13 = "ROCPtr"
+
+[api.miopenRNNForwardTraining.argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+17 = "ROCPtr"
+18 = "ROCPtr"
+20 = "ROCPtr"
+
+[api.miopenRNNBackwardData.argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+17 = "ROCPtr"
+19 = "ROCPtr"
+21 = "ROCPtr"
+23 = "ROCPtr"
+24 = "ROCPtr"
+26 = "ROCPtr"
+
+[api.miopenRNNBackwardWeights.argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+14 = "ROCPtr"
+
+[api.miopenRNNForwardInference.argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+17 = "ROCPtr"
+18 = "ROCPtr"
+
+[api.miopenCTCLoss.argtypes]
+3 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+12 = "ROCPtr"
+
+[api.miopenGetDropoutDescriptor.argtypes]
+4 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.miopenRestoreDropoutDescriptor.argtypes]
+4 = "ROCPtr"
+
+[api.miopenSetDropoutDescriptor.argtypes]
+4 = "ROCPtr"
+
+[api.miopenDropoutForward.argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+
+[api.miopenDropoutBackward.argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+
+[api.miopenReduceTensor.argtypes]
+3 = "ROCPtr"
+5 = "ROCPtr"
+9 = "ROCPtr"
+12 = "ROCPtr"
+
+[api.miopenSetFindOptionPreallocatedWorkspace.argtypes]
+2 = "ROCPtr"
+
+[api.miopenSetFindOptionPreallocatedTensor.argtypes]
+3 = "ROCPtr"
+
+[api.miopenRunSolution.argtypes]
+5 = "ROCPtr"

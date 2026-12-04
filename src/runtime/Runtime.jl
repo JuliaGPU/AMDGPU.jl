@@ -31,6 +31,7 @@ module Mem
 
     import AMDGPU
     import AMDGPU: HIP, Runtime
+    import AMDGPU: ROCPtr, ROC_NULL, PtrOrROCPtr
     import .HIP: HIPDevice, HIPContext
     import .Runtime: ROCDim, ROCDim3
 

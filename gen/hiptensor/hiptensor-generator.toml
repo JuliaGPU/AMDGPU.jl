@@ -11,3 +11,41 @@ print_using_CEnum = false
 
 [codegen]
 use_ccall_macro = true
+
+# The pointer types of arguments that are not a plain `Ptr`, see `gen/argtypes.jl`.
+
+[api.hiptensorContract.argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api.hiptensorContractTrinary.argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api.hiptensorPermute.argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+
+[api.hiptensorElementwiseBinaryExecute.argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+
+[api.hiptensorElementwiseTrinaryExecute.argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api.hiptensorReduce.argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"

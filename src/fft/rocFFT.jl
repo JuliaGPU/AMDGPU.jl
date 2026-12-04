@@ -15,6 +15,7 @@ import AbstractFFTs: fft, bfft, ifft, rfft, Plan, ScaledPlan
 import ..AMDGPU
 import .AMDGPU: ROCArray, ROCVector, HandleCache, HIP, unsafe_free!, check, @check
 import AMDGPU: librocfft
+import .AMDGPU: ROCPtr, ROC_NULL, PtrOrROCPtr
 import .HIP: hipStream_t, HIPContext, HIPStream
 
 include("librocfft.jl")

@@ -48,28 +48,37 @@ function pool_create(dev::HIPDevice)
     end
 end
 
+# a chunk of memory allocated using the HIP APIs. this memory can reside on the host or on
+# the GPU. depending on that, the buffer may be `convert`ed to a Ptr or a ROCPtr.
+
+Base.convert(T::Type{<:Union{Ptr,ROCPtr}}, buf::AbstractAMDBuffer) =
+    throw(ArgumentError("Illegal conversion of a $(typeof(buf)) to a $T"))
+
 # ccall integration
-Base.unsafe_convert(::Type{Ptr{T}}, buf::AbstractAMDBuffer) where {T} = convert(Ptr{T}, buf)
+#
+# taking the pointer of a buffer means returning the underlying pointer,
+# and not the pointer of the buffer object itself.
+Base.unsafe_convert(T::Type{<:Union{Ptr,ROCPtr}}, buf::AbstractAMDBuffer) = convert(T, buf)
 
 struct HIPBuffer <: AbstractAMDBuffer
     device::HIPDevice # TODO not used?
     ctx::HIPContext
-    ptr::Ptr{Cvoid}
+    ptr::ROCPtr{Cvoid}
     bytesize::Int
     own::Bool
 end
 
 function HIPBuffer(bytesize; stream::HIP.HIPStream)
     dev, ctx = stream.device, stream.ctx
-    bytesize == 0 && return HIPBuffer(dev, ctx, C_NULL, 0, true)
+    bytesize == 0 && return HIPBuffer(dev, ctx, ROC_NULL, 0, true)
 
     pool = pool_create(dev)
 
-    ptr_ref = Ref{Ptr{Cvoid}}()
+    ptr_ref = Ref{ROCPtr{Cvoid}}()
     ptr = alloc_or_retry!(isnothing; stream) do
         try
             HIP.hipMallocFromPoolAsync(ptr_ref, bytesize, pool, stream)
-            ptr_ref[] == C_NULL && throw(HIP.HIPError(HIP.hipErrorOutOfMemory))
+            ptr_ref[] == ROC_NULL && throw(HIP.HIPError(HIP.hipErrorOutOfMemory))
             return ptr_ref[]
         catch err
             # Only retry for OOM. Any other error (e.g. hipErrorLaunchFailure
@@ -82,22 +91,21 @@ function HIPBuffer(bytesize; stream::HIP.HIPStream)
             return nothing
         end
     end
-    ptr == C_NULL && throw(HIP.HIPError(HIP.hipErrorOutOfMemory))
+    ptr == ROC_NULL && throw(HIP.HIPError(HIP.hipErrorOutOfMemory))
 
     AMDGPU.account!(AMDGPU.memory_stats(dev), bytesize)
     HIPBuffer(dev, ctx, ptr, bytesize, true)
 end
 
-function HIPBuffer(ptr::Ptr{Cvoid}, bytesize::Int; own::Bool = false)
+function HIPBuffer(ptr::ROCPtr{Cvoid}, bytesize::Int; own::Bool = false)
     s = AMDGPU.stream()
     HIPBuffer(s.device, s.ctx, ptr, bytesize, own)
 end
 
+Base.pointer(buf::HIPBuffer) = buf.ptr
 Base.sizeof(b::HIPBuffer) = UInt64(b.bytesize)
 
-Base.convert(::Type{Ptr{T}}, buf::HIPBuffer) where T = convert(Ptr{T}, buf.ptr)
-
-@inline device_ptr(buf::HIPBuffer) = buf.ptr
+Base.convert(::Type{ROCPtr{T}}, buf::HIPBuffer) where T = convert(ROCPtr{T}, pointer(buf))
 
 function view(buf::HIPBuffer, bytesize::Int)
     bytesize > buf.bytesize && throw(BoundsError(buf, bytesize))
@@ -107,16 +115,17 @@ end
 function free(buf::HIPBuffer; stream::HIP.HIPStream)
     buf.own || return
 
-    buf.ptr == C_NULL && return
+    buf.ptr == ROC_NULL && return
     HIP.hipFreeAsync(buf, stream)
     AMDGPU.account!(AMDGPU.memory_stats(buf.device), -buf.bytesize)
     return
 end
 
-function memcpy!(dst, src, bytesize::Int; stream::HIP.HIPStream)
+function memcpy!(dst::Union{Ptr, ROCPtr}, src::Union{Ptr, ROCPtr}, bytesize::Int;
+                 stream::HIP.HIPStream)
     bytesize == 0 && return
-    dst_attrs = attributes(convert(Ptr{Cvoid}, dst))
-    src_attrs = attributes(convert(Ptr{Cvoid}, src))
+    dst_attrs = attributes(dst)
+    src_attrs = attributes(src)
     kind = if is_managed(dst_attrs) || is_managed(src_attrs)
         # unified memory may reside on either side, so let the runtime figure it out
         HIP.hipMemcpyDefault
@@ -129,10 +138,27 @@ function memcpy!(dst, src, bytesize::Int; stream::HIP.HIPStream)
     return
 end
 
+for (D, S) in ((ROCPtr, Ptr), (Ptr, ROCPtr), (ROCPtr, ROCPtr))
+    @eval begin
+        """
+            unsafe_copyto!(dst::$($D){T}, src::$($S){T}, N::Integer; stream=AMDGPU.stream())
+
+        Copy `N` elements of type `T` from `src` to `dst`. The copy is queued on `stream`:
+        synchronize it before using the result on the CPU.
+        """
+        function Base.unsafe_copyto!(dst::$D{T}, src::$S{T}, N::Integer;
+                                     stream::HIP.HIPStream=AMDGPU.stream()) where T
+            memcpy!(dst, src, Int(N) * AMDGPU.aligned_sizeof(T); stream)
+            return dst
+        end
+    end
+end
+
 """
 Fill `n` elements of `dst` with `value`, whose size selects the HIP memset variant.
 """
-function memset!(dst, value::Union{UInt8, UInt16, UInt32}, n::Int; stream::HIP.HIPStream)
+function memset!(dst::ROCPtr, value::Union{UInt8, UInt16, UInt32}, n::Int;
+                 stream::HIP.HIPStream)
     n == 0 && return
     if value isa UInt8
         HIP.hipMemsetD8Async(dst, value, n, stream)
@@ -154,14 +180,15 @@ struct HostBuffer <: AbstractAMDBuffer
     device::HIPDevice
     ctx::HIPContext
     ptr::Ptr{Cvoid}
-    dev_ptr::Ptr{Cvoid}
+    # the address to use on the device, see `get_device_ptr`
+    dev_ptr::ROCPtr{Cvoid}
     bytesize::Int
     own::Bool
 end
 
 function HostBuffer()
     s = AMDGPU.stream()
-    HostBuffer(s.device, s.ctx, C_NULL, C_NULL, 0, true)
+    HostBuffer(s.device, s.ctx, C_NULL, ROC_NULL, 0, true)
 end
 
 """
@@ -193,6 +220,7 @@ function HostBuffer(
     HostBuffer(stream.device, stream.ctx, ptr, dev_ptr, sz, own)
 end
 
+Base.pointer(buf::HostBuffer) = buf.ptr
 Base.sizeof(b::HostBuffer) = UInt64(b.bytesize)
 
 function view(buf::HostBuffer, bytesize::Int)
@@ -204,10 +232,8 @@ function view(buf::HostBuffer, bytesize::Int)
 end
 
 
-Base.convert(::Type{Ptr{T}}, buf::HostBuffer) where T = convert(Ptr{T}, buf.ptr)
-
-@inline device_ptr(buf::HostBuffer) = buf.dev_ptr
-@inline host_ptr(buf::HostBuffer) = buf.ptr
+Base.convert(::Type{Ptr{T}}, buf::HostBuffer) where T = convert(Ptr{T}, pointer(buf))
+Base.convert(::Type{ROCPtr{T}}, buf::HostBuffer) where T = convert(ROCPtr{T}, buf.dev_ptr)
 
 function free(buf::HostBuffer; kwargs...)
     buf.own || return
@@ -240,7 +266,7 @@ device memory (see [`AMDGPU.coarse_grained!`](@ref)).
 struct UnifiedBuffer <: AbstractAMDBuffer
     device::HIPDevice
     ctx::HIPContext
-    ptr::Ptr{Cvoid}
+    ptr::ROCPtr{Cvoid}
     bytesize::Int
     own::Bool
     # whether the memory was made coarse-grained (`hipMemAdviseSetCoarseGrain`), which
@@ -254,7 +280,7 @@ UnifiedBuffer(device, ctx, ptr, bytesize, own) =
 
 function UnifiedBuffer()
     s = AMDGPU.stream()
-    UnifiedBuffer(s.device, s.ctx, C_NULL, 0, true)
+    UnifiedBuffer(s.device, s.ctx, ROC_NULL, 0, true)
 end
 
 function UnifiedBuffer(
@@ -262,16 +288,16 @@ function UnifiedBuffer(
     stream::HIP.HIPStream = AMDGPU.stream(), coarse_grained::Bool = false,
 )
     dev, ctx = stream.device, stream.ctx
-    bytesize == 0 && return UnifiedBuffer(dev, ctx, C_NULL, 0, true, Ref(coarse_grained))
+    bytesize == 0 && return UnifiedBuffer(dev, ctx, ROC_NULL, 0, true, Ref(coarse_grained))
 
     # NOTE: unlike allocations from the memory pool of the device, these can't be part of a
     #       graph: HIP fails them while capturing, which invalidates the capture.
-    ptr_ref = Ref{Ptr{Cvoid}}()
+    ptr_ref = Ref{ROCPtr{Cvoid}}()
     ptr = alloc_or_retry!(isnothing; stream) do
         try
             HIP.hipMallocManaged(ptr_ref, bytesize, flags)
             # handled like running out of memory below: logged and retried
-            ptr_ref[] == C_NULL && throw(HIP.HIPError(HIP.hipErrorOutOfMemory))
+            ptr_ref[] == ROC_NULL && throw(HIP.HIPError(HIP.hipErrorOutOfMemory))
             return ptr_ref[]
         catch err
             # only retry when out of memory, see `HIPBuffer`
@@ -290,19 +316,19 @@ function UnifiedBuffer(
 end
 
 # wrap existing unified memory, which may have been made coarse-grained
-function UnifiedBuffer(ptr::Ptr{Cvoid}, bytesize::Integer; own::Bool = false)
+function UnifiedBuffer(ptr::ROCPtr{Cvoid}, bytesize::Integer; own::Bool = false)
     s = AMDGPU.stream()
     UnifiedBuffer(s.device, s.ctx, ptr, Int(bytesize), own,
                   Ref(!is_fine_grained(ptr, bytesize)))
 end
 
+Base.pointer(buf::UnifiedBuffer) = buf.ptr
 Base.sizeof(b::UnifiedBuffer) = UInt64(b.bytesize)
 
-Base.convert(::Type{Ptr{T}}, buf::UnifiedBuffer) where T = convert(Ptr{T}, buf.ptr)
-
 # the same address is valid on the host and the device
-@inline device_ptr(buf::UnifiedBuffer) = buf.ptr
-@inline host_ptr(buf::UnifiedBuffer) = buf.ptr
+Base.convert(::Type{Ptr{T}}, buf::UnifiedBuffer) where T =
+    convert(Ptr{T}, reinterpret(Ptr{Cvoid}, pointer(buf)))
+Base.convert(::Type{ROCPtr{T}}, buf::UnifiedBuffer) where T = convert(ROCPtr{T}, pointer(buf))
 
 function view(buf::UnifiedBuffer, bytesize::Int)
     bytesize > buf.bytesize && throw(BoundsError(buf, bytesize))
@@ -312,7 +338,7 @@ end
 
 function free(buf::UnifiedBuffer; kwargs...)
     buf.own || return
-    buf.ptr == C_NULL && return
+    buf.ptr == ROC_NULL && return
     HIP.hipFree(buf.ptr)
     AMDGPU.account!(AMDGPU.host_stats(), -buf.bytesize)
     return
@@ -330,7 +356,7 @@ function prefetch(
     stream::HIP.HIPStream = AMDGPU.stream(),
 )
     bytes > sizeof(buf) && throw(BoundsError(buf, bytes))
-    (bytes == 0 || buf.ptr == C_NULL) && return
+    (bytes == 0 || buf.ptr == ROC_NULL) && return
     HIP.hipMemPrefetchAsync(buf, bytes, device_ordinal(device), stream)
     return
 end
@@ -350,7 +376,7 @@ function advise(
     device::Union{HIPDevice, Nothing} = AMDGPU.device(),
 )
     bytes > sizeof(buf) && throw(BoundsError(buf, bytes))
-    if bytes != 0 && buf.ptr != C_NULL
+    if bytes != 0 && buf.ptr != ROC_NULL
         HIP.hipMemAdvise(buf, bytes, advice, device_ordinal(device))
     end
     # the buffer only counts as coarse-grained when all of it is
@@ -373,9 +399,9 @@ is_managed(attrs::HIP.hipPointerAttribute_t) =
 
 Whether `ptr` points to unified (managed) memory, as allocated by `hipMallocManaged`.
 """
-function is_managed(ptr::Ptr)
-    ptr == C_NULL && return false
-    return is_managed(pointer_attributes(Ptr{Cvoid}(ptr)))
+function is_managed(ptr::Union{Ptr, ROCPtr})
+    UInt(ptr) == 0 && return false
+    return is_managed(pointer_attributes(ptr))
 end
 
 """
@@ -395,12 +421,12 @@ is_fine_grained(buf::AbstractAMDBuffer) = is_fine_grained(typeof(buf))
 is_fine_grained(buf::UnifiedBuffer) = !buf.coarse_grained[]
 
 """
-    is_fine_grained(ptr::Ptr, bytes::Integer) -> Bool
+    is_fine_grained(ptr::ROCPtr, bytes::Integer) -> Bool
 
 Whether any of the `bytes` of memory at `ptr` are fine-grained, as reported by HIP.
 """
-function is_fine_grained(ptr::Ptr, bytes::Integer)
-    (ptr == C_NULL || bytes == 0) && return true
+function is_fine_grained(ptr::ROCPtr, bytes::Integer)
+    (ptr == ROC_NULL || bytes == 0) && return true
     mode = Ref{HIP.hipMemRangeCoherencyMode}(HIP.hipMemRangeCoherencyModeFineGrain)
     HIP.hipMemRangeGetAttribute(mode, sizeof(HIP.hipMemRangeCoherencyMode),
                                 HIP.hipMemRangeAttributeCoherencyMode, ptr, bytes)
@@ -408,14 +434,15 @@ function is_fine_grained(ptr::Ptr, bytes::Integer)
     return mode[] != HIP.hipMemRangeCoherencyModeCoarseGrain
 end
 
+# the address to access page-locked host memory at from the device
 function get_device_ptr(ptr::Ptr{Cvoid})
-    ptr == C_NULL && return C_NULL
-    ptr_ref = Ref{Ptr{Cvoid}}()
+    ptr == C_NULL && return ROC_NULL
+    ptr_ref = Ref{ROCPtr{Cvoid}}()
     HIP.hipHostGetDevicePointer(ptr_ref, ptr, 0)
     ptr_ref[]
 end
 
-function attributes(ptr)
+function attributes(ptr::Union{Ptr, ROCPtr})
     data = Ref{HIP.hipPointerAttribute_t}()
     HIP.hipPointerGetAttributes(data, ptr)
     return data[]
@@ -459,8 +486,8 @@ function register(ptr::Ptr{Cvoid}, sz::Integer)
 end
 
 # querying host memory that is concurrently being unregistered can crash HIP
-pointer_attributes(ptr::Ptr{Cvoid}) = Base.@lock __pin_lock attributes(ptr)
-memory_type(ptr::Ptr{Cvoid}) = pointer_attributes(ptr).type
+pointer_attributes(ptr::Union{Ptr, ROCPtr}) = Base.@lock __pin_lock attributes(ptr)
+memory_type(ptr::Union{Ptr, ROCPtr}) = pointer_attributes(ptr).type
 
 """
     unregister(ptr::Ptr{Cvoid})
@@ -489,22 +516,22 @@ function unregister(ptr::Ptr{Cvoid})
 end
 
 """
-    is_registered(ptr::Ptr{Cvoid}) -> Bool
+    is_registered(ptr::Ptr) -> Bool
 
 Return `true` if `ptr` is tracked as registered (pinned) memory that
 should be freed via `hipHostUnregister` rather than `hipHostFree`.
 """
-function is_registered(ptr::Ptr{Cvoid})
+function is_registered(ptr::Ptr)
     Base.@lock __pin_lock begin
-        haskey(__pin_count, ptr)
+        haskey(__pin_count, Ptr{Cvoid}(ptr))
     end
 end
 
 pin(ptr, sz) = register(Ptr{Cvoid}(ptr), sz)
 unpin(ptr) = unregister(Ptr{Cvoid}(ptr))
 
-function is_pinned(ptr)
-    ptr == C_NULL && return false
+function is_pinned(ptr::Union{Ptr, ROCPtr})
+    UInt(ptr) == 0 && return false
     data = attributes(ptr)
     return data.type == HIP.hipMemoryTypeHost
 end
@@ -527,8 +554,8 @@ Asynchronous 3D array copy.
 - `stream::HIP.HIPStream = AMDGPU.stream()`: Stream on which to perform the copy.
 """
 function unsafe_copy3d!(
-    dst::Ptr{T}, dstTyp::Type{D},
-    src::Ptr{T}, srcTyp::Type{S},
+    dst::Union{Ptr{T}, ROCPtr{T}}, dstTyp::Type{D},
+    src::Union{Ptr{T}, ROCPtr{T}}, srcTyp::Type{S},
     width::Integer, height::Integer = 1, depth::Integer = 1;
     dstPos::ROCDim = (1, 1, 1), srcPos::ROCDim = (1, 1, 1),
     dstPitch::Integer = 0, dstWidth::Integer = 0, dstHeight::Integer = 0,
@@ -554,8 +581,8 @@ function unsafe_copy3d!(
         HIP.hipMemcpyHostToHost
     end
 
-    srcPtr = HIP.hipPitchedPtr(src, srcPitch, srcWidth, srcHeight)
-    dstPtr = HIP.hipPitchedPtr(dst, dstPitch, dstWidth, dstHeight)
+    srcPtr = HIP.hipPitchedPtr(Ptr{Cvoid}(UInt(src)), srcPitch, srcWidth, srcHeight)
+    dstPtr = HIP.hipPitchedPtr(Ptr{Cvoid}(UInt(dst)), dstPitch, dstWidth, dstHeight)
     params = Ref(HIP.hipMemcpy3DParms(
         C_NULL, srcPos, srcPtr,
         C_NULL, dstPos, dstPtr, extent, kind))
