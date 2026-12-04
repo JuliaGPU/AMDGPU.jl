@@ -11,7 +11,8 @@ args = get_default_args()
 push!(args, "-I$include_dir")
 
 rocrand_h = read(joinpath(rocrand_dir, "rocrand.h"), String)
-open("./rocrand.h", "w") do io
+header = joinpath(mktempdir(), "rocrand.h")
+open(header, "w") do io
     println(io, """
     #include <stddef.h>
 
@@ -20,9 +21,7 @@ open("./rocrand.h", "w") do io
     """)
     print(io, rocrand_h)
 end
-headers = [
-    "./rocrand.h"
-]
+headers = [header]
 
 ctx = create_context(headers, args, options)
 
