@@ -13,6 +13,8 @@ push!(args, "-I$include_dir")
 # copy rocfft headers to temp dir and prepend `#include <stddef.h>`
 rocfft_tempdir = mktempdir()
 cp(rocfft_dir, rocfft_tempdir; force=true)
+# the copy has the permissions of the headers, which are read-only in an artifact
+chmod(rocfft_tempdir, 0o700; recursive=true)
 
 headers = [
     joinpath(rocfft_tempdir, header)
