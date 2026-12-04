@@ -198,6 +198,24 @@ end
         mv!(transa, T(1), dA, ROCArray(x), T(0), dy, 'O')
         @test Array(dy) ≈ expected
     end
+
+    # `mv!` zeroes `Y` first where the row-wise CSR kernel runs. This is the same product
+    # without that, on the plan that `mv!` left on `dA`. Once it passes, rocSPARSE has fixed
+    # https://github.com/ROCm/rocm-libraries/issues/16633 and `mv!` can stop zeroing `Y`.
+    row_wise = SparseMatrixType == ROCSparseMatrixCSR ? transa == 'N' :
+        SparseMatrixType == ROCSparseMatrixCSC && transa != 'N'
+    if row_wise && AMDGPU.HIP.runtime_version() ≥ v"6-"
+        plan = only(dA.analysis_cache.plans)
+        dx = ROCArray(x)
+        dy = AMDGPU.fill(T(NaN), length(expected))
+        rocSPARSE.rocsparse_dnvec_set_values(plan.descX, dx)
+        rocSPARSE.rocsparse_dnvec_set_values(plan.descY, dy)
+        rocSPARSE.rocsparse_spmv(
+            rocSPARSE.handle(), transa, Ref(T(1)), plan.descA, plan.descX, Ref(T(0)),
+            plan.descY, T, rocSPARSE.rocsparse_spmv_alg_default,
+            rocSPARSE.rocsparse_spmv_stage_compute, plan.buffer_size, plan.buffer)
+        @test_broken Array(dy) ≈ expected
+    end
 end
 
 @testset "mm! reuses the analysis: $SparseMatrixType" for SparseMatrixType in (
