@@ -70,9 +70,34 @@ for the operations that use it, but an `Array` wrapped around it does not: after
 the `ROCArray` again, call `AMDGPU.synchronize(y)` before accessing that `Array`, and
 keep a reference to the `ROCArray` for as long as the `Array` is in use.
 
-`pointer(y)` gives the address to use on the GPU, e.g. with HIP libraries,
-and `pointer(y; type=AMDGPU.Mem.HostBuffer)` the address to use on the CPU.
-For device memory, the latter throws an error.
+### Pointers
+
+The address of memory on the GPU is a [`ROCPtr`](@ref), which is what `pointer` gives for
+a `ROCArray`. It is passed to C functions like a `Ptr`, but the two do not convert to each
+other, so that a GPU address isn't dereferenced on the CPU or the other way around:
+
+```jldoctest unified
+julia> pointer(y) isa ROCPtr{Int}
+true
+
+julia> pointer(y; type=AMDGPU.Mem.HostBuffer) isa Ptr{Int}
+true
+
+julia> unsafe_load(pointer(y, 2; type=AMDGPU.Mem.HostBuffer))
+4
+```
+
+Only unified and host memory have an address on the CPU; asking for the one of device
+memory throws an error. In a `ccall`, an array converts to the pointer type of the argument:
+`ROCPtr{T}` for GPU memory (with `ROC_NULL` as the null pointer), `Ptr{T}` for CPU memory,
+and [`PtrOrROCPtr`](@ref) for arguments that take either, in which case a `ROCArray` is
+passed by its GPU address.
+
+```@docs
+ROCPtr
+PtrOrROCPtr
+ROC_NULL
+```
 
 Unified memory is fine-grained, like host memory: the CPU and a running kernel can access
 it at the same time. Some hardware atomic instructions don't work on such memory, so
@@ -251,7 +276,7 @@ julia> x = zeros(Float32, 4, 4);
 
 julia> xd = unsafe_wrap(ROCArray, pointer(x), size(x));
 
-julia> pointer(xd) == xd.buf[].mem.dev_ptr # Pointer to `xd` is a device-mapped pointer, not host pointer.
+julia> pointer(xd) isa ROCPtr{Float32} # Pointer to `xd` is a device-mapped pointer, not host pointer.
 true
 
 julia> xd .+= 1f0 # Can be used in kernels, host array `x` is also updated.

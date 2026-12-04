@@ -441,7 +441,7 @@ for (elty, welty) in ((:Float16, :Float32), (:ComplexF16, :ComplexF32))
             function bufferSize()
                 out = Ref{Csize_t}(1)
                 rocsparse_sparse_to_dense(handle(), desc_csr, desc_dense,
-                    rocsparse_sparse_to_dense_alg_default, out, Ptr{Cvoid}())
+                    rocsparse_sparse_to_dense_alg_default, out, ROC_NULL)
                 return out[]
             end
 
@@ -460,7 +460,7 @@ for (elty, welty) in ((:Float16, :Float32), (:ComplexF16, :ComplexF32))
             function bufferSize()
                 out = Ref{Csize_t}(1)
                 rocsparse_sparse_to_dense(handle(), desc_csc, desc_dense,
-                    rocsparse_sparse_to_dense_alg_default, out, Ptr{Cvoid}())
+                    rocsparse_sparse_to_dense_alg_default, out, ROC_NULL)
                 return out[]
             end
 

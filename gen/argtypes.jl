@@ -9,6 +9,16 @@
 # A type is given either in full, as above, or as only the pointer type that replaces the
 # `Ptr` around the element type that Clang.jl found (`1 = "Ref"`).
 #
+# Most entries are for pointers: Clang.jl wraps every one as a `Ptr`, while the wrappers
+# need to know whether it refers to CPU or GPU memory, which the headers don't say:
+#
+# - `ROCPtr`: a pointer to GPU memory
+# - `PtrOrROCPtr`: a pointer to either GPU or CPU memory
+#
+#     [api."rocblas_𝕏gemv".argtypes]
+#     5 = "PtrOrROCPtr"
+#     6 = "ROCPtr"
+#
 # Functions that only differ in their precision share an entry, in which `𝕏` stands for the
 # letter that selects it: `rocblas_𝕏gemv` covers `rocblas_sgemv`, `rocblas_dgemv`, etc.
 # The ILP64 variants (`rocblas_sgemv_64`) use the entry of the function they are a variant

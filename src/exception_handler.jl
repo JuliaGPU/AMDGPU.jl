@@ -54,12 +54,11 @@ function Base.showerror(io::IO, err::KernelException)
 end
 
 # TODO RT_LOCK?
-function exception_info(dev::HIPDevice)::Ptr{UInt64}
-    ei = get!(
-        () -> Device.alloc_exception_info(),
-        GLOBAL_EXCEPTION_INFO, hash(dev))
-    return convert(Ptr{UInt64}, Mem.device_ptr(ei))
-end
+exception_buffer(dev::HIPDevice) =
+    get!(() -> Device.alloc_exception_info(), GLOBAL_EXCEPTION_INFO, hash(dev))
+
+# the address of the exception info of `dev` on the host
+exception_info(dev::HIPDevice)::Ptr{UInt64} = convert(Ptr{UInt64}, exception_buffer(dev))
 
 function has_exception(dev::HIPDevice)::Bool
     return unsafe_load(exception_info(dev)) != UInt64(0)
@@ -89,5 +88,6 @@ function KernelState(dev::HIPDevice, fun::HIP.HIPFunction)
     printf_ptr = :printf_hostcall in global_hostcalls ?
         Compiler.create_printf_output_context!() : C_NULL
 
-    return KernelState(exception_info(dev), fun.handle, malloc_ptr, free_ptr, print_ptr, printf_ptr)
+    exception_ptr = kernel_pointer(UInt64, exception_buffer(dev))
+    return KernelState(exception_ptr, fun.handle, malloc_ptr, free_ptr, print_ptr, printf_ptr)
 end

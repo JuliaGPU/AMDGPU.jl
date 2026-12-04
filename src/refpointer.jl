@@ -50,13 +50,13 @@ function ROCRef{T}(x) where T
 end
 ROCRef(x::T) where T = ROCRef{T}(x)
 
-Base.unsafe_convert(::Type{Ptr{T}}, r::ROCRef{T}) where T = pointer(r.x, r.i)
-Base.unsafe_convert(::Type{Ptr{Cvoid}}, r::ROCRef{T}) where T =
-    convert(Ptr{Cvoid}, Base.unsafe_convert(Ptr{T}, r))
+Base.unsafe_convert(::Type{ROCPtr{T}}, r::ROCRef{T}) where T = pointer(r.x, r.i)
+Base.unsafe_convert(::Type{ROCPtr{Cvoid}}, r::ROCRef{T}) where T =
+    convert(ROCPtr{Cvoid}, Base.unsafe_convert(ROCPtr{T}, r))
 
 function Base.setindex!(r::ROCRef{T}, x) where T
     GC.@preserve r begin
-        memset_value!(Base.unsafe_convert(Ptr{T}, r), convert(T, x), stream())
+        memset_value!(Base.unsafe_convert(ROCPtr{T}, r), convert(T, x), stream())
     end
     return r
 end
@@ -64,12 +64,12 @@ end
 # Write a single value to device memory, as memsets of its words: unlike a copy from
 # (pageable) host memory, which blocks until the stream is idle, these are ordered on the
 # stream without blocking the host, and capture the value when recorded into a graph.
-function memset_value!(ptr::Ptr{T}, x::T, stm::HIPStream) where T
+function memset_value!(ptr::ROCPtr{T}, x::T, stm::HIPStream) where T
     U = sizeof(T) % 4 == 0 ? UInt32 : sizeof(T) % 2 == 0 ? UInt16 : UInt8
     cpu = Ref(x)
     GC.@preserve cpu begin
         src = Ptr{U}(Base.unsafe_convert(Ptr{T}, cpu))
-        dst = Ptr{U}(ptr)
+        dst = convert(ROCPtr{U}, ptr)
         for j in 1:(sizeof(T) ÷ sizeof(U))
             Mem.memset!(dst + (j - 1) * sizeof(U), unsafe_load(src, j), 1; stream=stm)
         end
@@ -81,7 +81,7 @@ function Base.getindex(r::ROCRef{T}) where T
     cpu = Ref{T}()
     stm = stream()
     GC.@preserve cpu r begin
-        Mem.memcpy!(Base.unsafe_convert(Ptr{T}, cpu), Base.unsafe_convert(Ptr{T}, r),
+        Mem.memcpy!(Base.unsafe_convert(Ptr{T}, cpu), Base.unsafe_convert(ROCPtr{T}, r),
                     aligned_sizeof(T); stream=stm)
     end
     synchronize(stm)

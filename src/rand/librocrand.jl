@@ -81,64 +81,64 @@ end
 function rocrand_generate(generator, output_data, n)
     AMDGPU.prepare_state()
     @check @ccall(librocrand.rocrand_generate(generator::rocrand_generator,
-                                              output_data::Ptr{Cuint},
+                                              output_data::PtrOrROCPtr{Cuint},
                                               n::Csize_t)::rocrand_status)
 end
 
 function rocrand_generate_long_long(generator, output_data, n)
     AMDGPU.prepare_state()
     @check @ccall(librocrand.rocrand_generate_long_long(generator::rocrand_generator,
-                                                        output_data::Ptr{Culonglong},
+                                                        output_data::PtrOrROCPtr{Culonglong},
                                                         n::Csize_t)::rocrand_status)
 end
 
 function rocrand_generate_char(generator, output_data, n)
     AMDGPU.prepare_state()
     @check @ccall(librocrand.rocrand_generate_char(generator::rocrand_generator,
-                                                   output_data::Ptr{Cuchar},
+                                                   output_data::PtrOrROCPtr{Cuchar},
                                                    n::Csize_t)::rocrand_status)
 end
 
 function rocrand_generate_short(generator, output_data, n)
     AMDGPU.prepare_state()
     @check @ccall(librocrand.rocrand_generate_short(generator::rocrand_generator,
-                                                    output_data::Ptr{Cushort},
+                                                    output_data::PtrOrROCPtr{Cushort},
                                                     n::Csize_t)::rocrand_status)
 end
 
 function rocrand_generate_uniform(generator, output_data, n)
     AMDGPU.prepare_state()
     @check @ccall(librocrand.rocrand_generate_uniform(generator::rocrand_generator,
-                                                      output_data::Ptr{Cfloat},
+                                                      output_data::PtrOrROCPtr{Cfloat},
                                                       n::Csize_t)::rocrand_status)
 end
 
 function rocrand_generate_uniform_double(generator, output_data, n)
     AMDGPU.prepare_state()
     @check @ccall(librocrand.rocrand_generate_uniform_double(generator::rocrand_generator,
-                                                             output_data::Ptr{Cdouble},
+                                                             output_data::PtrOrROCPtr{Cdouble},
                                                              n::Csize_t)::rocrand_status)
 end
 
 function rocrand_generate_uniform_half(generator, output_data, n)
     AMDGPU.prepare_state()
     @check @ccall(librocrand.rocrand_generate_uniform_half(generator::rocrand_generator,
-                                                           output_data::Ptr{half},
+                                                           output_data::PtrOrROCPtr{half},
                                                            n::Csize_t)::rocrand_status)
 end
 
 function rocrand_generate_normal(generator, output_data, n, mean, stddev)
     AMDGPU.prepare_state()
     @check @ccall(librocrand.rocrand_generate_normal(generator::rocrand_generator,
-                                                     output_data::Ptr{Cfloat}, n::Csize_t,
-                                                     mean::Cfloat,
+                                                     output_data::PtrOrROCPtr{Cfloat},
+                                                     n::Csize_t, mean::Cfloat,
                                                      stddev::Cfloat)::rocrand_status)
 end
 
 function rocrand_generate_normal_double(generator, output_data, n, mean, stddev)
     AMDGPU.prepare_state()
     @check @ccall(librocrand.rocrand_generate_normal_double(generator::rocrand_generator,
-                                                            output_data::Ptr{Cdouble},
+                                                            output_data::PtrOrROCPtr{Cdouble},
                                                             n::Csize_t, mean::Cdouble,
                                                             stddev::Cdouble)::rocrand_status)
 end
@@ -146,7 +146,7 @@ end
 function rocrand_generate_normal_half(generator, output_data, n, mean, stddev)
     AMDGPU.prepare_state()
     @check @ccall(librocrand.rocrand_generate_normal_half(generator::rocrand_generator,
-                                                          output_data::Ptr{half},
+                                                          output_data::PtrOrROCPtr{half},
                                                           n::Csize_t, mean::half,
                                                           stddev::half)::rocrand_status)
 end
@@ -154,7 +154,7 @@ end
 function rocrand_generate_log_normal(generator, output_data, n, mean, stddev)
     AMDGPU.prepare_state()
     @check @ccall(librocrand.rocrand_generate_log_normal(generator::rocrand_generator,
-                                                         output_data::Ptr{Cfloat},
+                                                         output_data::PtrOrROCPtr{Cfloat},
                                                          n::Csize_t, mean::Cfloat,
                                                          stddev::Cfloat)::rocrand_status)
 end
@@ -162,7 +162,7 @@ end
 function rocrand_generate_log_normal_double(generator, output_data, n, mean, stddev)
     AMDGPU.prepare_state()
     @check @ccall(librocrand.rocrand_generate_log_normal_double(generator::rocrand_generator,
-                                                                output_data::Ptr{Cdouble},
+                                                                output_data::PtrOrROCPtr{Cdouble},
                                                                 n::Csize_t, mean::Cdouble,
                                                                 stddev::Cdouble)::rocrand_status)
 end
@@ -170,7 +170,7 @@ end
 function rocrand_generate_log_normal_half(generator, output_data, n, mean, stddev)
     AMDGPU.prepare_state()
     @check @ccall(librocrand.rocrand_generate_log_normal_half(generator::rocrand_generator,
-                                                              output_data::Ptr{half},
+                                                              output_data::PtrOrROCPtr{half},
                                                               n::Csize_t, mean::half,
                                                               stddev::half)::rocrand_status)
 end
@@ -178,7 +178,8 @@ end
 function rocrand_generate_poisson(generator, output_data, n, lambda)
     AMDGPU.prepare_state()
     @check @ccall(librocrand.rocrand_generate_poisson(generator::rocrand_generator,
-                                                      output_data::Ptr{Cuint}, n::Csize_t,
+                                                      output_data::PtrOrROCPtr{Cuint},
+                                                      n::Csize_t,
                                                       lambda::Cdouble)::rocrand_status)
 end
 

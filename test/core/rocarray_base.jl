@@ -260,32 +260,32 @@ end
 
     @testset "Multiple wraps of the same array" begin
         x = zeros(Float32, 16)
-        @test AMDGPU.Mem.is_pinned(Ptr{Cvoid}(pointer(x))) == false
+        @test AMDGPU.Mem.is_pinned(pointer(x)) == false
 
         xd1 = unsafe_wrap(ROCArray, pointer(x), size(x); own=true)
         xd2 = unsafe_wrap(ROCArray, pointer(x), size(x); own=true)
 
-        @test AMDGPU.Mem.is_pinned(Ptr{Cvoid}(pointer(xd1))) == true
-        @test AMDGPU.Mem.is_pinned(Ptr{Cvoid}(pointer(xd2))) == true
+        @test AMDGPU.Mem.is_pinned(pointer(xd1)) == true
+        @test AMDGPU.Mem.is_pinned(pointer(xd2)) == true
 
         # Refcounted: first free decrements the pin count but memory stays pinned.
         AMDGPU.unsafe_free!(xd1)
         @test_throws ArgumentError pointer(xd1)
-        @test AMDGPU.Mem.is_pinned(Ptr{Cvoid}(pointer(xd2))) == true
+        @test AMDGPU.Mem.is_pinned(pointer(xd2)) == true
 
         # Second free drops refcount to zero and actually unregisters.
         AMDGPU.unsafe_free!(xd2)
         @test_throws ArgumentError pointer(xd2)
-        @test AMDGPU.Mem.is_pinned(Ptr{Cvoid}(pointer(x))) == false
+        @test AMDGPU.Mem.is_pinned(pointer(x)) == false
     end
 
     @testset "Registration is undone when freeing" begin
         x = zeros(Float32, 16)
         xd = unsafe_wrap(ROCArray, pointer(x), size(x))
-        @test AMDGPU.Mem.is_pinned(Ptr{Cvoid}(pointer(x)))
+        @test AMDGPU.Mem.is_pinned(pointer(x))
         AMDGPU.unsafe_free!(xd)
-        @test !AMDGPU.Mem.is_pinned(Ptr{Cvoid}(pointer(x)))
-        @test !AMDGPU.Mem.is_registered(Ptr{Cvoid}(pointer(x)))
+        @test !AMDGPU.Mem.is_pinned(pointer(x))
+        @test !AMDGPU.Mem.is_registered(pointer(x))
     end
 
     @testset "Wrap Array" begin
@@ -336,7 +336,7 @@ end
         xd = unsafe_wrap(ROCArray, pointer(x), 16)
         xd .+= 1f0
         AMDGPU.unsafe_free!(xd)
-        @test !AMDGPU.Mem.is_registered(Ptr{Cvoid}(pointer(x)))
+        @test !AMDGPU.Mem.is_registered(pointer(x))
         xd = unsafe_wrap(ROCArray, pointer(x), length(x))
         xd .+= 1f0
         AMDGPU.synchronize()
@@ -365,7 +365,7 @@ end
             y .+= 1f0
         end
         @test graph !== nothing
-        @test !AMDGPU.Mem.is_registered(Ptr{Cvoid}(pointer(a)))
+        @test !AMDGPU.Mem.is_registered(pointer(a))
         put!(finish, nothing)
         wait(t)
         @test all(==(1f0), a)
@@ -388,7 +388,7 @@ end
             released = false
             graph = AMDGPU.capture() do
                 AMDGPU.unsafe_free!(xd)
-                released = !AMDGPU.Mem.is_registered(Ptr{Cvoid}(pointer(a)))
+                released = !AMDGPU.Mem.is_registered(pointer(a))
                 z .+= 1f0
             end
             @test graph !== nothing

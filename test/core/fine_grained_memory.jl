@@ -201,8 +201,8 @@ end
         @test !fine(unsafe_wrap(ROCArray, pointer(big), 2page))
         @test fine(unsafe_wrap(ROCArray, pointer(big), 3page))
         @test fine(unsafe_wrap(ROCArray, pointer(big, 2page + 1), 2page))
-        @test !Mem.is_fine_grained(Ptr{Cvoid}(pointer(big)), page)
-        @test Mem.is_fine_grained(C_NULL, 0)
+        @test !Mem.is_fine_grained(pointer(big), page)
+        @test Mem.is_fine_grained(ROC_NULL, 0)
     end
 
     @testset "KernelAbstractions" begin

@@ -10,8 +10,11 @@ import PrettyTables
 import ..AMDGPU
 import ..AMDGPU.libamdhip64
 import .AMDGPU: @check, check
+import .AMDGPU: ROCPtr, ROC_NULL, PtrOrROCPtr
 
 import GPUToolbox: @gcsafe_ccall, @checked, cooperative_wait
+
+const hipDeviceptr_t = ROCPtr{Cvoid}
 
 include("libhip.jl")
 include("error.jl")

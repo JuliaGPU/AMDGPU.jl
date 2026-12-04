@@ -540,7 +540,7 @@ end
 
         # singular values only
         U, S, Vt, = AMDGPU.rocSOLVER.gesvdj!(ROCMatrix(A); jobu='N', jobvt='N')
-        @test U === C_NULL && Vt === C_NULL
+        @test U === ROC_NULL && Vt === ROC_NULL
         @test Vector(S) ≈ refS
     end
 end

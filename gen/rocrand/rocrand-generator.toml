@@ -16,3 +16,47 @@ output_ignorelist = [
 
 [codegen]
 use_ccall_macro = true
+
+# The pointer types of arguments that are not a plain `Ptr`, see `gen/argtypes.jl`.
+
+[api.rocrand_generate.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.rocrand_generate_long_long.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.rocrand_generate_char.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.rocrand_generate_short.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.rocrand_generate_uniform.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.rocrand_generate_uniform_double.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.rocrand_generate_uniform_half.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.rocrand_generate_normal.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.rocrand_generate_normal_double.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.rocrand_generate_normal_half.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.rocrand_generate_log_normal.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.rocrand_generate_log_normal_double.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.rocrand_generate_log_normal_half.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.rocrand_generate_poisson.argtypes]
+2 = "PtrOrROCPtr"

@@ -58,6 +58,7 @@ include("libs.jl")
 include("system_scope_fences.jl")
 
 include("utils.jl")
+include("pointer.jl")
 
 include("hsa/HSA.jl")
 include("hip/HIP.jl")
@@ -93,6 +94,15 @@ struct KernelState
     output_context::Ptr{Cvoid}
     printf_output_context::Ptr{Cvoid}
 end
+
+# The address of page-locked host memory as kernels dereference it, for the fields of the
+# `KernelState`: device code refers to memory with plain pointers.
+#
+# CUDA.jl passes the address on the CPU here, as unified addressing makes it the address on
+# the GPU as well. HIP does not document that, only that `hipHostGetDevicePointer` gives
+# the address on the GPU, so that is the one used.
+kernel_pointer(::Type{T}, buf::Mem.HostBuffer) where {T} =
+    reinterpret(Ptr{T}, convert(ROCPtr{T}, buf))
 
 # Device sources must load _before_ the compiler infrastructure,
 # because of generated functions.

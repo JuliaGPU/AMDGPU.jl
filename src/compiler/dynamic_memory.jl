@@ -5,7 +5,7 @@ function create_malloc_hostcall!()
             Ptr{Cvoid}, Tuple{Csize_t}; continuous=true,
         ) do bytesize
             mem = Mem.HostBuffer(bytesize, HIP.hipHostAllocDefault)
-            dev_ptr = Mem.device_ptr(mem)
+            dev_ptr = AMDGPU.kernel_pointer(Cvoid, mem)
             @assert mem.ptr == dev_ptr # TODO
             return dev_ptr
         end
@@ -17,7 +17,7 @@ function create_malloc_hostcall!()
         Base.unsafe_store!(ptr, holder.hc)
         return holder, buf
     end
-    return Mem.device_ptr(hc_buf)
+    return AMDGPU.kernel_pointer(Cvoid, hc_buf)
 end
 
 function create_free_hostcall!()
@@ -37,5 +37,5 @@ function create_free_hostcall!()
         Base.unsafe_store!(ptr, holder.hc)
         return holder, buf
     end
-    return Mem.device_ptr(hc_buf)
+    return AMDGPU.kernel_pointer(Cvoid, hc_buf)
 end

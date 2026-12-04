@@ -25,13 +25,16 @@ end
 @testset "buffer conversions" begin
     stream = AMDGPU.stream()
     buf = Mem.HIPBuffer(16; stream)
-    @test Base.unsafe_convert(Ptr{Cvoid}, buf) == buf.ptr
-    @test Base.unsafe_convert(Ptr{UInt32}, buf) == Ptr{UInt32}(buf.ptr)
+    @test Base.unsafe_convert(ROCPtr{Cvoid}, buf) === buf.ptr
+    @test Base.unsafe_convert(ROCPtr{UInt32}, buf) === ROCPtr{UInt32}(buf.ptr)
+    @test_throws ArgumentError Base.unsafe_convert(Ptr{Cvoid}, buf)
     Mem.free(buf; stream)
 
     buf = Mem.HostBuffer(16)
-    @test Base.unsafe_convert(Ptr{Cvoid}, buf) == buf.ptr
-    @test Base.unsafe_convert(Ptr{UInt32}, buf) == Ptr{UInt32}(buf.ptr)
+    @test Base.unsafe_convert(Ptr{Cvoid}, buf) === buf.ptr
+    @test Base.unsafe_convert(Ptr{UInt32}, buf) === Ptr{UInt32}(buf.ptr)
+    @test Base.unsafe_convert(ROCPtr{Cvoid}, buf) === buf.dev_ptr
+    @test Base.unsafe_convert(ROCPtr{UInt32}, buf) === ROCPtr{UInt32}(buf.dev_ptr)
     Mem.free(buf)
 end
 
@@ -50,7 +53,7 @@ end
     end
     gate_buf = Mem.HostBuffer(2 * sizeof(UInt32), HIP.hipHostMallocCoherent)
     gate = unsafe_wrap(Array, Ptr{UInt32}(gate_buf.ptr), 2)     # (is open, timed out)
-    gate_ptr = Ptr{UInt32}(gate_buf.dev_ptr)
+    gate_ptr = AMDGPU.kernel_pointer(UInt32, gate_buf)
     # a sleep takes 127 * 64 cycles, so this takes at least 20 s at current clock rates
     timeout = 7_500_000
     open_gate() = unsafe_store!(pointer(gate), UInt32(1), :release)

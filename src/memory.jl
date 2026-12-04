@@ -573,25 +573,21 @@ function concurrent_managed_access(dev::HIPDevice)
     end
 end
 
-# NOTE: unlike CUDA.jl, there is no separate type for device pointers, so converting to a
-#       `Ptr` gives the address to use on the device. `host_pointer` gives the address to
-#       use on the host.
-function Base.convert(::Type{Ptr{T}}, managed::Managed) where T
+function Base.convert(::Type{ROCPtr{T}}, managed::Managed) where T
     Base.@lock managed.lock begin
+        # let null pointers pass through as-is
+        ptr = convert(ROCPtr{T}, managed.mem)
+        ptr == ROC_NULL && return ptr
+
         take_ownership!(managed)
-        convert(Ptr{T}, Mem.device_ptr(managed.mem))
+        return ptr
     end
 end
 
-"""
-    host_pointer(::Type{Ptr{T}}, managed::Managed) -> Ptr{T}
-
-The address to access the memory at from the host, after waiting for the operations that
-use it on the device. Only unified and host memory can be accessed from the host.
-"""
-function host_pointer(::Type{Ptr{T}}, managed::Managed{M}) where {T, M}
+function Base.convert(::Type{Ptr{T}}, managed::Managed{M}) where {T, M}
     Base.@lock managed.lock begin
-        if !(M <: Union{Mem.UnifiedBuffer, Mem.HostBuffer})
+        # accessing memory on the CPU: only allowed for host or unified allocations
+        if M == Mem.HIPBuffer
             throw(ArgumentError(
                 """cannot take the CPU address of GPU memory.
 
@@ -604,20 +600,12 @@ function host_pointer(::Type{Ptr{T}}, managed::Managed{M}) where {T, M}
         end
 
         # let null pointers pass through as-is
-        ptr = convert(Ptr{T}, Mem.host_ptr(managed.mem))
+        ptr = convert(Ptr{T}, managed.mem)
         ptr == C_NULL && return ptr
 
         # make sure any work on the memory has finished
         managed.synchronizing && synchronize(managed)
         return ptr
-    end
-end
-
-# TODO workaround until we have HIPPtr
-function Base.convert(::Type{Mem.AbstractAMDBuffer}, managed::Managed{M}) where M
-    Base.@lock managed.lock begin
-        take_ownership!(managed)
-        return managed.mem
     end
 end
 
