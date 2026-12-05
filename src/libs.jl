@@ -55,13 +55,23 @@ function downgrade_bitcode(input::Vector{UInt8}, version::VersionNumber)
     return output
 end
 
-# bitcode versions `llvm-downgrade` can target.
+# the bitcode versions `libllvm_downgrade` can target (v"14.0", v"18.0", ...)
+function downgrade_targets()
+    count = Ref{Csize_t}(0)
+    targets = @ccall libllvm_downgrade.LLVMDGGetTargets(count::Ptr{Csize_t})::Ptr{Cstring}
+    return [VersionNumber(unsafe_string(unsafe_load(targets, i))) for i in 1:count[]]
+end
+
+# the latest target Julia's LLVM can read.
 # GPUCompiler uses typed pointers on LLVM 15 and 16 (Julia 1.10 and 1.11), so both use the 14 target
-const DOWNGRADE_TARGETS = (v"14", v"18", v"20")
+function downgrade_target()
+    latest = Base.libllvm_version < v"17" ? v"14" : Base.libllvm_version
+    return maximum(filter(<=(latest), downgrade_targets()))
+end
 
 # downgrade the device libs to the latest LLVM version Julia supports
 function downgrade_device_libs(src_dir::String)::String
-    target = maximum(Iterators.filter(<=(Base.libllvm_version), DOWNGRADE_TARGETS))
+    target = downgrade_target()
     # ensure this is rebuilt if any of the relevant jlls or the target changes
     scratch_name = replace(string(
         "device_libs-", pkgversion(AMDGPU_LLVM_Backend_jll),
