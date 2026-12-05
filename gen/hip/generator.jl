@@ -1,6 +1,8 @@
 using Clang.Generators
 using JuliaFormatter
 
+include(joinpath(@__DIR__, "..", "argtypes.jl"))
+
 include_dir = normpath(joinpath(ENV["ROCM_PATH"], "include"))
 hip_dir = joinpath(include_dir, "hip")
 options = load_options("hip/hip-generator.toml")
@@ -33,12 +35,19 @@ const no_prepare_state = Set([
     :hipGetDevice,
     :hipSetDevice,
     :hipGetDeviceCount,
-    :hipGetDeviceProperties,
     :hipDeviceGetName,
     :hipDeviceGetAttribute,
     :hipGetDevicePropertiesR0600,
     :hipChooseDeviceR0600,
  ])
+
+# Functions that the headers define inline, as a call of the function that implements them
+# in the current version of the API. The symbol of that name that the library exports is
+# the implementation for older versions, with another ABI, so these become aliases.
+const inline_forwarders = Dict(
+    :hipGetDeviceProperties => :hipGetDevicePropertiesR0600,
+    :hipChooseDevice => :hipChooseDeviceR0600,
+)
 
 # custom rewriter
 function rewrite!(e::Expr)
@@ -56,24 +65,25 @@ function rewrite!(e::Expr)
         @assert f in (:(Base.getproperty), :(Base.setproperty!), :(Base.propertynames))
         return e
     end
+    haskey(inline_forwarders, f) && return :(const $f = $(inline_forwarders[f]))
     stmts = e.args[2].args
     map!(stmts, stmts) do ex
         Meta.isexpr(ex, :macrocall) || return ex
         ex.args[1] === Symbol("@ccall") || return ex
+        rewrite_argtypes!(ex.args[end].args[1], options)
         ex.args[1] = Symbol("@gcsafe_ccall")
-        Expr(:macrocall, Symbol("@check"), nothing, ex)
+        ex
     end
     if !(f in no_prepare_state)
         pushfirst!(stmts, :(AMDGPU.prepare_state()))
     end
-    return e
+    return Expr(:macrocall, Symbol("@checked"), nothing, e)
 end
 
 function rewrite!(dag::ExprDAG)
     for node in get_nodes(dag)
-        for expr in get_exprs(node)
-            rewrite!(expr)
-        end
+        exprs = get_exprs(node)
+        map!(rewrite!, exprs, exprs)
     end
 end
 

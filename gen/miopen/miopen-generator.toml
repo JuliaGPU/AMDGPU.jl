@@ -1,5 +1,5 @@
 [general]
-library_name = "libMIOpen_path"
+library_name = "libMIOpen"
 output_file_path = "../src/dnn/libMIOpen.jl"
 export_symbol_prefixes = []
 output_ignorelist = [

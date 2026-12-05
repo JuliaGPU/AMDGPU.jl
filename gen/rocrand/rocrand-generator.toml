@@ -8,6 +8,9 @@ output_ignorelist = [
     "(__)?HIP.*",
     "rocrand_status",
     "half",
+    "__half",
+    # the anonymous enum of `hip/hip_runtime_api.h`
+    "##Ctag#\\d+",
     "SKEIN_KS_PARITY64",
 ]
 

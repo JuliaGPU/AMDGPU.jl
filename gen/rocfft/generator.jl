@@ -1,6 +1,8 @@
 using Clang.Generators
 using JuliaFormatter
 
+include(joinpath(@__DIR__, "..", "argtypes.jl"))
+
 include_dir = normpath(joinpath(ENV["ROCM_PATH"], "include"))
 rocfft_dir  = joinpath(include_dir, "rocfft")
 options = load_options("rocfft/rocfft-generator.toml")
@@ -11,6 +13,8 @@ push!(args, "-I$include_dir")
 # copy rocfft headers to temp dir and prepend `#include <stddef.h>`
 rocfft_tempdir = mktempdir()
 cp(rocfft_dir, rocfft_tempdir; force=true)
+# the copy has the permissions of the headers, which are read-only in an artifact
+chmod(rocfft_tempdir, 0o700; recursive=true)
 
 headers = [
     joinpath(rocfft_tempdir, header)
@@ -44,6 +48,7 @@ function rewrite!(e::Expr)
     map!(stmts, stmts) do ex
         Meta.isexpr(ex, :macrocall) || return ex
         ex.args[1] === Symbol("@ccall") || return ex
+        rewrite_argtypes!(ex.args[end].args[1], options)
         # TODO: should this be `@gcsafe_ccall`?
         # ex.args[1] = Symbol("@gcsafe_ccall")
         Expr(:macrocall, Symbol("@check"), nothing, ex)

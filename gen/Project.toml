@@ -1,3 +1,9 @@
 [deps]
+Artifacts = "56f22d72-fd6d-98f1-02f0-08ddc0907c33"
 Clang = "40e3b903-d033-50b4-a0cc-940c62c95e31"
 JuliaFormatter = "98e50ef6-434e-11e9-1051-2b60c6c9e899"
+LazyArtifacts = "4af54fe1-eca0-43a8-85a7-787d91b784e3"
+ROCm_Runtime = "3129f4d2-de71-4ff3-9833-76037e3ea355"
+
+[sources]
+ROCm_Runtime = {path = "../ROCm_Runtime"}
