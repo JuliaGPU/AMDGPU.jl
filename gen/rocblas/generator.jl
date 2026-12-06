@@ -34,6 +34,8 @@ function rewrite!(e::Expr)
         Meta.isexpr(ex, :macrocall) || return ex
         ex.args[1] === Symbol("@ccall") || return ex
         rewrite_argtypes!(ex.args[end].args[1], options)
+        # only a function that returns a status can be checked
+        ex.args[end].args[2] === :rocblas_status || return ex
         # TODO: should this be `@gcsafe_ccall`?
         # ex.args[1] = Symbol("@gcsafe_ccall")
         Expr(:macrocall, Symbol("@check"), nothing, ex)
