@@ -948,13 +948,13 @@ end
         end
 
         @testset "axpy! with ranges $rx, $ry" for (rx, ry) in (
-            (1:5, 6:10), (2:3:m, 1:7), (m:-2:1, 1:2:m), (1:4, 8:-1:5),
+            (1:5, 6:10), (2:3:10, 1:3), (10:-2:1, 1:2:10), (1:4, 8:-1:5),
         )
-            d = copy(dy)
-            @test rocBLAS.axpy!(α, dx, rx, d, ry) === d
-            z = copy(y)
-            z[ry] .+= α .* x[rx]
-            @test Array(d) ≈ z
+            x10, y10 = rand(T, 10), rand(T, 10)
+            d = ROCArray(y10)
+            @test rocBLAS.axpy!(α, ROCArray(x10), rx, d, ry) === d
+            y10[ry] .+= α .* x10[rx]
+            @test Array(d) ≈ y10
         end
         @test_throws DimensionMismatch rocBLAS.axpy!(α, dx, 1:2, copy(dy), 1:3)
         @test_throws BoundsError rocBLAS.axpy!(α, dx, 0:1, copy(dy), 1:2)
