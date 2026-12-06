@@ -1193,6 +1193,18 @@ end
                 rocBLAS.gemm_batched!('N', 'N', α, As, Bs, β, Cs)
             end
         end
+        @testset "gemm_batched! (views)" begin
+            # views into one array, so all but the first start at an offset in its buffer
+            As = [view(A, :, :, i) for i in 1:3]
+            Bs = [view(B, :, :, i) for i in 1:3]
+            hA, hB, hC = Array(A), Array(B), Array(C)
+            C2 = copy(C)
+            rocBLAS.gemm_batched!('N', 'N', α, As, Bs, β, [view(C2, :, :, i) for i in 1:3])
+            hC2 = Array(C2)
+            for i in 1:3
+                @test hC2[:, :, i] ≈ α * hA[:, :, i] * hB[:, :, i] + β * hC[:, :, i]
+            end
+        end
         if T != Float16  # rocBLAS has no hgemm_strided_batched
             @testset "gemm_strided_batched!" begin
                 test_device_scalars(C, α, β) do C, α, β
