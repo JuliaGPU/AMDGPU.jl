@@ -64,17 +64,17 @@ end
 
 function rocsparse_error_get_message(error)
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_error_get_message(error::rocsparse_error)::Ptr{Cchar})
+    @ccall librocsparse.rocsparse_error_get_message(error::rocsparse_error)::Ptr{Cchar}
 end
 
 function rocsparse_get_status_name(status)
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_get_status_name(status::rocsparse_status)::Ptr{Cchar})
+    @ccall librocsparse.rocsparse_get_status_name(status::rocsparse_status)::Ptr{Cchar}
 end
 
 function rocsparse_get_status_description(status)
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_get_status_description(status::rocsparse_status)::Ptr{Cchar})
+    @ccall librocsparse.rocsparse_get_status_description(status::rocsparse_status)::Ptr{Cchar}
 end
 
 function rocsparse_set_stream(handle, stream)
@@ -155,7 +155,7 @@ end
 
 function rocsparse_get_mat_index_base(descr)
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_get_mat_index_base(descr::rocsparse_mat_descr)::rocsparse_index_base)
+    @ccall librocsparse.rocsparse_get_mat_index_base(descr::rocsparse_mat_descr)::rocsparse_index_base
 end
 
 @cenum rocsparse_matrix_type_::UInt32 begin
@@ -175,7 +175,7 @@ end
 
 function rocsparse_get_mat_type(descr)
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_get_mat_type(descr::rocsparse_mat_descr)::rocsparse_matrix_type)
+    @ccall librocsparse.rocsparse_get_mat_type(descr::rocsparse_mat_descr)::rocsparse_matrix_type
 end
 
 @cenum rocsparse_fill_mode_::UInt32 begin
@@ -193,7 +193,7 @@ end
 
 function rocsparse_get_mat_fill_mode(descr)
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_get_mat_fill_mode(descr::rocsparse_mat_descr)::rocsparse_fill_mode)
+    @ccall librocsparse.rocsparse_get_mat_fill_mode(descr::rocsparse_mat_descr)::rocsparse_fill_mode
 end
 
 @cenum rocsparse_diag_type_::UInt32 begin
@@ -211,7 +211,7 @@ end
 
 function rocsparse_get_mat_diag_type(descr)
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_get_mat_diag_type(descr::rocsparse_mat_descr)::rocsparse_diag_type)
+    @ccall librocsparse.rocsparse_get_mat_diag_type(descr::rocsparse_mat_descr)::rocsparse_diag_type
 end
 
 @cenum rocsparse_storage_mode_::UInt32 begin
@@ -229,7 +229,7 @@ end
 
 function rocsparse_get_mat_storage_mode(descr)
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_get_mat_storage_mode(descr::rocsparse_mat_descr)::rocsparse_storage_mode)
+    @ccall librocsparse.rocsparse_get_mat_storage_mode(descr::rocsparse_mat_descr)::rocsparse_storage_mode
 end
 
 mutable struct _rocsparse_hyb_mat end
@@ -1724,121 +1724,121 @@ end
 # no prototype is found for this function at rocsparse-debugging.h:45:6, please use with caution
 function rocsparse_enable_debug_kernel_launch()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_enable_debug_kernel_launch()::Cvoid)
+    @ccall librocsparse.rocsparse_enable_debug_kernel_launch()::Cvoid
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:51:23, please use with caution
 function rocsparse_disable_debug_kernel_launch()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_disable_debug_kernel_launch()::Cvoid)
+    @ccall librocsparse.rocsparse_disable_debug_kernel_launch()::Cvoid
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:57:22, please use with caution
 function rocsparse_state_debug_kernel_launch()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_state_debug_kernel_launch()::Cint)
+    @ccall librocsparse.rocsparse_state_debug_kernel_launch()::Cint
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:68:6, please use with caution
 function rocsparse_enable_debug_arguments()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_enable_debug_arguments()::Cvoid)
+    @ccall librocsparse.rocsparse_enable_debug_arguments()::Cvoid
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:76:6, please use with caution
 function rocsparse_disable_debug_arguments()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_disable_debug_arguments()::Cvoid)
+    @ccall librocsparse.rocsparse_disable_debug_arguments()::Cvoid
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:83:5, please use with caution
 function rocsparse_state_debug_arguments()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_state_debug_arguments()::Cint)
+    @ccall librocsparse.rocsparse_state_debug_arguments()::Cint
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:92:6, please use with caution
 function rocsparse_enable_debug_arguments_verbose()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_enable_debug_arguments_verbose()::Cvoid)
+    @ccall librocsparse.rocsparse_enable_debug_arguments_verbose()::Cvoid
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:99:6, please use with caution
 function rocsparse_disable_debug_arguments_verbose()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_disable_debug_arguments_verbose()::Cvoid)
+    @ccall librocsparse.rocsparse_disable_debug_arguments_verbose()::Cvoid
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:106:5, please use with caution
 function rocsparse_state_debug_arguments_verbose()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_state_debug_arguments_verbose()::Cint)
+    @ccall librocsparse.rocsparse_state_debug_arguments_verbose()::Cint
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:116:6, please use with caution
 function rocsparse_enable_debug()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_enable_debug()::Cvoid)
+    @ccall librocsparse.rocsparse_enable_debug()::Cvoid
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:124:6, please use with caution
 function rocsparse_disable_debug()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_disable_debug()::Cvoid)
+    @ccall librocsparse.rocsparse_disable_debug()::Cvoid
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:131:5, please use with caution
 function rocsparse_state_debug()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_state_debug()::Cint)
+    @ccall librocsparse.rocsparse_state_debug()::Cint
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:139:6, please use with caution
 function rocsparse_enable_debug_warnings()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_enable_debug_warnings()::Cvoid)
+    @ccall librocsparse.rocsparse_enable_debug_warnings()::Cvoid
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:146:6, please use with caution
 function rocsparse_disable_debug_warnings()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_disable_debug_warnings()::Cvoid)
+    @ccall librocsparse.rocsparse_disable_debug_warnings()::Cvoid
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:155:6, please use with caution
 function rocsparse_enable_debug_verbose()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_enable_debug_verbose()::Cvoid)
+    @ccall librocsparse.rocsparse_enable_debug_verbose()::Cvoid
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:163:6, please use with caution
 function rocsparse_disable_debug_verbose()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_disable_debug_verbose()::Cvoid)
+    @ccall librocsparse.rocsparse_disable_debug_verbose()::Cvoid
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:169:5, please use with caution
 function rocsparse_state_debug_verbose()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_state_debug_verbose()::Cint)
+    @ccall librocsparse.rocsparse_state_debug_verbose()::Cint
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:176:6, please use with caution
 function rocsparse_enable_debug_force_host_assert()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_enable_debug_force_host_assert()::Cvoid)
+    @ccall librocsparse.rocsparse_enable_debug_force_host_assert()::Cvoid
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:182:6, please use with caution
 function rocsparse_disable_debug_force_host_assert()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_disable_debug_force_host_assert()::Cvoid)
+    @ccall librocsparse.rocsparse_disable_debug_force_host_assert()::Cvoid
 end
 
 # no prototype is found for this function at rocsparse-debugging.h:189:5, please use with caution
 function rocsparse_state_debug_force_host_assert()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_state_debug_force_host_assert()::Cint)
+    @ccall librocsparse.rocsparse_state_debug_force_host_assert()::Cint
 end
 
 function rocsparse_sbsr2csr(handle, dir, mb, nb, bsr_descr, bsr_val, bsr_row_ptr,
@@ -11319,19 +11319,19 @@ end
 # no prototype is found for this function at rocsparse-roctx.h:42:6, please use with caution
 function rocsparse_enable_roctx()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_enable_roctx()::Cvoid)
+    @ccall librocsparse.rocsparse_enable_roctx()::Cvoid
 end
 
 # no prototype is found for this function at rocsparse-roctx.h:48:23, please use with caution
 function rocsparse_disable_roctx()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_disable_roctx()::Cvoid)
+    @ccall librocsparse.rocsparse_disable_roctx()::Cvoid
 end
 
 # no prototype is found for this function at rocsparse-roctx.h:54:22, please use with caution
 function rocsparse_state_roctx()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_state_roctx()::Cint)
+    @ccall librocsparse.rocsparse_state_roctx()::Cint
 end
 
 @cenum rocsparse_solve_mode_::UInt32 begin

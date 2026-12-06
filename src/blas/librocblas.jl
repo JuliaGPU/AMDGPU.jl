@@ -290,7 +290,7 @@ end
 
 function rocblas_pointer_to_mode(ptr)
     AMDGPU.prepare_state()
-    @check @ccall(librocblas.rocblas_pointer_to_mode(ptr::Ptr{Cvoid})::rocblas_pointer_mode)
+    @ccall librocblas.rocblas_pointer_to_mode(ptr::Ptr{Cvoid})::rocblas_pointer_mode
 end
 
 function rocblas_set_vector(n, elem_size, x, incx, y, incy)
@@ -15823,12 +15823,12 @@ end
 
 function rocblas_status_to_string(status)
     AMDGPU.prepare_state()
-    @check @ccall(librocblas.rocblas_status_to_string(status::rocblas_status)::Ptr{Cchar})
+    @ccall librocblas.rocblas_status_to_string(status::rocblas_status)::Ptr{Cchar}
 end
 
 function rocblas_initialize()
     AMDGPU.prepare_state()
-    @check @ccall(librocblas.rocblas_initialize()::Cvoid)
+    @ccall librocblas.rocblas_initialize()::Cvoid
 end
 
 function rocblas_get_version_string(buf, len)
@@ -15866,12 +15866,12 @@ end
 
 function rocblas_is_device_memory_size_query(handle)
     AMDGPU.prepare_state()
-    @check @ccall(librocblas.rocblas_is_device_memory_size_query(handle::rocblas_handle)::Bool)
+    @ccall librocblas.rocblas_is_device_memory_size_query(handle::rocblas_handle)::Bool
 end
 
 function rocblas_device_malloc_success(ptr)
     AMDGPU.prepare_state()
-    @check @ccall(librocblas.rocblas_device_malloc_success(ptr::Ptr{rocblas_device_malloc_base})::Bool)
+    @ccall librocblas.rocblas_device_malloc_success(ptr::Ptr{rocblas_device_malloc_base})::Bool
 end
 
 function rocblas_device_malloc_ptr(ptr, res)
@@ -15894,7 +15894,7 @@ end
 
 function rocblas_device_malloc_set_default_memory_size(size)
     AMDGPU.prepare_state()
-    @check @ccall(librocblas.rocblas_device_malloc_set_default_memory_size(size::Csize_t)::Cvoid)
+    @ccall librocblas.rocblas_device_malloc_set_default_memory_size(size::Csize_t)::Cvoid
 end
 
 function rocblas_get_device_memory_size(handle, size)
@@ -15917,17 +15917,17 @@ end
 
 function rocblas_is_managing_device_memory(handle)
     AMDGPU.prepare_state()
-    @check @ccall(librocblas.rocblas_is_managing_device_memory(handle::rocblas_handle)::Bool)
+    @ccall librocblas.rocblas_is_managing_device_memory(handle::rocblas_handle)::Bool
 end
 
 function rocblas_is_user_managing_device_memory(handle)
     AMDGPU.prepare_state()
-    @check @ccall(librocblas.rocblas_is_user_managing_device_memory(handle::rocblas_handle)::Bool)
+    @ccall librocblas.rocblas_is_user_managing_device_memory(handle::rocblas_handle)::Bool
 end
 
 function rocblas_abort()
     AMDGPU.prepare_state()
-    @check @ccall(librocblas.rocblas_abort()::Cvoid)
+    @ccall librocblas.rocblas_abort()::Cvoid
 end
 
 # Skipping MacroDefinition: ROCBLAS_EXPORT __attribute__ ( ( visibility ( "default" ) ) )

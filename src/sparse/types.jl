@@ -35,9 +35,7 @@ end
 ## index type
 
 function Base.convert(::Type{rocsparse_indextype}, T::DataType)
-    if T == Int16
-        return rocsparse_indextype_u16
-    elseif T == Int32
+    if T == Int32
         return rocsparse_indextype_i32
     elseif T == Int64
         return rocsparse_indextype_i64
@@ -47,9 +45,7 @@ function Base.convert(::Type{rocsparse_indextype}, T::DataType)
 end
 
 function Base.convert(::Type{Type}, T::rocsparse_indextype)
-    if T == rocsparse_indextype_u16
-        return Int16
-    elseif T == rocsparse_indextype_i32
+    if T == rocsparse_indextype_i32
         return Int32
     elseif T == rocsparse_indextype_i64
         return Int64
