@@ -41,7 +41,7 @@ for (fname,elty) in ((:rocsparse_sbsrmv, :Float32),
             $fname(
                 handle(), A.dir, transa, mb, nb,
                 nnz(A), Ref{$elty}(alpha), desc, nonzeros(A), A.rowPtr,
-                A.colVal, A.blockDim, X, beta, Y)
+                A.colVal, A.blockDim, C_NULL, X, Ref{$elty}(beta), Y)
             Y
         end
     end

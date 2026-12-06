@@ -49,7 +49,7 @@ for (fname,elty) in ((:rocsparse_sbsrmm, :Float32),
             $fname(
                 handle(), A.dir, transa, transb, mb, n, kb, A.nnzb,
                 Ref{$elty}(alpha), desc, nonzeros(A),A.rowPtr, A.colVal,
-                A.blockDim, B, ldb, beta, C, ldc)
+                A.blockDim, B, ldb, Ref{$elty}(beta), C, ldc)
             C
         end
     end
@@ -87,7 +87,7 @@ for (fname,elty) in ((:rocsparse_scsrmm, :Float32),
 
             $fname(
                 handle(), transa, transb, m, n, k, nnz(A), Ref{$elty}(alpha), desc,
-                nonzeros(A), A.rowPtr, A.colVal, B, ldb, beta, C, ldc)
+                nonzeros(A), A.rowPtr, A.colVal, B, ldb, Ref{$elty}(beta), C, ldc)
             C
         end
         function mm2!(
@@ -121,7 +121,7 @@ for (fname,elty) in ((:rocsparse_scsrmm, :Float32),
 
             $fname(
                 handle(), ctransa, transb, m, n, k, nnz(A), Ref{$elty}(alpha), desc,
-                nonzeros(A), A.colPtr, rowvals(A), B, ldb, beta, C, ldc)
+                nonzeros(A), A.colPtr, rowvals(A), B, ldb, Ref{$elty}(beta), C, ldc)
             C
         end
     end
