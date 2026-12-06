@@ -1,0 +1,78 @@
+# Pointer types of the arguments of the rocrand wrappers, in the format of
+# `gen/argtypes.jl`, written by `gen/rocptr_argtypes.jl` from the metadata of
+# ROCm/rocm-fortran-generator at 8dcb78e73b761743d3b8c9fcbed1e4de03270358 and the ROCm headers.
+# Not applied yet: for the change that introduces the ROCPtr types. Do not edit by
+# hand, change the Fortran metadata or the rules of `gen/rocptr_argtypes.jl` instead.
+
+[api.rocrand_create_discrete_distribution.argtypes]
+4 = "Ref"
+
+[api.rocrand_create_generator.argtypes]
+1 = "Ref"
+
+[api.rocrand_create_generator_host.argtypes]
+1 = "Ref"
+
+[api.rocrand_create_generator_host_blocking.argtypes]
+1 = "Ref"
+
+[api.rocrand_create_poisson_distribution.argtypes]
+2 = "Ref"
+
+[api.rocrand_generate.argtypes]
+2 = "ROCPtr"
+
+[api.rocrand_generate_char.argtypes]
+2 = "ROCPtr"
+
+[api.rocrand_generate_log_normal.argtypes]
+2 = "ROCPtr"
+
+[api.rocrand_generate_log_normal_double.argtypes]
+2 = "ROCPtr"
+
+[api.rocrand_generate_log_normal_half.argtypes]
+2 = "ROCPtr"
+
+[api.rocrand_generate_long_long.argtypes]
+2 = "ROCPtr"
+
+[api.rocrand_generate_normal.argtypes]
+2 = "ROCPtr"
+
+[api.rocrand_generate_normal_double.argtypes]
+2 = "ROCPtr"
+
+[api.rocrand_generate_normal_half.argtypes]
+2 = "ROCPtr"
+
+[api.rocrand_generate_poisson.argtypes]
+2 = "ROCPtr"
+
+[api.rocrand_generate_short.argtypes]
+2 = "ROCPtr"
+
+[api.rocrand_generate_uniform.argtypes]
+2 = "ROCPtr"
+
+[api.rocrand_generate_uniform_double.argtypes]
+2 = "ROCPtr"
+
+[api.rocrand_generate_uniform_half.argtypes]
+2 = "ROCPtr"
+
+[api.rocrand_get_direction_vectors32.argtypes]
+1 = "Ref"
+
+[api.rocrand_get_direction_vectors64.argtypes]
+1 = "Ref"
+
+[api.rocrand_get_scramble_constants32.argtypes]
+1 = "Ref"
+
+[api.rocrand_get_scramble_constants64.argtypes]
+1 = "Ref"
+
+[api.rocrand_get_version.argtypes]
+1 = "Ref"
+

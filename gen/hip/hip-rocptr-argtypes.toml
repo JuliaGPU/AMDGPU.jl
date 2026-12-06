@@ -1,0 +1,1190 @@
+# Pointer types of the arguments of the hip wrappers, in the format of
+# `gen/argtypes.jl`, written by `gen/rocptr_argtypes.jl` from the metadata of
+# ROCm/rocm-fortran-generator at 8dcb78e73b761743d3b8c9fcbed1e4de03270358 and the ROCm headers.
+# Not applied yet: for the change that introduces the ROCPtr types. Do not edit by
+# hand, change the Fortran metadata or the rules of `gen/rocptr_argtypes.jl` instead.
+
+[api.__hipGetPCH.argtypes]
+1 = "Ref"
+
+[api.__hipPopCallConfiguration.argtypes]
+1 = "Ref"
+2 = "Ref"
+4 = "Ref"
+
+[api.hipArray3DCreate.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipArray3DGetDescriptor.argtypes]
+1 = "Ref"
+
+[api.hipArrayCreate.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipArrayGetDescriptor.argtypes]
+1 = "Ref"
+
+[api.hipArrayGetInfo.argtypes]
+1 = "Ref"
+2 = "Ref"
+3 = "Ref"
+
+[api.hipBindTexture.argtypes]
+1 = "Ref"
+2 = "Ref"
+4 = "Ref"
+
+[api.hipBindTexture2D.argtypes]
+1 = "Ref"
+2 = "Ref"
+4 = "Ref"
+
+[api.hipBindTextureToArray.argtypes]
+1 = "Ref"
+3 = "Ref"
+
+[api.hipBindTextureToMipmappedArray.argtypes]
+1 = "Ref"
+3 = "Ref"
+
+[api.hipChooseDeviceR0600.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipCreateSurfaceObject.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipCreateTextureObject.argtypes]
+1 = "Ref"
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+
+[api.hipCtxCreate.argtypes]
+1 = "Ref"
+
+[api.hipCtxGetApiVersion.argtypes]
+2 = "Ref"
+
+[api.hipCtxGetCacheConfig.argtypes]
+1 = "Ref"
+
+[api.hipCtxGetDevice.argtypes]
+1 = "Ref"
+
+[api.hipCtxGetFlags.argtypes]
+1 = "Ref"
+
+[api.hipCtxGetSharedMemConfig.argtypes]
+1 = "Ref"
+
+[api.hipCtxPopCurrent.argtypes]
+1 = "Ref"
+
+[api.hipDevResourceGenerateDesc.argtypes]
+1 = "Ref"
+
+[api.hipDevSmResourceSplit.argtypes]
+3 = "Ref"
+4 = "Ref"
+
+[api.hipDevSmResourceSplitByCount.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+
+[api.hipDeviceCanAccessPeer.argtypes]
+1 = "Ref"
+
+[api.hipDeviceComputeCapability.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipDeviceGet.argtypes]
+1 = "Ref"
+
+[api.hipDeviceGetAttribute.argtypes]
+1 = "Ref"
+
+[api.hipDeviceGetByPCIBusId.argtypes]
+1 = "Ref"
+
+[api.hipDeviceGetCacheConfig.argtypes]
+1 = "Ref"
+
+[api.hipDeviceGetDefaultMemPool.argtypes]
+1 = "Ref"
+
+[api.hipDeviceGetDevResource.argtypes]
+2 = "Ref"
+
+[api.hipDeviceGetExecutionCtx.argtypes]
+1 = "Ref"
+
+[api.hipDeviceGetLimit.argtypes]
+1 = "Ref"
+
+[api.hipDeviceGetLuid.argtypes]
+2 = "Ref"
+
+[api.hipDeviceGetMemPool.argtypes]
+1 = "Ref"
+
+[api.hipDeviceGetP2PAttribute.argtypes]
+1 = "Ref"
+
+[api.hipDeviceGetSharedMemConfig.argtypes]
+1 = "Ref"
+
+[api.hipDeviceGetStreamPriorityRange.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipDeviceGetTexture1DLinearMaxWidth.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipDeviceGetUuid.argtypes]
+1 = "Ref"
+
+[api.hipDevicePrimaryCtxGetState.argtypes]
+2 = "Ref"
+3 = "Ref"
+
+[api.hipDevicePrimaryCtxRetain.argtypes]
+1 = "Ref"
+
+[api.hipDeviceTotalMem.argtypes]
+1 = "Ref"
+
+[api.hipDriverGetVersion.argtypes]
+1 = "Ref"
+
+[api.hipDrvGetErrorName.argtypes]
+2 = "Ref"
+
+[api.hipDrvGetErrorString.argtypes]
+2 = "Ref"
+
+[api.hipDrvGraphAddMemFreeNode.argtypes]
+1 = "Ref"
+
+[api.hipDrvGraphAddMemcpyNode.argtypes]
+1 = "Ref"
+5 = "Ref"
+
+[api.hipDrvGraphAddMemsetNode.argtypes]
+1 = "Ref"
+5 = "Ref"
+
+[api.hipDrvGraphExecMemcpyNodeSetParams.argtypes]
+3 = "Ref"
+
+[api.hipDrvGraphExecMemsetNodeSetParams.argtypes]
+3 = "Ref"
+
+[api.hipDrvGraphMemcpyNodeGetParams.argtypes]
+2 = "Ref"
+
+[api.hipDrvGraphMemcpyNodeSetParams.argtypes]
+2 = "Ref"
+
+[api.hipDrvLaunchKernelEx.argtypes]
+1 = "Ref"
+
+[api.hipDrvMemcpy2DUnaligned.argtypes]
+1 = "Ref"
+
+[api.hipDrvMemcpy3D.argtypes]
+1 = "Ref"
+
+[api.hipDrvMemcpy3DAsync.argtypes]
+1 = "Ref"
+
+[api.hipEventCreate.argtypes]
+1 = "Ref"
+
+[api.hipEventCreateWithFlags.argtypes]
+1 = "Ref"
+
+[api.hipEventElapsedTime.argtypes]
+1 = "Ref"
+
+[api.hipExecutionCtxGetDevResource.argtypes]
+2 = "Ref"
+
+[api.hipExecutionCtxGetDevice.argtypes]
+1 = "Ref"
+
+[api.hipExecutionCtxGetId.argtypes]
+2 = "Ref"
+
+[api.hipExecutionCtxStreamCreate.argtypes]
+1 = "Ref"
+
+[api.hipExtGetLinkTypeAndHopCount.argtypes]
+3 = "Ref"
+4 = "Ref"
+
+[api.hipExtMallocWithFlags.argtypes]
+1 = "Ref"
+
+[api.hipExtStreamCreateWithCUMask.argtypes]
+1 = "Ref"
+
+[api.hipExternalMemoryGetMappedBuffer.argtypes]
+1 = "Ref"
+3 = "Ref"
+
+[api.hipExternalMemoryGetMappedMipmappedArray.argtypes]
+1 = "Ref"
+3 = "Ref"
+
+[api.hipFree.argtypes]
+1 = "ROCPtr"
+
+[api.hipFreeAsync.argtypes]
+1 = "ROCPtr"
+
+[api.hipFuncGetAttribute.argtypes]
+1 = "Ref"
+
+[api.hipFuncGetAttributes.argtypes]
+1 = "Ref"
+
+[api.hipGetChannelDesc.argtypes]
+1 = "Ref"
+
+[api.hipGetDevice.argtypes]
+1 = "Ref"
+
+[api.hipGetDeviceCount.argtypes]
+1 = "Ref"
+
+[api.hipGetDeviceFlags.argtypes]
+1 = "Ref"
+
+[api.hipGetDevicePropertiesR0600.argtypes]
+1 = "Ref"
+
+[api.hipGetDriverEntryPoint.argtypes]
+2 = "Ref"
+4 = "Ref"
+
+[api.hipGetDriverEntryPoint_spt.argtypes]
+2 = "Ref"
+4 = "Ref"
+
+[api.hipGetFuncBySymbol.argtypes]
+1 = "Ref"
+
+[api.hipGetMipmappedArrayLevel.argtypes]
+1 = "Ref"
+
+[api.hipGetProcAddress.argtypes]
+2 = "Ref"
+5 = "Ref"
+
+[api.hipGetProcAddress_spt.argtypes]
+2 = "Ref"
+5 = "Ref"
+
+[api.hipGetSymbolAddress.argtypes]
+1 = "Ref"
+
+[api.hipGetSymbolSize.argtypes]
+1 = "Ref"
+
+[api.hipGetTextureAlignmentOffset.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipGetTextureObjectResourceDesc.argtypes]
+1 = "Ref"
+
+[api.hipGetTextureObjectResourceViewDesc.argtypes]
+1 = "Ref"
+
+[api.hipGetTextureObjectTextureDesc.argtypes]
+1 = "Ref"
+
+[api.hipGetTextureReference.argtypes]
+1 = "Ref"
+
+[api.hipGraphAddBatchMemOpNode.argtypes]
+1 = "Ref"
+5 = "Ref"
+
+[api.hipGraphAddChildGraphNode.argtypes]
+1 = "Ref"
+
+[api.hipGraphAddEmptyNode.argtypes]
+1 = "Ref"
+
+[api.hipGraphAddEventRecordNode.argtypes]
+1 = "Ref"
+
+[api.hipGraphAddEventWaitNode.argtypes]
+1 = "Ref"
+
+[api.hipGraphAddExternalSemaphoresSignalNode.argtypes]
+1 = "Ref"
+5 = "Ref"
+
+[api.hipGraphAddExternalSemaphoresWaitNode.argtypes]
+1 = "Ref"
+5 = "Ref"
+
+[api.hipGraphAddHostNode.argtypes]
+1 = "Ref"
+5 = "Ref"
+
+[api.hipGraphAddKernelNode.argtypes]
+1 = "Ref"
+5 = "Ref"
+
+[api.hipGraphAddMemAllocNode.argtypes]
+1 = "Ref"
+5 = "Ref"
+
+[api.hipGraphAddMemFreeNode.argtypes]
+1 = "Ref"
+5 = "ROCPtr"
+
+[api.hipGraphAddMemcpyNode.argtypes]
+1 = "Ref"
+5 = "Ref"
+
+[api.hipGraphAddMemcpyNode1D.argtypes]
+1 = "Ref"
+5 = "PtrOrROCPtr"
+6 = "PtrOrROCPtr"
+
+[api.hipGraphAddMemcpyNodeFromSymbol.argtypes]
+1 = "Ref"
+5 = "PtrOrROCPtr"
+
+[api.hipGraphAddMemcpyNodeToSymbol.argtypes]
+1 = "Ref"
+6 = "PtrOrROCPtr"
+
+[api.hipGraphAddMemsetNode.argtypes]
+1 = "Ref"
+5 = "Ref"
+
+[api.hipGraphAddNode.argtypes]
+1 = "Ref"
+5 = "Ref"
+
+[api.hipGraphBatchMemOpNodeGetParams.argtypes]
+2 = "Ref"
+
+[api.hipGraphBatchMemOpNodeSetParams.argtypes]
+2 = "Ref"
+
+[api.hipGraphChildGraphNodeGetGraph.argtypes]
+2 = "Ref"
+
+[api.hipGraphClone.argtypes]
+1 = "Ref"
+
+[api.hipGraphCreate.argtypes]
+1 = "Ref"
+
+[api.hipGraphEventRecordNodeGetEvent.argtypes]
+2 = "Ref"
+
+[api.hipGraphEventWaitNodeGetEvent.argtypes]
+2 = "Ref"
+
+[api.hipGraphExecBatchMemOpNodeSetParams.argtypes]
+3 = "Ref"
+
+[api.hipGraphExecExternalSemaphoresSignalNodeSetParams.argtypes]
+3 = "Ref"
+
+[api.hipGraphExecExternalSemaphoresWaitNodeSetParams.argtypes]
+3 = "Ref"
+
+[api.hipGraphExecGetFlags.argtypes]
+2 = "Ref"
+
+[api.hipGraphExecHostNodeSetParams.argtypes]
+3 = "Ref"
+
+[api.hipGraphExecKernelNodeSetParams.argtypes]
+3 = "Ref"
+
+[api.hipGraphExecMemcpyNodeSetParams.argtypes]
+3 = "Ref"
+
+[api.hipGraphExecMemcpyNodeSetParams1D.argtypes]
+3 = "PtrOrROCPtr"
+4 = "PtrOrROCPtr"
+
+[api.hipGraphExecMemcpyNodeSetParamsFromSymbol.argtypes]
+3 = "PtrOrROCPtr"
+
+[api.hipGraphExecMemcpyNodeSetParamsToSymbol.argtypes]
+4 = "PtrOrROCPtr"
+
+[api.hipGraphExecMemsetNodeSetParams.argtypes]
+3 = "Ref"
+
+[api.hipGraphExecNodeSetParams.argtypes]
+3 = "Ref"
+
+[api.hipGraphExecUpdate.argtypes]
+3 = "Ref"
+4 = "Ref"
+
+[api.hipGraphExternalSemaphoresSignalNodeGetParams.argtypes]
+2 = "Ref"
+
+[api.hipGraphExternalSemaphoresSignalNodeSetParams.argtypes]
+2 = "Ref"
+
+[api.hipGraphExternalSemaphoresWaitNodeGetParams.argtypes]
+2 = "Ref"
+
+[api.hipGraphExternalSemaphoresWaitNodeSetParams.argtypes]
+2 = "Ref"
+
+[api.hipGraphGetEdges.argtypes]
+4 = "Ref"
+
+[api.hipGraphGetNodes.argtypes]
+3 = "Ref"
+
+[api.hipGraphGetRootNodes.argtypes]
+3 = "Ref"
+
+[api.hipGraphHostNodeGetParams.argtypes]
+2 = "Ref"
+
+[api.hipGraphHostNodeSetParams.argtypes]
+2 = "Ref"
+
+[api.hipGraphInstantiate.argtypes]
+1 = "Ref"
+3 = "Ref"
+
+[api.hipGraphInstantiateWithFlags.argtypes]
+1 = "Ref"
+
+[api.hipGraphInstantiateWithParams.argtypes]
+1 = "Ref"
+3 = "Ref"
+
+[api.hipGraphKernelNodeGetAttribute.argtypes]
+3 = "Ref"
+
+[api.hipGraphKernelNodeGetParams.argtypes]
+2 = "Ref"
+
+[api.hipGraphKernelNodeSetAttribute.argtypes]
+3 = "Ref"
+
+[api.hipGraphKernelNodeSetParams.argtypes]
+2 = "Ref"
+
+[api.hipGraphMemAllocNodeGetParams.argtypes]
+2 = "Ref"
+
+[api.hipGraphMemcpyNodeGetParams.argtypes]
+2 = "Ref"
+
+[api.hipGraphMemcpyNodeSetParams.argtypes]
+2 = "Ref"
+
+[api.hipGraphMemcpyNodeSetParams1D.argtypes]
+2 = "PtrOrROCPtr"
+3 = "PtrOrROCPtr"
+
+[api.hipGraphMemcpyNodeSetParamsFromSymbol.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.hipGraphMemcpyNodeSetParamsToSymbol.argtypes]
+3 = "PtrOrROCPtr"
+
+[api.hipGraphMemsetNodeGetParams.argtypes]
+2 = "Ref"
+
+[api.hipGraphMemsetNodeSetParams.argtypes]
+2 = "Ref"
+
+[api.hipGraphNodeFindInClone.argtypes]
+1 = "Ref"
+
+[api.hipGraphNodeGetDependencies.argtypes]
+3 = "Ref"
+
+[api.hipGraphNodeGetDependentNodes.argtypes]
+3 = "Ref"
+
+[api.hipGraphNodeGetEnabled.argtypes]
+3 = "Ref"
+
+[api.hipGraphNodeGetType.argtypes]
+2 = "Ref"
+
+[api.hipGraphNodeSetParams.argtypes]
+2 = "Ref"
+
+[api.hipGraphicsResourceGetMappedPointer.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipGraphicsSubResourceGetMappedArray.argtypes]
+1 = "Ref"
+
+[api.hipGreenCtxCreate.argtypes]
+1 = "Ref"
+
+[api.hipHostAlloc.argtypes]
+1 = "Ref"
+
+[api.hipHostGetDevicePointer.argtypes]
+1 = "Ref"
+
+[api.hipHostGetFlags.argtypes]
+1 = "Ref"
+
+[api.hipHostMalloc.argtypes]
+1 = "Ref"
+
+[api.hipImportExternalMemory.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipImportExternalSemaphore.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipIpcCloseMemHandle.argtypes]
+1 = "ROCPtr"
+
+[api.hipIpcGetEventHandle.argtypes]
+1 = "Ref"
+
+[api.hipIpcGetMemHandle.argtypes]
+1 = "Ref"
+2 = "ROCPtr"
+
+[api.hipIpcOpenEventHandle.argtypes]
+1 = "Ref"
+
+[api.hipIpcOpenMemHandle.argtypes]
+1 = "Ref"
+
+[api.hipKernelGetAttribute.argtypes]
+1 = "Ref"
+
+[api.hipKernelGetFunction.argtypes]
+1 = "Ref"
+
+[api.hipKernelGetLibrary.argtypes]
+1 = "Ref"
+
+[api.hipKernelGetName.argtypes]
+1 = "Ref"
+
+[api.hipKernelGetParamInfo.argtypes]
+3 = "Ref"
+4 = "Ref"
+
+[api.hipLaunchKernelExC.argtypes]
+1 = "Ref"
+
+[api.hipLibraryGetGlobal.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipLibraryGetKernel.argtypes]
+1 = "Ref"
+
+[api.hipLibraryGetKernelCount.argtypes]
+1 = "Ref"
+
+[api.hipLibraryGetManaged.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipLibraryGetModule.argtypes]
+1 = "Ref"
+
+[api.hipLibraryLoadData.argtypes]
+1 = "Ref"
+
+[api.hipLibraryLoadFromFile.argtypes]
+1 = "Ref"
+
+[api.hipLinkComplete.argtypes]
+2 = "Ref"
+3 = "Ref"
+
+[api.hipLinkCreate.argtypes]
+4 = "Ref"
+
+[api.hipMalloc.argtypes]
+1 = "Ref"
+
+[api.hipMalloc3D.argtypes]
+1 = "Ref"
+
+[api.hipMalloc3DArray.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipMallocArray.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipMallocAsync.argtypes]
+1 = "Ref"
+
+[api.hipMallocFromPoolAsync.argtypes]
+1 = "Ref"
+
+[api.hipMallocHost.argtypes]
+1 = "Ref"
+
+[api.hipMallocManaged.argtypes]
+1 = "Ref"
+
+[api.hipMallocMipmappedArray.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipMallocPitch.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipMemAddressFree.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemAddressReserve.argtypes]
+1 = "Ref"
+
+[api.hipMemAdvise.argtypes]
+1 = "PtrOrROCPtr"
+
+[api.hipMemAdvise_v2.argtypes]
+1 = "PtrOrROCPtr"
+
+[api.hipMemAllocHost.argtypes]
+1 = "Ref"
+
+[api.hipMemAllocPitch.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipMemCreate.argtypes]
+1 = "Ref"
+3 = "Ref"
+
+[api.hipMemGetAccess.argtypes]
+1 = "Ref"
+2 = "Ref"
+3 = "ROCPtr"
+
+[api.hipMemGetAddressRange.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipMemGetAllocationGranularity.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipMemGetAllocationPropertiesFromHandle.argtypes]
+1 = "Ref"
+
+[api.hipMemGetDefaultMemPool.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipMemGetInfo.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipMemGetMemPool.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipMemImportFromShareableHandle.argtypes]
+1 = "Ref"
+
+[api.hipMemMap.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemPoolCreate.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipMemPoolExportPointer.argtypes]
+1 = "Ref"
+2 = "ROCPtr"
+
+[api.hipMemPoolGetAccess.argtypes]
+1 = "Ref"
+3 = "Ref"
+
+[api.hipMemPoolImportFromShareableHandle.argtypes]
+1 = "Ref"
+
+[api.hipMemPoolImportPointer.argtypes]
+1 = "Ref"
+3 = "Ref"
+
+[api.hipMemPrefetchAsync.argtypes]
+1 = "PtrOrROCPtr"
+
+[api.hipMemPrefetchAsync_v2.argtypes]
+1 = "PtrOrROCPtr"
+
+[api.hipMemPtrGetInfo.argtypes]
+1 = "ROCPtr"
+2 = "Ref"
+
+[api.hipMemRangeGetAttribute.argtypes]
+4 = "PtrOrROCPtr"
+
+[api.hipMemRangeGetAttributes.argtypes]
+5 = "PtrOrROCPtr"
+
+[api.hipMemRetainAllocationHandle.argtypes]
+1 = "Ref"
+2 = "ROCPtr"
+
+[api.hipMemSetAccess.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemSetMemPool.argtypes]
+1 = "Ref"
+
+[api.hipMemUnmap.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemcpy.argtypes]
+1 = "PtrOrROCPtr"
+2 = "PtrOrROCPtr"
+
+[api.hipMemcpy2D.argtypes]
+1 = "PtrOrROCPtr"
+3 = "PtrOrROCPtr"
+
+[api.hipMemcpy2DAsync.argtypes]
+1 = "PtrOrROCPtr"
+3 = "PtrOrROCPtr"
+
+[api.hipMemcpy2DAsync_spt.argtypes]
+1 = "PtrOrROCPtr"
+3 = "PtrOrROCPtr"
+
+[api.hipMemcpy2DFromArray.argtypes]
+1 = "PtrOrROCPtr"
+
+[api.hipMemcpy2DFromArrayAsync.argtypes]
+1 = "PtrOrROCPtr"
+
+[api.hipMemcpy2DFromArrayAsync_spt.argtypes]
+1 = "PtrOrROCPtr"
+
+[api.hipMemcpy2DFromArray_spt.argtypes]
+1 = "PtrOrROCPtr"
+
+[api.hipMemcpy2DToArray.argtypes]
+4 = "PtrOrROCPtr"
+
+[api.hipMemcpy2DToArrayAsync.argtypes]
+4 = "PtrOrROCPtr"
+
+[api.hipMemcpy2DToArrayAsync_spt.argtypes]
+4 = "PtrOrROCPtr"
+
+[api.hipMemcpy2DToArray_spt.argtypes]
+4 = "PtrOrROCPtr"
+
+[api.hipMemcpy2D_spt.argtypes]
+1 = "PtrOrROCPtr"
+3 = "PtrOrROCPtr"
+
+[api.hipMemcpy3D.argtypes]
+1 = "Ref"
+
+[api.hipMemcpy3DAsync.argtypes]
+1 = "Ref"
+
+[api.hipMemcpy3DAsync_spt.argtypes]
+1 = "Ref"
+
+[api.hipMemcpy3DBatchAsync.argtypes]
+3 = "Ref"
+
+[api.hipMemcpy3DPeer.argtypes]
+1 = "Ref"
+
+[api.hipMemcpy3DPeerAsync.argtypes]
+1 = "Ref"
+
+[api.hipMemcpy3D_spt.argtypes]
+1 = "Ref"
+
+[api.hipMemcpyAsync.argtypes]
+1 = "PtrOrROCPtr"
+2 = "PtrOrROCPtr"
+
+[api.hipMemcpyAsync_spt.argtypes]
+1 = "PtrOrROCPtr"
+2 = "PtrOrROCPtr"
+
+[api.hipMemcpyBatchAsync.argtypes]
+8 = "Ref"
+
+[api.hipMemcpyFromArray.argtypes]
+1 = "PtrOrROCPtr"
+
+[api.hipMemcpyFromArray_spt.argtypes]
+1 = "PtrOrROCPtr"
+
+[api.hipMemcpyFromSymbol.argtypes]
+1 = "PtrOrROCPtr"
+
+[api.hipMemcpyFromSymbolAsync.argtypes]
+1 = "PtrOrROCPtr"
+
+[api.hipMemcpyFromSymbolAsync_spt.argtypes]
+1 = "PtrOrROCPtr"
+
+[api.hipMemcpyFromSymbol_spt.argtypes]
+1 = "PtrOrROCPtr"
+
+[api.hipMemcpyParam2D.argtypes]
+1 = "Ref"
+
+[api.hipMemcpyParam2DAsync.argtypes]
+1 = "Ref"
+
+[api.hipMemcpyPeer.argtypes]
+1 = "ROCPtr"
+3 = "ROCPtr"
+
+[api.hipMemcpyPeerAsync.argtypes]
+1 = "ROCPtr"
+3 = "ROCPtr"
+
+[api.hipMemcpyToArray.argtypes]
+4 = "PtrOrROCPtr"
+
+[api.hipMemcpyToSymbol.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.hipMemcpyToSymbolAsync.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.hipMemcpyToSymbolAsync_spt.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.hipMemcpyToSymbol_spt.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.hipMemcpyWithStream.argtypes]
+1 = "PtrOrROCPtr"
+2 = "PtrOrROCPtr"
+
+[api.hipMemcpy_spt.argtypes]
+1 = "PtrOrROCPtr"
+2 = "PtrOrROCPtr"
+
+[api.hipMemset.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemset2D.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemset2DAsync.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemset2DAsync_spt.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemset2D_spt.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemsetAsync.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemsetAsync_spt.argtypes]
+1 = "ROCPtr"
+
+[api.hipMemset_spt.argtypes]
+1 = "ROCPtr"
+
+[api.hipMipmappedArrayCreate.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipMipmappedArrayGetLevel.argtypes]
+1 = "Ref"
+
+[api.hipMipmappedArrayGetMemoryRequirements.argtypes]
+1 = "Ref"
+
+[api.hipModuleGetFunction.argtypes]
+1 = "Ref"
+
+[api.hipModuleGetFunctionCount.argtypes]
+1 = "Ref"
+
+[api.hipModuleGetGlobal.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipModuleGetTexRef.argtypes]
+1 = "Ref"
+
+[api.hipModuleLoad.argtypes]
+1 = "Ref"
+
+[api.hipModuleLoadData.argtypes]
+1 = "Ref"
+
+[api.hipModuleLoadDataEx.argtypes]
+1 = "Ref"
+
+[api.hipModuleLoadFatBinary.argtypes]
+1 = "Ref"
+
+[api.hipModuleOccupancyMaxActiveBlocksPerMultiprocessor.argtypes]
+1 = "Ref"
+
+[api.hipModuleOccupancyMaxActiveBlocksPerMultiprocessorWithFlags.argtypes]
+1 = "Ref"
+
+[api.hipModuleOccupancyMaxPotentialBlockSize.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipModuleOccupancyMaxPotentialBlockSizeWithFlags.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipOccupancyAvailableDynamicSMemPerBlock.argtypes]
+1 = "Ref"
+
+[api.hipOccupancyMaxActiveBlocksPerMultiprocessor.argtypes]
+1 = "Ref"
+
+[api.hipOccupancyMaxActiveBlocksPerMultiprocessorWithFlags.argtypes]
+1 = "Ref"
+
+[api.hipOccupancyMaxActiveClusters.argtypes]
+1 = "Ref"
+3 = "Ref"
+
+[api.hipOccupancyMaxPotentialBlockSize.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipOccupancyMaxPotentialClusterSize.argtypes]
+1 = "Ref"
+3 = "Ref"
+
+[api.hipPointerGetAttributes.argtypes]
+1 = "Ref"
+2 = "PtrOrROCPtr"
+
+[api.hipRuntimeGetVersion.argtypes]
+1 = "Ref"
+
+[api.hipStreamAttachMemAsync.argtypes]
+2 = "PtrOrROCPtr"
+
+[api.hipStreamCreate.argtypes]
+1 = "Ref"
+
+[api.hipStreamCreateWithFlags.argtypes]
+1 = "Ref"
+
+[api.hipStreamCreateWithPriority.argtypes]
+1 = "Ref"
+
+[api.hipStreamEndCapture.argtypes]
+2 = "Ref"
+
+[api.hipStreamEndCapture_spt.argtypes]
+2 = "Ref"
+
+[api.hipStreamGetAttribute.argtypes]
+3 = "Ref"
+
+[api.hipStreamGetCaptureInfo.argtypes]
+2 = "Ref"
+3 = "Ref"
+
+[api.hipStreamGetCaptureInfo_spt.argtypes]
+2 = "Ref"
+3 = "Ref"
+
+[api.hipStreamGetCaptureInfo_v2.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+
+[api.hipStreamGetCaptureInfo_v2_spt.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+
+[api.hipStreamGetDevResource.argtypes]
+2 = "Ref"
+
+[api.hipStreamGetDevice.argtypes]
+2 = "Ref"
+
+[api.hipStreamGetFlags.argtypes]
+2 = "Ref"
+
+[api.hipStreamGetFlags_spt.argtypes]
+2 = "Ref"
+
+[api.hipStreamGetId.argtypes]
+2 = "Ref"
+
+[api.hipStreamGetPriority.argtypes]
+2 = "Ref"
+
+[api.hipStreamGetPriority_spt.argtypes]
+2 = "Ref"
+
+[api.hipStreamIsCapturing.argtypes]
+2 = "Ref"
+
+[api.hipStreamIsCapturing_spt.argtypes]
+2 = "Ref"
+
+[api.hipStreamSetAttribute.argtypes]
+3 = "Ref"
+
+[api.hipTexObjectCreate.argtypes]
+1 = "Ref"
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+
+[api.hipTexObjectGetResourceDesc.argtypes]
+1 = "Ref"
+
+[api.hipTexObjectGetResourceViewDesc.argtypes]
+1 = "Ref"
+
+[api.hipTexObjectGetTextureDesc.argtypes]
+1 = "Ref"
+
+[api.hipTexRefGetAddress.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipTexRefGetAddressMode.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipTexRefGetArray.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipTexRefGetBorderColor.argtypes]
+2 = "Ref"
+
+[api.hipTexRefGetFilterMode.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipTexRefGetFlags.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipTexRefGetFormat.argtypes]
+1 = "Ref"
+2 = "Ref"
+3 = "Ref"
+
+[api.hipTexRefGetMaxAnisotropy.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipTexRefGetMipMappedArray.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipTexRefGetMipmapFilterMode.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipTexRefGetMipmapLevelBias.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipTexRefGetMipmapLevelClamp.argtypes]
+1 = "Ref"
+2 = "Ref"
+3 = "Ref"
+
+[api.hipTexRefSetAddress.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipTexRefSetAddress2D.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipTexRefSetAddressMode.argtypes]
+1 = "Ref"
+
+[api.hipTexRefSetArray.argtypes]
+1 = "Ref"
+
+[api.hipTexRefSetBorderColor.argtypes]
+1 = "Ref"
+
+[api.hipTexRefSetFilterMode.argtypes]
+1 = "Ref"
+
+[api.hipTexRefSetFlags.argtypes]
+1 = "Ref"
+
+[api.hipTexRefSetFormat.argtypes]
+1 = "Ref"
+
+[api.hipTexRefSetMaxAnisotropy.argtypes]
+1 = "Ref"
+
+[api.hipTexRefSetMipmapFilterMode.argtypes]
+1 = "Ref"
+
+[api.hipTexRefSetMipmapLevelBias.argtypes]
+1 = "Ref"
+
+[api.hipTexRefSetMipmapLevelClamp.argtypes]
+1 = "Ref"
+
+[api.hipTexRefSetMipmappedArray.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.hipThreadExchangeStreamCaptureMode.argtypes]
+1 = "Ref"
+
+[api.hipUnbindTexture.argtypes]
+1 = "Ref"
+
+[api.hipUserObjectCreate.argtypes]
+1 = "Ref"
+

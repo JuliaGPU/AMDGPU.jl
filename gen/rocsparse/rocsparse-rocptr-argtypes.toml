@@ -1,0 +1,1865 @@
+# Pointer types of the arguments of the rocsparse wrappers, in the format of
+# `gen/argtypes.jl`, written by `gen/rocptr_argtypes.jl` from the metadata of
+# ROCm/rocm-fortran-generator at 8dcb78e73b761743d3b8c9fcbed1e4de03270358 and the ROCm headers.
+# Not applied yet: for the change that introduces the ROCPtr types. Do not edit by
+# hand, change the Fortran metadata or the rules of `gen/rocptr_argtypes.jl` instead.
+
+[api.rocsparse_axpby.argtypes]
+2 = "PtrOrROCPtr"
+4 = "PtrOrROCPtr"
+
+[api.rocsparse_bell_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+8 = "Ref"
+9 = "Ref"
+10 = "Ref"
+11 = "Ref"
+
+[api.rocsparse_bell_set_pointers.argtypes]
+2 = "ROCPtr"
+3 = "ROCPtr"
+
+[api.rocsparse_bsr_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+8 = "Ref"
+9 = "Ref"
+10 = "Ref"
+11 = "Ref"
+12 = "Ref"
+13 = "Ref"
+
+[api.rocsparse_bsr_set_pointers.argtypes]
+2 = "ROCPtr"
+3 = "ROCPtr"
+4 = "ROCPtr"
+
+[api.rocsparse_bsrgeam_nnzb.argtypes]
+8 = "ROCPtr"
+9 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+16 = "RefOrROCRef"
+
+[api.rocsparse_bsrgemm_nnzb.argtypes]
+11 = "ROCPtr"
+12 = "ROCPtr"
+15 = "ROCPtr"
+16 = "ROCPtr"
+19 = "ROCPtr"
+20 = "ROCPtr"
+22 = "ROCPtr"
+23 = "RefOrROCRef"
+25 = "ROCPtr"
+
+[api.rocsparse_bsric0_zero_pivot.argtypes]
+3 = "RefOrROCRef"
+
+[api.rocsparse_bsrilu0_zero_pivot.argtypes]
+3 = "RefOrROCRef"
+
+[api.rocsparse_bsrsm_zero_pivot.argtypes]
+3 = "RefOrROCRef"
+
+[api.rocsparse_bsrsv_zero_pivot.argtypes]
+3 = "RefOrROCRef"
+
+[api.rocsparse_check_matrix_hyb.argtypes]
+7 = "Ref"
+8 = "ROCPtr"
+
+[api.rocsparse_check_matrix_hyb_buffer_size.argtypes]
+7 = "Ref"
+
+[api.rocsparse_check_spmat.argtypes]
+3 = "Ref"
+5 = "Ref"
+6 = "ROCPtr"
+
+[api.rocsparse_const_bell_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+8 = "Ref"
+9 = "Ref"
+10 = "Ref"
+11 = "Ref"
+
+[api.rocsparse_const_bsr_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+8 = "Ref"
+9 = "Ref"
+10 = "Ref"
+11 = "Ref"
+12 = "Ref"
+13 = "Ref"
+
+[api.rocsparse_const_coo_aos_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+8 = "Ref"
+9 = "Ref"
+
+[api.rocsparse_const_coo_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+8 = "Ref"
+9 = "Ref"
+10 = "Ref"
+
+[api.rocsparse_const_csc_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+8 = "Ref"
+9 = "Ref"
+10 = "Ref"
+11 = "Ref"
+
+[api.rocsparse_const_csr_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+8 = "Ref"
+9 = "Ref"
+10 = "Ref"
+11 = "Ref"
+
+[api.rocsparse_const_dnmat_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+
+[api.rocsparse_const_dnmat_get_values.argtypes]
+2 = "Ref"
+
+[api.rocsparse_const_dnvec_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+
+[api.rocsparse_const_dnvec_get_values.argtypes]
+2 = "Ref"
+
+[api.rocsparse_const_ell_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+8 = "Ref"
+9 = "Ref"
+
+[api.rocsparse_const_sell_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+8 = "Ref"
+9 = "Ref"
+10 = "Ref"
+11 = "Ref"
+12 = "Ref"
+13 = "Ref"
+
+[api.rocsparse_const_spmat_get_values.argtypes]
+2 = "Ref"
+
+[api.rocsparse_const_spvec_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+8 = "Ref"
+
+[api.rocsparse_const_spvec_get_values.argtypes]
+2 = "Ref"
+
+[api.rocsparse_coo2csr.argtypes]
+2 = "ROCPtr"
+5 = "ROCPtr"
+
+[api.rocsparse_coo_aos_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+8 = "Ref"
+9 = "Ref"
+
+[api.rocsparse_coo_aos_set_pointers.argtypes]
+2 = "ROCPtr"
+3 = "ROCPtr"
+
+[api.rocsparse_coo_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+8 = "Ref"
+9 = "Ref"
+10 = "Ref"
+
+[api.rocsparse_coo_set_pointers.argtypes]
+2 = "ROCPtr"
+3 = "ROCPtr"
+4 = "ROCPtr"
+
+[api.rocsparse_coosort_buffer_size.argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "Ref"
+
+[api.rocsparse_coosort_by_column.argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+
+[api.rocsparse_coosort_by_row.argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+
+[api.rocsparse_create_bell_descr.argtypes]
+1 = "Ref"
+7 = "ROCPtr"
+8 = "ROCPtr"
+
+[api.rocsparse_create_bsr_descr.argtypes]
+1 = "Ref"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api.rocsparse_create_color_info.argtypes]
+1 = "Ref"
+
+[api.rocsparse_create_const_bell_descr.argtypes]
+1 = "Ref"
+7 = "ROCPtr"
+8 = "ROCPtr"
+
+[api.rocsparse_create_const_bsr_descr.argtypes]
+1 = "Ref"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api.rocsparse_create_const_coo_descr.argtypes]
+1 = "Ref"
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+
+[api.rocsparse_create_const_csc_descr.argtypes]
+1 = "Ref"
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+
+[api.rocsparse_create_const_csr_descr.argtypes]
+1 = "Ref"
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+
+[api.rocsparse_create_const_dnmat_descr.argtypes]
+1 = "Ref"
+5 = "ROCPtr"
+
+[api.rocsparse_create_const_dnvec_descr.argtypes]
+1 = "Ref"
+3 = "ROCPtr"
+
+[api.rocsparse_create_const_sell_descr.argtypes]
+1 = "Ref"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api.rocsparse_create_const_spvec_descr.argtypes]
+1 = "Ref"
+4 = "ROCPtr"
+5 = "ROCPtr"
+
+[api.rocsparse_create_coo_aos_descr.argtypes]
+1 = "Ref"
+5 = "ROCPtr"
+6 = "ROCPtr"
+
+[api.rocsparse_create_coo_descr.argtypes]
+1 = "Ref"
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+
+[api.rocsparse_create_csc_descr.argtypes]
+1 = "Ref"
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+
+[api.rocsparse_create_csr_descr.argtypes]
+1 = "Ref"
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+
+[api.rocsparse_create_dnmat_descr.argtypes]
+1 = "Ref"
+5 = "ROCPtr"
+
+[api.rocsparse_create_dnvec_descr.argtypes]
+1 = "Ref"
+3 = "ROCPtr"
+
+[api.rocsparse_create_ell_descr.argtypes]
+1 = "Ref"
+4 = "ROCPtr"
+5 = "ROCPtr"
+
+[api.rocsparse_create_extract_descr.argtypes]
+1 = "Ref"
+
+[api.rocsparse_create_handle.argtypes]
+1 = "Ref"
+
+[api.rocsparse_create_hyb_mat.argtypes]
+1 = "Ref"
+
+[api.rocsparse_create_identity_permutation.argtypes]
+3 = "ROCPtr"
+
+[api.rocsparse_create_mat_descr.argtypes]
+1 = "Ref"
+
+[api.rocsparse_create_mat_info.argtypes]
+1 = "Ref"
+
+[api.rocsparse_create_sell_descr.argtypes]
+1 = "Ref"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api.rocsparse_create_sparse_to_sparse_descr.argtypes]
+1 = "Ref"
+
+[api.rocsparse_create_spgeam_descr.argtypes]
+1 = "Ref"
+
+[api.rocsparse_create_spmv_descr.argtypes]
+1 = "Ref"
+
+[api.rocsparse_create_sptrsm_descr.argtypes]
+1 = "Ref"
+
+[api.rocsparse_create_sptrsv_descr.argtypes]
+1 = "Ref"
+
+[api.rocsparse_create_spvec_descr.argtypes]
+1 = "Ref"
+4 = "ROCPtr"
+5 = "ROCPtr"
+
+[api.rocsparse_csc_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+8 = "Ref"
+9 = "Ref"
+10 = "Ref"
+11 = "Ref"
+
+[api.rocsparse_csc_set_pointers.argtypes]
+2 = "ROCPtr"
+3 = "ROCPtr"
+4 = "ROCPtr"
+
+[api.rocsparse_cscsort.argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api.rocsparse_cscsort_buffer_size.argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "Ref"
+
+[api.rocsparse_csr2bsr_nnz.argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+10 = "ROCPtr"
+11 = "RefOrROCRef"
+
+[api.rocsparse_csr2coo.argtypes]
+2 = "ROCPtr"
+5 = "ROCPtr"
+
+[api.rocsparse_csr2csc_buffer_size.argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+8 = "Ref"
+
+[api.rocsparse_csr2ell_width.argtypes]
+4 = "ROCPtr"
+6 = "RefOrROCRef"
+
+[api.rocsparse_csr2gebsr_nnz.argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+12 = "RefOrROCRef"
+13 = "ROCPtr"
+
+[api.rocsparse_csr_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+8 = "Ref"
+9 = "Ref"
+10 = "Ref"
+11 = "Ref"
+
+[api.rocsparse_csr_set_pointers.argtypes]
+2 = "ROCPtr"
+3 = "ROCPtr"
+4 = "ROCPtr"
+
+[api.rocsparse_csrgeam_nnz.argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+13 = "ROCPtr"
+14 = "RefOrROCRef"
+
+[api.rocsparse_csrgemm_nnz.argtypes]
+9 = "ROCPtr"
+10 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+17 = "ROCPtr"
+18 = "ROCPtr"
+20 = "ROCPtr"
+21 = "RefOrROCRef"
+23 = "ROCPtr"
+
+[api.rocsparse_csrgemm_symbolic.argtypes]
+9 = "ROCPtr"
+10 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+17 = "ROCPtr"
+18 = "ROCPtr"
+21 = "ROCPtr"
+22 = "ROCPtr"
+24 = "ROCPtr"
+
+[api.rocsparse_csric0_get_tolerance.argtypes]
+3 = "Ref"
+
+[api.rocsparse_csric0_singular_pivot.argtypes]
+3 = "RefOrROCRef"
+
+[api.rocsparse_csric0_zero_pivot.argtypes]
+3 = "RefOrROCRef"
+
+[api.rocsparse_csrilu0_get_tolerance.argtypes]
+3 = "Ref"
+
+[api.rocsparse_csrilu0_singular_pivot.argtypes]
+3 = "RefOrROCRef"
+
+[api.rocsparse_csrilu0_zero_pivot.argtypes]
+3 = "RefOrROCRef"
+
+[api.rocsparse_csritilu0_buffer_size.argtypes]
+7 = "ROCPtr"
+8 = "ROCPtr"
+11 = "Ref"
+
+[api.rocsparse_csritilu0_preprocess.argtypes]
+7 = "ROCPtr"
+8 = "ROCPtr"
+12 = "ROCPtr"
+
+[api.rocsparse_csritsv_zero_pivot.argtypes]
+4 = "RefOrROCRef"
+
+[api.rocsparse_csrsm_zero_pivot.argtypes]
+3 = "RefOrROCRef"
+
+[api.rocsparse_csrsort.argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api.rocsparse_csrsort_buffer_size.argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "Ref"
+
+[api.rocsparse_csrsv_zero_pivot.argtypes]
+4 = "RefOrROCRef"
+
+[api.rocsparse_dense_to_sparse.argtypes]
+5 = "Ref"
+6 = "ROCPtr"
+
+[api.rocsparse_dnmat_copy_data.argtypes]
+5 = "Ref"
+
+[api.rocsparse_dnmat_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+
+[api.rocsparse_dnmat_get_strided_batch.argtypes]
+2 = "Ref"
+3 = "Ref"
+
+[api.rocsparse_dnmat_get_values.argtypes]
+2 = "Ref"
+
+[api.rocsparse_dnmat_set_values.argtypes]
+2 = "ROCPtr"
+
+[api.rocsparse_dnmat_transpose.argtypes]
+5 = "Ref"
+
+[api.rocsparse_dnvec_descr_create_scalar.argtypes]
+2 = "Ref"
+5 = "PtrOrROCPtr"
+6 = "PtrOrROCPtr"
+7 = "Ref"
+
+[api.rocsparse_dnvec_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+
+[api.rocsparse_dnvec_get_strided_batch.argtypes]
+2 = "Ref"
+3 = "Ref"
+
+[api.rocsparse_dnvec_get_values.argtypes]
+2 = "Ref"
+
+[api.rocsparse_dnvec_set_values.argtypes]
+2 = "ROCPtr"
+
+[api."rocsparse_d𝕏bsrilu0_numeric_boost".argtypes]
+4 = "RefOrROCRef"
+5 = "RefOrROCRef"
+
+[api."rocsparse_d𝕏csrilu0_numeric_boost".argtypes]
+4 = "RefOrROCRef"
+5 = "RefOrROCRef"
+
+[api.rocsparse_ell2csr_nnz.argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+9 = "RefOrROCRef"
+
+[api.rocsparse_ell_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+8 = "Ref"
+9 = "Ref"
+
+[api.rocsparse_ell_set_pointers.argtypes]
+2 = "ROCPtr"
+3 = "ROCPtr"
+
+[api.rocsparse_extract.argtypes]
+7 = "ROCPtr"
+
+[api.rocsparse_extract_buffer_size.argtypes]
+6 = "Ref"
+
+[api.rocsparse_extract_nnz.argtypes]
+3 = "Ref"
+
+[api.rocsparse_gebsr2gebsr_nnz.argtypes]
+7 = "ROCPtr"
+8 = "ROCPtr"
+12 = "ROCPtr"
+15 = "RefOrROCRef"
+16 = "ROCPtr"
+
+[api.rocsparse_get_pointer_mode.argtypes]
+2 = "Ref"
+
+[api.rocsparse_get_stream.argtypes]
+2 = "Ref"
+
+[api.rocsparse_get_version.argtypes]
+2 = "Ref"
+
+[api.rocsparse_handle_create.argtypes]
+1 = "Ref"
+3 = "Ref"
+
+[api.rocsparse_handle_destroy.argtypes]
+2 = "Ref"
+
+[api.rocsparse_hyb2csr_buffer_size.argtypes]
+4 = "ROCPtr"
+5 = "Ref"
+
+[api.rocsparse_inverse_permutation.argtypes]
+3 = "ROCPtr"
+4 = "ROCPtr"
+
+[api.rocsparse_isctr.argtypes]
+3 = "ROCPtr"
+4 = "ROCPtr"
+5 = "ROCPtr"
+
+[api.rocsparse_rot.argtypes]
+2 = "PtrOrROCPtr"
+3 = "PtrOrROCPtr"
+
+[api.rocsparse_sddmm.argtypes]
+4 = "PtrOrROCPtr"
+7 = "PtrOrROCPtr"
+11 = "ROCPtr"
+
+[api.rocsparse_sddmm_buffer_size.argtypes]
+4 = "PtrOrROCPtr"
+7 = "PtrOrROCPtr"
+11 = "Ref"
+
+[api.rocsparse_sddmm_preprocess.argtypes]
+4 = "PtrOrROCPtr"
+7 = "PtrOrROCPtr"
+11 = "ROCPtr"
+
+[api.rocsparse_sell_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+8 = "Ref"
+9 = "Ref"
+10 = "Ref"
+11 = "Ref"
+12 = "Ref"
+13 = "Ref"
+
+[api.rocsparse_set_identity_permutation.argtypes]
+3 = "ROCPtr"
+
+[api.rocsparse_sparse_to_dense.argtypes]
+5 = "Ref"
+6 = "ROCPtr"
+
+[api.rocsparse_sparse_to_sparse.argtypes]
+7 = "ROCPtr"
+
+[api.rocsparse_sparse_to_sparse_buffer_size.argtypes]
+6 = "Ref"
+
+[api.rocsparse_spgeam.argtypes]
+8 = "ROCPtr"
+9 = "Ref"
+
+[api.rocsparse_spgeam_buffer_size.argtypes]
+7 = "Ref"
+8 = "Ref"
+
+[api.rocsparse_spgeam_get_output.argtypes]
+6 = "Ref"
+
+[api.rocsparse_spgeam_set_input.argtypes]
+6 = "Ref"
+
+[api.rocsparse_spgemm.argtypes]
+4 = "PtrOrROCPtr"
+7 = "PtrOrROCPtr"
+13 = "Ref"
+14 = "ROCPtr"
+
+[api.rocsparse_spic0.argtypes]
+7 = "ROCPtr"
+8 = "Ref"
+
+[api.rocsparse_spic0_buffer_size.argtypes]
+6 = "Ref"
+7 = "Ref"
+
+[api.rocsparse_spic0_descr_create.argtypes]
+2 = "Ref"
+3 = "Ref"
+
+[api.rocsparse_spic0_descr_destroy.argtypes]
+3 = "Ref"
+
+[api.rocsparse_spic0_get_output.argtypes]
+6 = "Ref"
+
+[api.rocsparse_spic0_set_input.argtypes]
+6 = "Ref"
+
+[api.rocsparse_spildlt0.argtypes]
+7 = "ROCPtr"
+8 = "Ref"
+
+[api.rocsparse_spildlt0_buffer_size.argtypes]
+6 = "Ref"
+7 = "Ref"
+
+[api.rocsparse_spildlt0_descr_create.argtypes]
+2 = "Ref"
+3 = "Ref"
+
+[api.rocsparse_spildlt0_descr_destroy.argtypes]
+3 = "Ref"
+
+[api.rocsparse_spildlt0_get_output.argtypes]
+6 = "Ref"
+
+[api.rocsparse_spildlt0_set_input.argtypes]
+6 = "Ref"
+
+[api.rocsparse_spilu0.argtypes]
+7 = "ROCPtr"
+8 = "Ref"
+
+[api.rocsparse_spilu0_buffer_size.argtypes]
+6 = "Ref"
+7 = "Ref"
+
+[api.rocsparse_spilu0_descr_create.argtypes]
+2 = "Ref"
+3 = "Ref"
+
+[api.rocsparse_spilu0_descr_destroy.argtypes]
+3 = "Ref"
+
+[api.rocsparse_spilu0_get_output.argtypes]
+6 = "Ref"
+
+[api.rocsparse_spilu0_set_input.argtypes]
+6 = "Ref"
+
+[api.rocsparse_spitsv.argtypes]
+2 = "Ref"
+6 = "PtrOrROCPtr"
+13 = "Ref"
+14 = "ROCPtr"
+
+[api.rocsparse_spmat_get_format.argtypes]
+2 = "Ref"
+
+[api.rocsparse_spmat_get_index_base.argtypes]
+2 = "Ref"
+
+[api.rocsparse_spmat_get_nnz.argtypes]
+2 = "Ref"
+
+[api.rocsparse_spmat_get_size.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+
+[api.rocsparse_spmat_get_strided_batch.argtypes]
+2 = "Ref"
+
+[api.rocsparse_spmat_get_values.argtypes]
+2 = "Ref"
+
+[api.rocsparse_spmat_scale.argtypes]
+5 = "Ref"
+
+[api.rocsparse_spmat_set_values.argtypes]
+2 = "ROCPtr"
+
+[api.rocsparse_spmm.argtypes]
+4 = "PtrOrROCPtr"
+7 = "PtrOrROCPtr"
+12 = "Ref"
+13 = "ROCPtr"
+
+[api.rocsparse_spmv.argtypes]
+3 = "PtrOrROCPtr"
+6 = "PtrOrROCPtr"
+11 = "Ref"
+12 = "ROCPtr"
+
+[api.rocsparse_spmv_clear_extra.argtypes]
+3 = "Ref"
+
+[api.rocsparse_spmv_set_extra.argtypes]
+5 = "Ref"
+6 = "Ref"
+
+[api.rocsparse_spmv_set_input.argtypes]
+6 = "Ref"
+
+[api.rocsparse_spsm.argtypes]
+4 = "PtrOrROCPtr"
+11 = "Ref"
+12 = "ROCPtr"
+
+[api.rocsparse_spsort.argtypes]
+7 = "ROCPtr"
+8 = "Ref"
+
+[api.rocsparse_spsort_buffer_size.argtypes]
+6 = "Ref"
+7 = "Ref"
+
+[api.rocsparse_spsort_descr_create.argtypes]
+2 = "Ref"
+3 = "Ref"
+
+[api.rocsparse_spsort_descr_destroy.argtypes]
+3 = "Ref"
+
+[api.rocsparse_spsort_set_input.argtypes]
+6 = "Ref"
+
+[api.rocsparse_spsv.argtypes]
+3 = "PtrOrROCPtr"
+10 = "Ref"
+11 = "ROCPtr"
+
+[api.rocsparse_sptrsm.argtypes]
+8 = "ROCPtr"
+9 = "Ref"
+
+[api.rocsparse_sptrsm_buffer_size.argtypes]
+7 = "Ref"
+8 = "Ref"
+
+[api.rocsparse_sptrsm_get_output.argtypes]
+6 = "Ref"
+
+[api.rocsparse_sptrsm_set_input.argtypes]
+6 = "Ref"
+
+[api.rocsparse_sptrsv.argtypes]
+8 = "ROCPtr"
+9 = "Ref"
+
+[api.rocsparse_sptrsv_buffer_size.argtypes]
+7 = "Ref"
+8 = "Ref"
+
+[api.rocsparse_sptrsv_descr_create.argtypes]
+2 = "Ref"
+3 = "Ref"
+
+[api.rocsparse_sptrsv_descr_destroy.argtypes]
+3 = "Ref"
+
+[api.rocsparse_sptrsv_get_output.argtypes]
+6 = "Ref"
+
+[api.rocsparse_sptrsv_set_input.argtypes]
+6 = "Ref"
+
+[api.rocsparse_spvec_get.argtypes]
+2 = "Ref"
+3 = "Ref"
+4 = "Ref"
+5 = "Ref"
+6 = "Ref"
+7 = "Ref"
+8 = "Ref"
+
+[api.rocsparse_spvec_get_index_base.argtypes]
+2 = "Ref"
+
+[api.rocsparse_spvec_get_values.argtypes]
+2 = "Ref"
+
+[api.rocsparse_spvec_set_values.argtypes]
+2 = "ROCPtr"
+
+[api.rocsparse_spvv.argtypes]
+5 = "PtrOrROCPtr"
+7 = "Ref"
+8 = "ROCPtr"
+
+[api.rocsparse_v2_spmv.argtypes]
+3 = "PtrOrROCPtr"
+6 = "PtrOrROCPtr"
+10 = "ROCPtr"
+11 = "Ref"
+
+[api.rocsparse_v2_spmv_buffer_size.argtypes]
+7 = "Ref"
+8 = "Ref"
+
+[api."rocsparse_𝕏axpyi".argtypes]
+3 = "RefOrROCRef"
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsparse_𝕏bsr2csr".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+
+[api."rocsparse_𝕏bsrgeam".argtypes]
+6 = "RefOrROCRef"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "RefOrROCRef"
+15 = "ROCPtr"
+16 = "ROCPtr"
+17 = "ROCPtr"
+19 = "ROCPtr"
+20 = "ROCPtr"
+21 = "ROCPtr"
+
+[api."rocsparse_𝕏bsrgemm".argtypes]
+9 = "RefOrROCRef"
+12 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+17 = "ROCPtr"
+18 = "ROCPtr"
+19 = "ROCPtr"
+20 = "RefOrROCRef"
+23 = "ROCPtr"
+24 = "ROCPtr"
+25 = "ROCPtr"
+27 = "ROCPtr"
+28 = "ROCPtr"
+29 = "ROCPtr"
+31 = "ROCPtr"
+
+[api."rocsparse_𝕏bsrgemm_buffer_size".argtypes]
+9 = "RefOrROCRef"
+12 = "ROCPtr"
+13 = "ROCPtr"
+16 = "ROCPtr"
+17 = "ROCPtr"
+18 = "RefOrROCRef"
+21 = "ROCPtr"
+22 = "ROCPtr"
+24 = "Ref"
+
+[api."rocsparse_𝕏bsric0".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsparse_𝕏bsric0_analysis".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+13 = "ROCPtr"
+
+[api."rocsparse_𝕏bsric0_buffer_size".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+11 = "Ref"
+
+[api."rocsparse_𝕏bsrilu0".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsparse_𝕏bsrilu0_analysis".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+13 = "ROCPtr"
+
+[api."rocsparse_𝕏bsrilu0_buffer_size".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+11 = "Ref"
+
+[api."rocsparse_𝕏bsrilu0_numeric_boost".argtypes]
+4 = "RefOrROCRef"
+5 = "RefOrROCRef"
+
+[api."rocsparse_𝕏bsrmm".argtypes]
+9 = "RefOrROCRef"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+17 = "RefOrROCRef"
+18 = "ROCPtr"
+
+[api."rocsparse_𝕏bsrmv".argtypes]
+7 = "RefOrROCRef"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+14 = "ROCPtr"
+15 = "RefOrROCRef"
+16 = "ROCPtr"
+
+[api."rocsparse_𝕏bsrmv_analysis".argtypes]
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsparse_𝕏bsrpad_value".argtypes]
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsparse_𝕏bsrsm_analysis".argtypes]
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+16 = "ROCPtr"
+
+[api."rocsparse_𝕏bsrsm_buffer_size".argtypes]
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+14 = "Ref"
+
+[api."rocsparse_𝕏bsrsm_solve".argtypes]
+8 = "RefOrROCRef"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+15 = "ROCPtr"
+17 = "ROCPtr"
+20 = "ROCPtr"
+
+[api."rocsparse_𝕏bsrsv_analysis".argtypes]
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+14 = "ROCPtr"
+
+[api."rocsparse_𝕏bsrsv_buffer_size".argtypes]
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+12 = "Ref"
+
+[api."rocsparse_𝕏bsrsv_solve".argtypes]
+6 = "RefOrROCRef"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+
+[api."rocsparse_𝕏bsrxmv".argtypes]
+8 = "RefOrROCRef"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+17 = "RefOrROCRef"
+18 = "ROCPtr"
+
+[api."rocsparse_𝕏check_matrix_coo".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+12 = "Ref"
+13 = "ROCPtr"
+
+[api."rocsparse_𝕏check_matrix_coo_buffer_size".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+12 = "Ref"
+
+[api."rocsparse_𝕏check_matrix_csc".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+12 = "Ref"
+13 = "ROCPtr"
+
+[api."rocsparse_𝕏check_matrix_csc_buffer_size".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+12 = "Ref"
+
+[api."rocsparse_𝕏check_matrix_csr".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+12 = "Ref"
+13 = "ROCPtr"
+
+[api."rocsparse_𝕏check_matrix_csr_buffer_size".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+12 = "Ref"
+
+[api."rocsparse_𝕏check_matrix_ell".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+11 = "Ref"
+12 = "ROCPtr"
+
+[api."rocsparse_𝕏check_matrix_ell_buffer_size".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+11 = "Ref"
+
+[api."rocsparse_𝕏check_matrix_gebsc".argtypes]
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+15 = "Ref"
+16 = "ROCPtr"
+
+[api."rocsparse_𝕏check_matrix_gebsc_buffer_size".argtypes]
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+15 = "Ref"
+
+[api."rocsparse_𝕏check_matrix_gebsr".argtypes]
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+15 = "Ref"
+16 = "ROCPtr"
+
+[api."rocsparse_𝕏check_matrix_gebsr_buffer_size".argtypes]
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+15 = "Ref"
+
+[api."rocsparse_𝕏coo2dense".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsparse_𝕏coomv".argtypes]
+6 = "RefOrROCRef"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "RefOrROCRef"
+13 = "ROCPtr"
+
+[api."rocsparse_𝕏csc2dense".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsparse_𝕏csr2bsr".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+
+[api."rocsparse_𝕏csr2csc".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+13 = "ROCPtr"
+
+[api."rocsparse_𝕏csr2csr_compress".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsparse_𝕏csr2dense".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsparse_𝕏csr2ell".argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsparse_𝕏csr2gebsr".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+15 = "ROCPtr"
+
+[api."rocsparse_𝕏csr2gebsr_buffer_size".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+11 = "Ref"
+
+[api."rocsparse_𝕏csr2hyb".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsparse_𝕏csrcolor".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "Ref"
+9 = "Ref"
+10 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsparse_𝕏csrgeam".argtypes]
+4 = "RefOrROCRef"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "RefOrROCRef"
+13 = "ROCPtr"
+14 = "ROCPtr"
+15 = "ROCPtr"
+17 = "ROCPtr"
+18 = "ROCPtr"
+19 = "ROCPtr"
+
+[api."rocsparse_𝕏csrgemm".argtypes]
+7 = "RefOrROCRef"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+15 = "ROCPtr"
+16 = "ROCPtr"
+17 = "ROCPtr"
+18 = "RefOrROCRef"
+21 = "ROCPtr"
+22 = "ROCPtr"
+23 = "ROCPtr"
+25 = "ROCPtr"
+26 = "ROCPtr"
+27 = "ROCPtr"
+29 = "ROCPtr"
+
+[api."rocsparse_𝕏csrgemm_buffer_size".argtypes]
+7 = "RefOrROCRef"
+10 = "ROCPtr"
+11 = "ROCPtr"
+14 = "ROCPtr"
+15 = "ROCPtr"
+16 = "RefOrROCRef"
+19 = "ROCPtr"
+20 = "ROCPtr"
+22 = "Ref"
+
+[api."rocsparse_𝕏csrgemm_numeric".argtypes]
+7 = "RefOrROCRef"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+15 = "ROCPtr"
+16 = "ROCPtr"
+17 = "ROCPtr"
+18 = "RefOrROCRef"
+21 = "ROCPtr"
+22 = "ROCPtr"
+23 = "ROCPtr"
+26 = "ROCPtr"
+27 = "ROCPtr"
+28 = "ROCPtr"
+30 = "ROCPtr"
+
+[api."rocsparse_𝕏csric0".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsparse_𝕏csric0_analysis".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsparse_𝕏csric0_buffer_size".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+9 = "Ref"
+
+[api."rocsparse_𝕏csrilu0".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsparse_𝕏csrilu0_analysis".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsparse_𝕏csrilu0_buffer_size".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+9 = "Ref"
+
+[api."rocsparse_𝕏csrilu0_numeric_boost".argtypes]
+4 = "RefOrROCRef"
+5 = "RefOrROCRef"
+
+[api."rocsparse_𝕏csritilu0_compute".argtypes]
+4 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+14 = "ROCPtr"
+
+[api."rocsparse_𝕏csritilu0_compute_ex".argtypes]
+4 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+15 = "ROCPtr"
+
+[api."rocsparse_𝕏csritilu0_history".argtypes]
+3 = "ROCPtr"
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsparse_𝕏csritsv_analysis".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsparse_𝕏csritsv_buffer_size".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+10 = "Ref"
+
+[api."rocsparse_𝕏csritsv_solve".argtypes]
+2 = "Ref"
+3 = "ROCPtr"
+4 = "ROCPtr"
+8 = "RefOrROCRef"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+14 = "ROCPtr"
+15 = "ROCPtr"
+17 = "ROCPtr"
+
+[api."rocsparse_𝕏csritsv_solve_ex".argtypes]
+2 = "Ref"
+4 = "ROCPtr"
+5 = "ROCPtr"
+9 = "RefOrROCRef"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+16 = "ROCPtr"
+18 = "ROCPtr"
+
+[api."rocsparse_𝕏csrmm".argtypes]
+8 = "RefOrROCRef"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+15 = "RefOrROCRef"
+16 = "ROCPtr"
+
+[api."rocsparse_𝕏csrmv".argtypes]
+6 = "RefOrROCRef"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+13 = "RefOrROCRef"
+14 = "ROCPtr"
+
+[api."rocsparse_𝕏csrmv_analysis".argtypes]
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsparse_𝕏csrsm_analysis".argtypes]
+7 = "RefOrROCRef"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+17 = "ROCPtr"
+
+[api."rocsparse_𝕏csrsm_buffer_size".argtypes]
+7 = "RefOrROCRef"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+16 = "Ref"
+
+[api."rocsparse_𝕏csrsm_solve".argtypes]
+7 = "RefOrROCRef"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+16 = "ROCPtr"
+
+[api."rocsparse_𝕏csrsv_analysis".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsparse_𝕏csrsv_buffer_size".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+10 = "Ref"
+
+[api."rocsparse_𝕏csrsv_solve".argtypes]
+5 = "RefOrROCRef"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+14 = "ROCPtr"
+
+[api."rocsparse_𝕏dense2coo".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsparse_𝕏dense2csc".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsparse_𝕏dense2csr".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsparse_𝕏dotci".argtypes]
+3 = "ROCPtr"
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "RefOrROCRef"
+
+[api."rocsparse_𝕏doti".argtypes]
+3 = "ROCPtr"
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "RefOrROCRef"
+
+[api."rocsparse_𝕏ell2csr".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsparse_𝕏ellmv".argtypes]
+5 = "RefOrROCRef"
+7 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+11 = "RefOrROCRef"
+12 = "ROCPtr"
+
+[api."rocsparse_𝕏gebsr2csr".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+
+[api."rocsparse_𝕏gebsr2gebsc".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+15 = "ROCPtr"
+
+[api."rocsparse_𝕏gebsr2gebsc_buffer_size".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+10 = "Ref"
+
+[api."rocsparse_𝕏gebsr2gebsr".argtypes]
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+15 = "ROCPtr"
+18 = "ROCPtr"
+
+[api."rocsparse_𝕏gebsr2gebsr_buffer_size".argtypes]
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+14 = "Ref"
+
+[api."rocsparse_𝕏gebsrmm".argtypes]
+9 = "RefOrROCRef"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+16 = "ROCPtr"
+18 = "RefOrROCRef"
+19 = "ROCPtr"
+
+[api."rocsparse_𝕏gebsrmv".argtypes]
+7 = "RefOrROCRef"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+14 = "ROCPtr"
+15 = "RefOrROCRef"
+16 = "ROCPtr"
+
+[api."rocsparse_𝕏gemmi".argtypes]
+8 = "RefOrROCRef"
+9 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+15 = "RefOrROCRef"
+16 = "ROCPtr"
+
+[api."rocsparse_𝕏gemvi".argtypes]
+5 = "RefOrROCRef"
+6 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "RefOrROCRef"
+12 = "ROCPtr"
+14 = "ROCPtr"
+
+[api."rocsparse_𝕏gemvi_buffer_size".argtypes]
+6 = "Ref"
+
+[api."rocsparse_𝕏gpsv_interleaved_batch".argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsparse_𝕏gpsv_interleaved_batch_buffer_size".argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+12 = "Ref"
+
+[api."rocsparse_𝕏gthr".argtypes]
+3 = "ROCPtr"
+4 = "ROCPtr"
+5 = "ROCPtr"
+
+[api."rocsparse_𝕏gthrz".argtypes]
+3 = "ROCPtr"
+4 = "ROCPtr"
+5 = "ROCPtr"
+
+[api."rocsparse_𝕏gtsv".argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsparse_𝕏gtsv_buffer_size".argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+9 = "Ref"
+
+[api."rocsparse_𝕏gtsv_interleaved_batch".argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsparse_𝕏gtsv_interleaved_batch_buffer_size".argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+10 = "Ref"
+
+[api."rocsparse_𝕏gtsv_no_pivot".argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsparse_𝕏gtsv_no_pivot_buffer_size".argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+9 = "Ref"
+
+[api."rocsparse_𝕏gtsv_no_pivot_strided_batch".argtypes]
+3 = "ROCPtr"
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsparse_𝕏gtsv_no_pivot_strided_batch_buffer_size".argtypes]
+3 = "ROCPtr"
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+9 = "Ref"
+
+[api."rocsparse_𝕏hyb2csr".argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsparse_𝕏hybmv".argtypes]
+3 = "RefOrROCRef"
+6 = "ROCPtr"
+7 = "RefOrROCRef"
+8 = "ROCPtr"
+
+[api."rocsparse_𝕏nnz".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+9 = "RefOrROCRef"
+
+[api."rocsparse_𝕏nnz_compress".argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "RefOrROCRef"
+
+[api."rocsparse_𝕏prune_csr2csr".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "RefOrROCRef"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+
+[api."rocsparse_𝕏prune_csr2csr_buffer_size".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "RefOrROCRef"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+14 = "Ref"
+
+[api."rocsparse_𝕏prune_csr2csr_by_percentage".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+
+[api."rocsparse_𝕏prune_csr2csr_by_percentage_buffer_size".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+15 = "Ref"
+
+[api."rocsparse_𝕏prune_csr2csr_nnz".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "RefOrROCRef"
+11 = "ROCPtr"
+12 = "RefOrROCRef"
+13 = "ROCPtr"
+
+[api."rocsparse_𝕏prune_csr2csr_nnz_by_percentage".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+11 = "ROCPtr"
+12 = "RefOrROCRef"
+14 = "ROCPtr"
+
+[api."rocsparse_𝕏prune_dense2csr".argtypes]
+4 = "ROCPtr"
+6 = "RefOrROCRef"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsparse_𝕏prune_dense2csr_buffer_size".argtypes]
+4 = "ROCPtr"
+6 = "RefOrROCRef"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "Ref"
+
+[api."rocsparse_𝕏prune_dense2csr_by_percentage".argtypes]
+4 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsparse_𝕏prune_dense2csr_by_percentage_buffer_size".argtypes]
+4 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+12 = "Ref"
+
+[api."rocsparse_𝕏prune_dense2csr_nnz".argtypes]
+4 = "ROCPtr"
+6 = "RefOrROCRef"
+8 = "ROCPtr"
+9 = "RefOrROCRef"
+10 = "ROCPtr"
+
+[api."rocsparse_𝕏prune_dense2csr_nnz_by_percentage".argtypes]
+4 = "ROCPtr"
+8 = "ROCPtr"
+9 = "RefOrROCRef"
+11 = "ROCPtr"
+
+[api."rocsparse_𝕏roti".argtypes]
+3 = "ROCPtr"
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "RefOrROCRef"
+7 = "RefOrROCRef"
+
+[api."rocsparse_𝕏sctr".argtypes]
+3 = "ROCPtr"
+4 = "ROCPtr"
+5 = "ROCPtr"
+
