@@ -93,3 +93,13 @@ end
     @test SparseMatrixCSC(dY) ≈ SparseMatrixCSC(dZ)
     @test SparseMatrixCSC(ROCSparseMatrixCSC(X)) ≈ SparseMatrixCSC(ROCSparseMatrixCSR(X))
 end
+
+@testset "sparse to dense with $T values" for T in (Float16, ComplexF16)
+    A = T.(Matrix(sprand(Float32, 6, 5, 0.4)))
+    dA = ROCMatrix{T}(A)
+    for SparseMatrixType in (ROCSparseMatrixCSR, ROCSparseMatrixCSC)
+        dS = SparseMatrixType(dA)
+        @test dS isa SparseMatrixType{T}
+        @test Array(ROCMatrix{T}(dS)) == A
+    end
+end
