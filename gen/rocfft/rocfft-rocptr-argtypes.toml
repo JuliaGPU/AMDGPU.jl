@@ -18,6 +18,18 @@
 [api.rocfft_execution_info_create.argtypes]
 1 = "Ref"
 
+[api.rocfft_execution_info_set_load_callback.argtypes]
+3 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.rocfft_execution_info_set_load_callback_data.argtypes]
+2 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.rocfft_execution_info_set_store_callback.argtypes]
+3 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.rocfft_execution_info_set_store_callback_data.argtypes]
+2 = "Ptr{ROCPtr{Cvoid}}"
+
 [api.rocfft_execution_info_set_work_buffer.argtypes]
 2 = "ROCPtr"
 

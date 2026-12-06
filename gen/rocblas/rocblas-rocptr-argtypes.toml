@@ -37,30 +37,6 @@
 [api.rocblas_create_handle.argtypes]
 1 = "Ref"
 
-[api.rocblas_crotg_batched.argtypes]
-2 = "PtrOrROCPtr"
-3 = "PtrOrROCPtr"
-4 = "PtrOrROCPtr"
-5 = "PtrOrROCPtr"
-
-[api.rocblas_crotg_batched_64.argtypes]
-2 = "ROCPtr"
-3 = "ROCPtr"
-4 = "ROCPtr"
-5 = "ROCPtr"
-
-[api.rocblas_crotg_strided_batched.argtypes]
-2 = "PtrOrROCPtr"
-4 = "PtrOrROCPtr"
-6 = "PtrOrROCPtr"
-8 = "PtrOrROCPtr"
-
-[api.rocblas_crotg_strided_batched_64.argtypes]
-2 = "ROCPtr"
-4 = "ROCPtr"
-6 = "ROCPtr"
-8 = "ROCPtr"
-
 [api.rocblas_csrot.argtypes]
 3 = "ROCPtr"
 5 = "ROCPtr"
@@ -127,58 +103,6 @@
 7 = "ROCPtr"
 12 = "PtrOrROCPtr"
 
-[api.rocblas_drotg_batched.argtypes]
-2 = "PtrOrROCPtr"
-3 = "PtrOrROCPtr"
-4 = "PtrOrROCPtr"
-5 = "PtrOrROCPtr"
-
-[api.rocblas_drotg_batched_64.argtypes]
-2 = "ROCPtr"
-3 = "ROCPtr"
-4 = "ROCPtr"
-5 = "ROCPtr"
-
-[api.rocblas_drotg_strided_batched.argtypes]
-2 = "PtrOrROCPtr"
-4 = "PtrOrROCPtr"
-6 = "PtrOrROCPtr"
-8 = "PtrOrROCPtr"
-
-[api.rocblas_drotg_strided_batched_64.argtypes]
-2 = "ROCPtr"
-4 = "ROCPtr"
-6 = "ROCPtr"
-8 = "ROCPtr"
-
-[api.rocblas_drotmg_batched.argtypes]
-2 = "PtrOrROCPtr"
-3 = "PtrOrROCPtr"
-4 = "PtrOrROCPtr"
-5 = "PtrOrROCPtr"
-6 = "ROCPtr"
-
-[api.rocblas_drotmg_batched_64.argtypes]
-2 = "ROCPtr"
-3 = "ROCPtr"
-4 = "ROCPtr"
-5 = "ROCPtr"
-6 = "ROCPtr"
-
-[api.rocblas_drotmg_strided_batched.argtypes]
-2 = "PtrOrROCPtr"
-4 = "PtrOrROCPtr"
-6 = "PtrOrROCPtr"
-8 = "PtrOrROCPtr"
-10 = "ROCPtr"
-
-[api.rocblas_drotmg_strided_batched_64.argtypes]
-2 = "ROCPtr"
-4 = "ROCPtr"
-6 = "ROCPtr"
-8 = "ROCPtr"
-10 = "ROCPtr"
-
 [api.rocblas_dzasum.argtypes]
 3 = "ROCPtr"
 5 = "RefOrROCRef"
@@ -228,22 +152,12 @@
 18 = "ROCPtr"
 
 [api.rocblas_gemm_grouped_batched_ex.argtypes]
-2 = "ROCPtr"
-3 = "ROCPtr"
-4 = "ROCPtr"
-5 = "ROCPtr"
-6 = "ROCPtr"
 7 = "PtrOrROCPtr"
 8 = "ROCPtr"
-10 = "ROCPtr"
 11 = "ROCPtr"
-13 = "ROCPtr"
 14 = "PtrOrROCPtr"
 15 = "ROCPtr"
-17 = "ROCPtr"
 18 = "ROCPtr"
-20 = "ROCPtr"
-22 = "ROCPtr"
 
 [api.rocblas_gemm_strided_batched_ex_64.argtypes]
 7 = "PtrOrROCPtr"
@@ -411,9 +325,6 @@
 [api.rocblas_set_matrix_async.argtypes]
 6 = "ROCPtr"
 
-[api.rocblas_set_solution_fitness_query.argtypes]
-2 = "Ref"
-
 [api.rocblas_set_vector.argtypes]
 5 = "ROCPtr"
 
@@ -422,58 +333,6 @@
 
 [api.rocblas_set_workspace.argtypes]
 2 = "ROCPtr"
-
-[api.rocblas_srotg_batched.argtypes]
-2 = "PtrOrROCPtr"
-3 = "PtrOrROCPtr"
-4 = "PtrOrROCPtr"
-5 = "PtrOrROCPtr"
-
-[api.rocblas_srotg_batched_64.argtypes]
-2 = "ROCPtr"
-3 = "ROCPtr"
-4 = "ROCPtr"
-5 = "ROCPtr"
-
-[api.rocblas_srotg_strided_batched.argtypes]
-2 = "PtrOrROCPtr"
-4 = "PtrOrROCPtr"
-6 = "PtrOrROCPtr"
-8 = "PtrOrROCPtr"
-
-[api.rocblas_srotg_strided_batched_64.argtypes]
-2 = "ROCPtr"
-4 = "ROCPtr"
-6 = "ROCPtr"
-8 = "ROCPtr"
-
-[api.rocblas_srotmg_batched.argtypes]
-2 = "PtrOrROCPtr"
-3 = "PtrOrROCPtr"
-4 = "PtrOrROCPtr"
-5 = "PtrOrROCPtr"
-6 = "ROCPtr"
-
-[api.rocblas_srotmg_batched_64.argtypes]
-2 = "ROCPtr"
-3 = "ROCPtr"
-4 = "ROCPtr"
-5 = "ROCPtr"
-6 = "ROCPtr"
-
-[api.rocblas_srotmg_strided_batched.argtypes]
-2 = "PtrOrROCPtr"
-4 = "PtrOrROCPtr"
-6 = "PtrOrROCPtr"
-8 = "PtrOrROCPtr"
-10 = "ROCPtr"
-
-[api.rocblas_srotmg_strided_batched_64.argtypes]
-2 = "ROCPtr"
-4 = "ROCPtr"
-6 = "ROCPtr"
-8 = "ROCPtr"
-10 = "ROCPtr"
 
 [api.rocblas_stop_device_memory_size_query.argtypes]
 2 = "Ref"
@@ -553,30 +412,6 @@
 [api.rocblas_zdscal_strided_batched.argtypes]
 3 = "RefOrROCRef"
 4 = "ROCPtr"
-
-[api.rocblas_zrotg_batched.argtypes]
-2 = "PtrOrROCPtr"
-3 = "PtrOrROCPtr"
-4 = "PtrOrROCPtr"
-5 = "PtrOrROCPtr"
-
-[api.rocblas_zrotg_batched_64.argtypes]
-2 = "ROCPtr"
-3 = "ROCPtr"
-4 = "ROCPtr"
-5 = "ROCPtr"
-
-[api.rocblas_zrotg_strided_batched.argtypes]
-2 = "PtrOrROCPtr"
-4 = "PtrOrROCPtr"
-6 = "PtrOrROCPtr"
-8 = "PtrOrROCPtr"
-
-[api.rocblas_zrotg_strided_batched_64.argtypes]
-2 = "ROCPtr"
-4 = "ROCPtr"
-6 = "ROCPtr"
-8 = "ROCPtr"
 
 [api."rocblas_𝕏asum".argtypes]
 3 = "ROCPtr"
@@ -734,20 +569,11 @@
 13 = "ROCPtr"
 
 [api."rocblas_𝕏gemm_grouped_batched".argtypes]
-2 = "ROCPtr"
-3 = "ROCPtr"
-4 = "ROCPtr"
-5 = "ROCPtr"
-6 = "ROCPtr"
-7 = "ROCPtr"
+7 = "PtrOrROCPtr"
 8 = "ROCPtr"
-9 = "ROCPtr"
 10 = "ROCPtr"
-11 = "ROCPtr"
-12 = "ROCPtr"
+12 = "PtrOrROCPtr"
 13 = "ROCPtr"
-14 = "ROCPtr"
-16 = "ROCPtr"
 
 [api."rocblas_𝕏gemm_strided_batched".argtypes]
 7 = "RefOrROCRef"
@@ -1098,6 +924,18 @@
 4 = "RefOrROCRef"
 5 = "RefOrROCRef"
 
+[api."rocblas_𝕏rotg_batched".argtypes]
+2 = "PtrOrROCPtr"
+3 = "PtrOrROCPtr"
+4 = "PtrOrROCPtr"
+5 = "PtrOrROCPtr"
+
+[api."rocblas_𝕏rotg_strided_batched".argtypes]
+2 = "PtrOrROCPtr"
+4 = "PtrOrROCPtr"
+6 = "PtrOrROCPtr"
+8 = "PtrOrROCPtr"
+
 [api."rocblas_𝕏rotm".argtypes]
 3 = "ROCPtr"
 5 = "ROCPtr"
@@ -1111,14 +949,28 @@
 [api."rocblas_𝕏rotm_strided_batched".argtypes]
 3 = "ROCPtr"
 6 = "ROCPtr"
-9 = "PtrOrROCPtr"
+9 = "ROCPtr"
 
 [api."rocblas_𝕏rotmg".argtypes]
 2 = "RefOrROCRef"
 3 = "RefOrROCRef"
 4 = "RefOrROCRef"
 5 = "RefOrROCRef"
-6 = "ROCPtr"
+6 = "PtrOrROCPtr"
+
+[api."rocblas_𝕏rotmg_batched".argtypes]
+2 = "PtrOrROCPtr"
+3 = "PtrOrROCPtr"
+4 = "PtrOrROCPtr"
+5 = "PtrOrROCPtr"
+6 = "PtrOrROCPtr"
+
+[api."rocblas_𝕏rotmg_strided_batched".argtypes]
+2 = "PtrOrROCPtr"
+4 = "PtrOrROCPtr"
+6 = "PtrOrROCPtr"
+8 = "PtrOrROCPtr"
+10 = "PtrOrROCPtr"
 
 [api."rocblas_𝕏sbmv".argtypes]
 5 = "RefOrROCRef"

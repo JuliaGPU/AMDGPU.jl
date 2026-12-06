@@ -34,11 +34,13 @@
 [api.hipBindTexture.argtypes]
 1 = "Ref"
 2 = "Ref"
+3 = "ROCPtr"
 4 = "Ref"
 
 [api.hipBindTexture2D.argtypes]
 1 = "Ref"
 2 = "Ref"
+3 = "ROCPtr"
 4 = "Ref"
 
 [api.hipBindTextureToArray.argtypes]
@@ -204,6 +206,9 @@
 [api.hipDrvMemcpy3DAsync.argtypes]
 1 = "Ref"
 
+[api.hipDrvPointerGetAttributes.argtypes]
+4 = "PtrOrROCPtr{Cvoid}"
+
 [api.hipEventCreate.argtypes]
 1 = "Ref"
 
@@ -230,13 +235,13 @@
 4 = "Ref"
 
 [api.hipExtMallocWithFlags.argtypes]
-1 = "Ref"
+1 = "Ref{ROCPtr{Cvoid}}"
 
 [api.hipExtStreamCreateWithCUMask.argtypes]
 1 = "Ref"
 
 [api.hipExternalMemoryGetMappedBuffer.argtypes]
-1 = "Ref"
+1 = "Ref{ROCPtr{Cvoid}}"
 3 = "Ref"
 
 [api.hipExternalMemoryGetMappedMipmappedArray.argtypes]
@@ -272,7 +277,6 @@
 
 [api.hipGetDriverEntryPoint.argtypes]
 2 = "Ref"
-4 = "Ref"
 
 [api.hipGetDriverEntryPoint_spt.argtypes]
 2 = "Ref"
@@ -286,14 +290,12 @@
 
 [api.hipGetProcAddress.argtypes]
 2 = "Ref"
-5 = "Ref"
 
 [api.hipGetProcAddress_spt.argtypes]
 2 = "Ref"
-5 = "Ref"
 
 [api.hipGetSymbolAddress.argtypes]
-1 = "Ref"
+1 = "Ref{ROCPtr{Cvoid}}"
 
 [api.hipGetSymbolSize.argtypes]
 1 = "Ref"
@@ -494,6 +496,9 @@
 [api.hipGraphMemAllocNodeGetParams.argtypes]
 2 = "Ref"
 
+[api.hipGraphMemFreeNodeGetParams.argtypes]
+2 = "Ref{ROCPtr{Cvoid}}"
+
 [api.hipGraphMemcpyNodeGetParams.argtypes]
 2 = "Ref"
 
@@ -535,7 +540,7 @@
 2 = "Ref"
 
 [api.hipGraphicsResourceGetMappedPointer.argtypes]
-1 = "Ref"
+1 = "Ref{ROCPtr{Cvoid}}"
 2 = "Ref"
 
 [api.hipGraphicsSubResourceGetMappedArray.argtypes]
@@ -548,7 +553,7 @@
 1 = "Ref"
 
 [api.hipHostGetDevicePointer.argtypes]
-1 = "Ref"
+1 = "Ref{ROCPtr{Cvoid}}"
 
 [api.hipHostGetFlags.argtypes]
 1 = "Ref"
@@ -578,7 +583,7 @@
 1 = "Ref"
 
 [api.hipIpcOpenMemHandle.argtypes]
-1 = "Ref"
+1 = "Ref{ROCPtr{Cvoid}}"
 
 [api.hipKernelGetAttribute.argtypes]
 1 = "Ref"
@@ -594,14 +599,12 @@
 
 [api.hipKernelGetParamInfo.argtypes]
 3 = "Ref"
-4 = "Ref"
 
 [api.hipLaunchKernelExC.argtypes]
 1 = "Ref"
 
 [api.hipLibraryGetGlobal.argtypes]
-1 = "Ref"
-2 = "Ref"
+1 = "Ptr{ROCPtr{Cvoid}}"
 
 [api.hipLibraryGetKernel.argtypes]
 1 = "Ref"
@@ -610,8 +613,7 @@
 1 = "Ref"
 
 [api.hipLibraryGetManaged.argtypes]
-1 = "Ref"
-2 = "Ref"
+1 = "Ptr{ROCPtr{Cvoid}}"
 
 [api.hipLibraryGetModule.argtypes]
 1 = "Ref"
@@ -624,13 +626,12 @@
 
 [api.hipLinkComplete.argtypes]
 2 = "Ref"
-3 = "Ref"
 
 [api.hipLinkCreate.argtypes]
 4 = "Ref"
 
 [api.hipMalloc.argtypes]
-1 = "Ref"
+1 = "Ref{ROCPtr{Cvoid}}"
 
 [api.hipMalloc3D.argtypes]
 1 = "Ref"
@@ -644,30 +645,31 @@
 2 = "Ref"
 
 [api.hipMallocAsync.argtypes]
-1 = "Ref"
+1 = "Ref{ROCPtr{Cvoid}}"
 
 [api.hipMallocFromPoolAsync.argtypes]
-1 = "Ref"
+1 = "Ref{ROCPtr{Cvoid}}"
 
 [api.hipMallocHost.argtypes]
 1 = "Ref"
 
 [api.hipMallocManaged.argtypes]
-1 = "Ref"
+1 = "Ref{ROCPtr{Cvoid}}"
 
 [api.hipMallocMipmappedArray.argtypes]
 1 = "Ref"
 2 = "Ref"
 
 [api.hipMallocPitch.argtypes]
-1 = "Ref"
+1 = "Ref{ROCPtr{Cvoid}}"
 2 = "Ref"
 
 [api.hipMemAddressFree.argtypes]
 1 = "ROCPtr"
 
 [api.hipMemAddressReserve.argtypes]
-1 = "Ref"
+1 = "Ref{ROCPtr{Cvoid}}"
+4 = "ROCPtr"
 
 [api.hipMemAdvise.argtypes]
 1 = "PtrOrROCPtr"
@@ -736,7 +738,7 @@
 1 = "Ref"
 
 [api.hipMemPoolImportPointer.argtypes]
-1 = "Ref"
+1 = "Ref{ROCPtr{Cvoid}}"
 3 = "Ref"
 
 [api.hipMemPrefetchAsync.argtypes]
@@ -746,7 +748,7 @@
 1 = "PtrOrROCPtr"
 
 [api.hipMemPtrGetInfo.argtypes]
-1 = "ROCPtr"
+1 = "PtrOrROCPtr"
 2 = "Ref"
 
 [api.hipMemRangeGetAttribute.argtypes]
@@ -939,10 +941,6 @@
 [api.hipModuleGetFunctionCount.argtypes]
 1 = "Ref"
 
-[api.hipModuleGetGlobal.argtypes]
-1 = "Ref"
-2 = "Ref"
-
 [api.hipModuleGetTexRef.argtypes]
 1 = "Ref"
 
@@ -993,9 +991,15 @@
 1 = "Ref"
 3 = "Ref"
 
+[api.hipPointerGetAttribute.argtypes]
+3 = "PtrOrROCPtr{Cvoid}"
+
 [api.hipPointerGetAttributes.argtypes]
 1 = "Ref"
 2 = "PtrOrROCPtr"
+
+[api.hipPointerSetAttribute.argtypes]
+3 = "PtrOrROCPtr{Cvoid}"
 
 [api.hipRuntimeGetVersion.argtypes]
 1 = "Ref"
@@ -1023,25 +1027,15 @@
 
 [api.hipStreamGetCaptureInfo.argtypes]
 2 = "Ref"
-3 = "Ref"
 
 [api.hipStreamGetCaptureInfo_spt.argtypes]
 2 = "Ref"
-3 = "Ref"
 
 [api.hipStreamGetCaptureInfo_v2.argtypes]
 2 = "Ref"
-3 = "Ref"
-4 = "Ref"
-5 = "Ref"
-6 = "Ref"
 
 [api.hipStreamGetCaptureInfo_v2_spt.argtypes]
 2 = "Ref"
-3 = "Ref"
-4 = "Ref"
-5 = "Ref"
-6 = "Ref"
 
 [api.hipStreamGetDevResource.argtypes]
 2 = "Ref"
@@ -1072,6 +1066,18 @@
 
 [api.hipStreamSetAttribute.argtypes]
 3 = "Ref"
+
+[api.hipStreamWaitValue32.argtypes]
+2 = "ROCPtr"
+
+[api.hipStreamWaitValue64.argtypes]
+2 = "ROCPtr"
+
+[api.hipStreamWriteValue32.argtypes]
+2 = "ROCPtr"
+
+[api.hipStreamWriteValue64.argtypes]
+2 = "ROCPtr"
 
 [api.hipTexObjectCreate.argtypes]
 1 = "Ref"

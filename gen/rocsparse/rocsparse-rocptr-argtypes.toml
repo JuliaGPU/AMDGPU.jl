@@ -83,7 +83,6 @@
 
 [api.rocsparse_check_spmat.argtypes]
 3 = "Ref"
-5 = "Ref"
 6 = "ROCPtr"
 
 [api.rocsparse_const_bell_get.argtypes]
@@ -558,11 +557,7 @@
 4 = "RefOrROCRef"
 
 [api.rocsparse_dense_to_sparse.argtypes]
-5 = "Ref"
 6 = "ROCPtr"
-
-[api.rocsparse_dnmat_copy_data.argtypes]
-5 = "Ref"
 
 [api.rocsparse_dnmat_get.argtypes]
 2 = "Ref"
@@ -582,14 +577,10 @@
 [api.rocsparse_dnmat_set_values.argtypes]
 2 = "ROCPtr"
 
-[api.rocsparse_dnmat_transpose.argtypes]
-5 = "Ref"
-
 [api.rocsparse_dnvec_descr_create_scalar.argtypes]
 2 = "Ref"
 5 = "PtrOrROCPtr"
 6 = "PtrOrROCPtr"
-7 = "Ref"
 
 [api.rocsparse_dnvec_get.argtypes]
 2 = "Ref"
@@ -607,12 +598,12 @@
 2 = "ROCPtr"
 
 [api."rocsparse_d𝕏bsrilu0_numeric_boost".argtypes]
-4 = "RefOrROCRef"
-5 = "RefOrROCRef"
+4 = "PtrOrROCPtr"
+5 = "PtrOrROCPtr"
 
 [api."rocsparse_d𝕏csrilu0_numeric_boost".argtypes]
-4 = "RefOrROCRef"
-5 = "RefOrROCRef"
+4 = "PtrOrROCPtr"
+5 = "PtrOrROCPtr"
 
 [api.rocsparse_ell2csr_nnz.argtypes]
 6 = "ROCPtr"
@@ -660,10 +651,6 @@
 
 [api.rocsparse_handle_create.argtypes]
 1 = "Ref"
-3 = "Ref"
-
-[api.rocsparse_handle_destroy.argtypes]
-2 = "Ref"
 
 [api.rocsparse_hyb2csr_buffer_size.argtypes]
 4 = "ROCPtr"
@@ -715,7 +702,6 @@
 3 = "ROCPtr"
 
 [api.rocsparse_sparse_to_dense.argtypes]
-5 = "Ref"
 6 = "ROCPtr"
 
 [api.rocsparse_sparse_to_sparse.argtypes]
@@ -726,91 +712,69 @@
 
 [api.rocsparse_spgeam.argtypes]
 8 = "ROCPtr"
-9 = "Ref"
 
 [api.rocsparse_spgeam_buffer_size.argtypes]
 7 = "Ref"
-8 = "Ref"
 
 [api.rocsparse_spgeam_get_output.argtypes]
-6 = "Ref"
+4 = "PtrOrROCPtr"
 
 [api.rocsparse_spgeam_set_input.argtypes]
-6 = "Ref"
+4 = "PtrOrROCPtr"
 
 [api.rocsparse_spgemm.argtypes]
 4 = "PtrOrROCPtr"
 7 = "PtrOrROCPtr"
-13 = "Ref"
 14 = "ROCPtr"
 
 [api.rocsparse_spic0.argtypes]
 7 = "ROCPtr"
-8 = "Ref"
 
 [api.rocsparse_spic0_buffer_size.argtypes]
 6 = "Ref"
-7 = "Ref"
 
 [api.rocsparse_spic0_descr_create.argtypes]
 2 = "Ref"
-3 = "Ref"
-
-[api.rocsparse_spic0_descr_destroy.argtypes]
-3 = "Ref"
 
 [api.rocsparse_spic0_get_output.argtypes]
-6 = "Ref"
+4 = "PtrOrROCPtr"
 
 [api.rocsparse_spic0_set_input.argtypes]
-6 = "Ref"
+4 = "PtrOrROCPtr"
 
 [api.rocsparse_spildlt0.argtypes]
 7 = "ROCPtr"
-8 = "Ref"
 
 [api.rocsparse_spildlt0_buffer_size.argtypes]
 6 = "Ref"
-7 = "Ref"
 
 [api.rocsparse_spildlt0_descr_create.argtypes]
 2 = "Ref"
-3 = "Ref"
-
-[api.rocsparse_spildlt0_descr_destroy.argtypes]
-3 = "Ref"
 
 [api.rocsparse_spildlt0_get_output.argtypes]
-6 = "Ref"
+4 = "PtrOrROCPtr"
 
 [api.rocsparse_spildlt0_set_input.argtypes]
-6 = "Ref"
+4 = "PtrOrROCPtr"
 
 [api.rocsparse_spilu0.argtypes]
 7 = "ROCPtr"
-8 = "Ref"
 
 [api.rocsparse_spilu0_buffer_size.argtypes]
 6 = "Ref"
-7 = "Ref"
 
 [api.rocsparse_spilu0_descr_create.argtypes]
 2 = "Ref"
-3 = "Ref"
-
-[api.rocsparse_spilu0_descr_destroy.argtypes]
-3 = "Ref"
 
 [api.rocsparse_spilu0_get_output.argtypes]
-6 = "Ref"
+4 = "PtrOrROCPtr"
 
 [api.rocsparse_spilu0_set_input.argtypes]
-6 = "Ref"
+4 = "PtrOrROCPtr"
 
 [api.rocsparse_spitsv.argtypes]
 2 = "Ref"
 6 = "PtrOrROCPtr"
-13 = "Ref"
 14 = "ROCPtr"
 
 [api.rocsparse_spmat_get_format.argtypes]
@@ -833,96 +797,68 @@
 [api.rocsparse_spmat_get_values.argtypes]
 2 = "Ref"
 
-[api.rocsparse_spmat_scale.argtypes]
-5 = "Ref"
-
 [api.rocsparse_spmat_set_values.argtypes]
 2 = "ROCPtr"
 
 [api.rocsparse_spmm.argtypes]
 4 = "PtrOrROCPtr"
 7 = "PtrOrROCPtr"
-12 = "Ref"
 13 = "ROCPtr"
 
 [api.rocsparse_spmv.argtypes]
 3 = "PtrOrROCPtr"
 6 = "PtrOrROCPtr"
-11 = "Ref"
 12 = "ROCPtr"
 
-[api.rocsparse_spmv_clear_extra.argtypes]
-3 = "Ref"
-
-[api.rocsparse_spmv_set_extra.argtypes]
-5 = "Ref"
-6 = "Ref"
-
 [api.rocsparse_spmv_set_input.argtypes]
-6 = "Ref"
+4 = "PtrOrROCPtr"
 
 [api.rocsparse_spsm.argtypes]
 4 = "PtrOrROCPtr"
-11 = "Ref"
 12 = "ROCPtr"
 
 [api.rocsparse_spsort.argtypes]
 7 = "ROCPtr"
-8 = "Ref"
 
 [api.rocsparse_spsort_buffer_size.argtypes]
 6 = "Ref"
-7 = "Ref"
 
 [api.rocsparse_spsort_descr_create.argtypes]
 2 = "Ref"
-3 = "Ref"
-
-[api.rocsparse_spsort_descr_destroy.argtypes]
-3 = "Ref"
 
 [api.rocsparse_spsort_set_input.argtypes]
-6 = "Ref"
+4 = "PtrOrROCPtr"
 
 [api.rocsparse_spsv.argtypes]
 3 = "PtrOrROCPtr"
-10 = "Ref"
 11 = "ROCPtr"
 
 [api.rocsparse_sptrsm.argtypes]
 8 = "ROCPtr"
-9 = "Ref"
 
 [api.rocsparse_sptrsm_buffer_size.argtypes]
 7 = "Ref"
-8 = "Ref"
 
 [api.rocsparse_sptrsm_get_output.argtypes]
-6 = "Ref"
+4 = "PtrOrROCPtr"
 
 [api.rocsparse_sptrsm_set_input.argtypes]
-6 = "Ref"
+4 = "PtrOrROCPtr"
 
 [api.rocsparse_sptrsv.argtypes]
 8 = "ROCPtr"
-9 = "Ref"
 
 [api.rocsparse_sptrsv_buffer_size.argtypes]
 7 = "Ref"
-8 = "Ref"
 
 [api.rocsparse_sptrsv_descr_create.argtypes]
 2 = "Ref"
-3 = "Ref"
-
-[api.rocsparse_sptrsv_descr_destroy.argtypes]
-3 = "Ref"
 
 [api.rocsparse_sptrsv_get_output.argtypes]
-6 = "Ref"
+4 = "PtrOrROCPtr"
 
 [api.rocsparse_sptrsv_set_input.argtypes]
-6 = "Ref"
+4 = "PtrOrROCPtr"
 
 [api.rocsparse_spvec_get.argtypes]
 2 = "Ref"
@@ -944,18 +880,15 @@
 
 [api.rocsparse_spvv.argtypes]
 5 = "PtrOrROCPtr"
-7 = "Ref"
 8 = "ROCPtr"
 
 [api.rocsparse_v2_spmv.argtypes]
 3 = "PtrOrROCPtr"
 6 = "PtrOrROCPtr"
 10 = "ROCPtr"
-11 = "Ref"
 
 [api.rocsparse_v2_spmv_buffer_size.argtypes]
 7 = "Ref"
-8 = "Ref"
 
 [api."rocsparse_𝕏axpyi".argtypes]
 3 = "RefOrROCRef"
@@ -1049,8 +982,8 @@
 11 = "Ref"
 
 [api."rocsparse_𝕏bsrilu0_numeric_boost".argtypes]
-4 = "RefOrROCRef"
-5 = "RefOrROCRef"
+4 = "PtrOrROCPtr"
+5 = "PtrOrROCPtr"
 
 [api."rocsparse_𝕏bsrmm".argtypes]
 9 = "RefOrROCRef"
@@ -1393,11 +1326,11 @@
 9 = "Ref"
 
 [api."rocsparse_𝕏csrilu0_numeric_boost".argtypes]
-4 = "RefOrROCRef"
-5 = "RefOrROCRef"
+4 = "PtrOrROCPtr"
+5 = "PtrOrROCPtr"
 
 [api."rocsparse_𝕏csritilu0_compute".argtypes]
-4 = "ROCPtr"
+4 = "Ref"
 8 = "ROCPtr"
 9 = "ROCPtr"
 10 = "ROCPtr"
@@ -1405,7 +1338,7 @@
 14 = "ROCPtr"
 
 [api."rocsparse_𝕏csritilu0_compute_ex".argtypes]
-4 = "ROCPtr"
+4 = "Ref"
 9 = "ROCPtr"
 10 = "ROCPtr"
 11 = "ROCPtr"
@@ -1413,8 +1346,7 @@
 15 = "ROCPtr"
 
 [api."rocsparse_𝕏csritilu0_history".argtypes]
-3 = "ROCPtr"
-4 = "ROCPtr"
+3 = "Ref"
 6 = "ROCPtr"
 
 [api."rocsparse_𝕏csritsv_analysis".argtypes]
@@ -1431,8 +1363,6 @@
 
 [api."rocsparse_𝕏csritsv_solve".argtypes]
 2 = "Ref"
-3 = "ROCPtr"
-4 = "ROCPtr"
 8 = "RefOrROCRef"
 10 = "ROCPtr"
 11 = "ROCPtr"
@@ -1443,8 +1373,6 @@
 
 [api."rocsparse_𝕏csritsv_solve_ex".argtypes]
 2 = "Ref"
-4 = "ROCPtr"
-5 = "ROCPtr"
 9 = "RefOrROCRef"
 11 = "ROCPtr"
 12 = "ROCPtr"

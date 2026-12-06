@@ -19,9 +19,19 @@
 #
 # plus a few rules the Fortran metadata cannot express (`RULES` and `decide` below), such
 # as the results of the batched rocBLAS reductions, which are host or device arrays per
-# pointer mode (PtrOrROCPtr{T}). The untyped pointers that may be either host or device memory
+# pointer mode (PtrOrROCPtr{T}), the outputs that receive the address of device memory
+# (`hipMalloc`, Ref{ROCPtr{Cvoid}}) and the host arrays of device pointers (rocFFT's
+# buffers and callback data, Ptr{ROCPtr{Cvoid}}). The untyped pointers that may be either host or device memory
 # (`hipMemcpy`, managed memory) are PtrOrROCPtr{Cvoid}. Arguments left as `Ptr` are host arrays,
 # strings and callbacks.
+#
+# Nullable arguments. `C_NULL` passed where a ccall expects a `Ref{T}` is not a null pointer:
+# it is boxed, and C receives the address of the box. So an argument that the Fortran
+# metadata marks `nullable` never becomes a `Ref{T}` or a `RefOrROCRef{T}`. It keeps its
+# `Ptr{T}` (no entry), and an output of a device pointer becomes `Ptr{ROCPtr{Cvoid}}`
+# instead of `Ref{ROCPtr{Cvoid}}`. `ROCPtr{T}` and `PtrOrROCPtr{T}` stay, since they convert
+# `C_NULL` (host) or `ROC_NULL` (device) to a null pointer: the ROCPtr change has to make sure
+# that `ROCPtr` accepts `ROC_NULL` there. This is `nullable_safe` below.
 #
 # These files are not read by the generators yet: they are meant for the change that
 # introduces the `ROCPtr` types, which can then merge them into the `api` section of the
@@ -115,6 +125,9 @@ function pointer_typedefs()
 end
 
 isptr(t) = Meta.isexpr(t, :curly) && t.args[1] === :Ptr
+
+# HIP's `void*` typedef for device memory, which a few functions use for host memory too
+const DEVICEPTR_TYPEDEFS = (:hipDeviceptr_t,)
 
 # ---------------------------------------------------------------------------------------
 # the Fortran generator's view of the same functions
@@ -213,12 +226,27 @@ const DEVICE = "julia: device memory (documented)"
 const PER_MODE = "julia: host or device per pointer mode (documented)"
 
 # Arguments that the Fortran bindings take as an untyped `type(c_ptr)` (a `void*`, an
-# array of pointers, a pointer to a struct) and so need no answer from the metadata, as
-# (shapes, function regex, argument regex, type, category), the first match winning.
-# `nothing` keeps the type of Clang.jl.
+# array of pointers, a pointer to a struct) and so need no answer from the metadata, and
+# those whose memory the metadata does not describe for Julia (host arrays it calls
+# buffers, outputs of device pointers), as (shapes, function regex, argument regex, type,
+# category), the first match winning. They take precedence over the metadata, except for
+# function pointers. `nothing` keeps the type of Clang.jl.
 const ANY = (:typed, :untyped, :slot, :struct, :ptrarray)
 const RULES = Dict(
     "rocblas" => [
+        # the sizes, operations and leading dimensions of each group are read on the host
+        ((:typed,), r"^rocblas_[sd]?gemm_grouped_batched(_ex)?(_64)?$",
+         r"^(transa_array|transb_array|[mnk]_array|ld[abcd]_array|group_size)$", nothing,
+         "kept: host array, one value per group (documented)"),
+        ((:typed,), r"^rocblas_[sd]gemm_grouped_batched(_64)?$", r"^(alpha|beta)_array$",
+         PTR_OR_ROCPTR, "julia: one scalar per group, host or device per pointer mode (documented)"),
+        # rotmg writes param where the pointer mode says, rotm_strided_batched reads it
+        # from the device only
+        ((:typed,), r"^rocblas_[sd]rotmg(_strided_batched)?(_64)?$", r"^param$", PTR_OR_ROCPTR, PER_MODE),
+        ((:ptrarray,), r"^rocblas_[sd]rotmg_batched(_64)?$", r"^param$", PTR_OR_ROCPTR,
+         "julia: array of pointers, per pointer mode (documented)"),
+        ((:typed,), r"^rocblas_[sd]rotm_strided_batched(_64)?$", r"^param$", "ROCPtr",
+         "julia: device memory in either pointer mode (documented)"),
         ((:untyped,), r"^rocblas_rot\w*_ex(_64)?$", r"^(c|s)$", PTR_OR_ROCPTR, PER_MODE),
         ((:untyped,), r"_ex(_64)?$", r"^(alpha|beta|result|results|alpha_array|beta_array)$",
          PTR_OR_ROCPTR, PER_MODE),
@@ -243,13 +271,29 @@ const RULES = Dict(
         ((:untyped,), r"^rocsparse_dnvec_descr_create_scalar$", r"values$", PTR_OR_ROCPTR,
          "julia: host or device per its pointer_mode argument (documented)"),
         ((:untyped,), r"^rocsparse_spitsv$", r"^host_", nothing, KEPT_HOST),
+        ((:typed,), r"^rocsparse_[sdcz]csritsv_solve(_ex)?$", r"^host_(tol|history)$", nothing, KEPT_HOST),
+        # the maximum number of iterations in, the number done out
+        ((:typed,), r"^rocsparse_[sdcz]csritilu0_compute(_ex)?$", r"^nmaxiter$", "Ref",
+         "julia: host scalar, in and out (documented)"),
+        ((:typed,), r"^rocsparse_[sdcz]csritilu0_history$", r"^niter$", "Ref",
+         "julia: host scalar, out (documented)"),
+        ((:typed,), r"^rocsparse_[sdcz]csritilu0_history$", r"^data$", nothing, KEPT_HOST),
+        ((:slot,), r"^rocsparse_spmv_set_extra$", r"^z_vecs$", nothing,
+         "kept: host array of descriptors (input, documented)"),
+        # kept by the info structure, the caller owns the memory, which is on the host or
+        # the device as the pointer mode says
+        ((:typed,), r"^rocsparse_[a-z]*(csr|bsr)ilu0_numeric_boost$", r"^boost_(tol|val)$", PTR_OR_ROCPTR,
+         "julia: kept by info, host or device per pointer mode (documented)"),
         ((:untyped,), r"^rocsparse_spmat_(get|set)_attribute$", r"^data$", nothing, KEPT_HOST),
-        ((:untyped,), r"_(set_input|get_output)$", r"^(data|in|input|output)$", nothing,
-         "kept: host or device memory, per the input or output kind"),
+        ((:untyped,), r"_(set_input|get_output)$", r"^(data|in|input|output)$", PTR_OR_ROCPTR,
+         "julia: host or device memory, per the input or output kind (documented)"),
         ((:untyped,), r"^rocsparse_(create_\w+_descr|\w+_set_pointers|\w+_set_values|set_identity_permutation)$",
          r"^(values|indices|p|\w+_(ptr|ind|val|offsets))$", "ROCPtr", DEVICE),
     ],
     "rocfft" => [
+        # one user data pointer per device buffer, read by the callbacks on the device
+        (ANY, r"^rocfft_execution_info_set_(load|store)_callback(_data)?$", r"^cb_data$",
+         "Ptr{ROCPtr{Cvoid}}", "julia: host array of device pointers (documented)"),
         ((:untyped,), r"^rocfft_execution_info_set_work_buffer$", r"^work_buffer$", "ROCPtr", DEVICE),
         ((:untyped,), r"^rocfft_execution_info_set_stream$", r"^stream$", nothing,
          "kept: a hipStream_t declared void*"),
@@ -258,12 +302,24 @@ const RULES = Dict(
     ],
     "rocrand" => [
         # the generated numbers, unsigned char/short and half included
-        (ANY, r"^rocrand_generate", r"^output_data$", "ROCPtr", DEVICE),
+        (ANY, r"^rocrand_generate", r"^output_data$", PTR_OR_ROCPTR,
+         "julia: device memory, or host memory with the host generators (documented)"),
     ],
     "hip" => [
+        # outputs that receive the address of device memory
+        ((:slot,), r"^hip(Malloc|ExtMallocWithFlags|MallocManaged|MallocAsync|MallocFromPoolAsync|MallocPitch|MemPoolImportPointer|IpcOpenMemHandle|ExternalMemoryGetMappedBuffer|HostGetDevicePointer|GetSymbolAddress|LibraryGetGlobal|LibraryGetManaged|MemAddressReserve|GraphicsResourceGetMappedPointer)$",
+         r"^(ptr|dev_ptr|devPtr|dptr)$", "Ref{ROCPtr{Cvoid}}", "julia: output, a device pointer (documented)"),
+        ((:untyped,), r"^hipGraphMemFreeNodeGetParams$", r"^dev_ptr$", "Ref{ROCPtr{Cvoid}}",
+         "julia: output declared void*, a device pointer (documented)"),
+        # declared hipDeviceptr_t, but host pointers are accepted too
+        ((:untyped,), r"^hip(PointerGetAttribute|PointerSetAttribute|DrvPointerGetAttributes)$", r"^ptr$",
+         "PtrOrROCPtr{Cvoid}", "julia: hipDeviceptr_t, host or device memory (documented)"),
         # device memory
+        ((:untyped,), r"^hipStream(Wait|Write)Value(32|64)$", r"^ptr$", "ROCPtr", DEVICE),
+        ((:untyped,), r"^hipBindTexture(2D)?$", r"^devPtr$", "ROCPtr", DEVICE),
+        ((:untyped,), r"^hipMemAddressReserve$", r"^addr$", "ROCPtr", "julia: requested device address (documented)"),
         ((:untyped,), r"^hipMemset(2D|3D|D8|D16|D32)?(Async)?(_spt)?$", r"^(dst|dest|devPtr)$", "ROCPtr", DEVICE),
-        ((:untyped,), r"^hip(Free|FreeAsync|MemPtrGetInfo|IpcGetMemHandle|IpcCloseMemHandle|MemAddressFree|MemMap|MemUnmap|MemSetAccess|MemGetAccess|MemRetainAllocationHandle|MemPoolExportPointer|GraphAddMemFreeNode)$",
+        ((:untyped,), r"^hip(Free|FreeAsync|IpcGetMemHandle|IpcCloseMemHandle|MemAddressFree|MemMap|MemUnmap|MemSetAccess|MemGetAccess|MemRetainAllocationHandle|MemPoolExportPointer|GraphAddMemFreeNode)$",
          r"^(ptr|dev_ptr|devPtr|addr)$", "ROCPtr", DEVICE),
         ((:untyped,), r"^hipMemcpyPeer(Async)?$", r"^(dst|src)$", "ROCPtr", DEVICE),
         # host memory
@@ -278,7 +334,7 @@ const RULES = Dict(
         # pointer and a device array alike, and keeps them working once a ROCArray in device
         # memory no longer converts to a Ptr.
         ((:untyped,), r"^hip(Graph\w*)?Memcpy", r"^(dst|src)$", PTR_OR_ROCPTR, "host or device memory"),
-        ((:untyped,), r"^hip(PointerGetAttributes|MemPrefetchAsync(_v2)?|MemAdvise(_v2)?|MemRangeGetAttributes?|StreamAttachMemAsync)$",
+        ((:untyped,), r"^hip(PointerGetAttributes|MemPtrGetInfo|MemPrefetchAsync(_v2)?|MemAdvise(_v2)?|MemRangeGetAttributes?|StreamAttachMemAsync)$",
          r"^(ptr|dev_ptr)$", PTR_OR_ROCPTR, "host or device memory"),
         # kernels and symbols
         ((:untyped,), r"", r"^(func|f|fPtr|function_address|symbol|symbolPtr|hostFunction)$", nothing,
@@ -322,8 +378,11 @@ metadata values of the same argument of the function that `fn` is a batched vari
 function decide(lib, fn, arg, jtype, fa::FortranArg, base_kinds, opaque)
     has(v) = v in fa.kinds
     src = fa.origin == "table" ? "metadata" : fa.origin == "c-type" ? "C type" : fa.origin
-    # what the metadata says that keeps the pointer as it is
     (has("function-pointer") || fa.shape == :funptr) && return (nothing, "kept: function pointer")
+    # the rules, before the metadata (rocFFT's cb_data is by-value for the Fortran side)
+    r = rule(lib, fn, arg, fa.shape)
+    r === nothing || return r
+    # what the metadata says that keeps the pointer as it is
     has("by-value") && return (nothing, "kept: by-value ($src)")
     has("struct-array") && return (nothing, "kept: host array of structs ($src)")
     if has("by-reference")
@@ -332,8 +391,6 @@ function decide(lib, fn, arg, jtype, fa::FortranArg, base_kinds, opaque)
         isptr(el) || error("$fn($arg): by-reference on a $jtype")
         return ("Ptr{ROCPtr{$(el.args[2])}}", "host array of device pointers (by-reference, $src)")
     end
-    r = rule(lib, fn, arg, fa.shape)
-    r === nothing || return r
     if lib == "rocblas" && !any(startswith("scalar-"), fa.kinds)
         # The results of the batched reductions, rotm's param, and the per-batch twins of
         # the pointer-mode scalars (rotg_strided_batched's a, b, c, s) are arrays in host
@@ -386,6 +443,24 @@ function decide(lib, fn, arg, jtype, fa::FortranArg, base_kinds, opaque)
     return (nothing, "UNCLASSIFIED: $(fa.shape)")
 end
 
+"""
+    nullable_safe(new, why, jtype, fa) -> (type or nothing, category)
+
+The decision `new` for an argument, unless the metadata says that it is nullable and `new`
+is a `Ref{T}` or a `RefOrROCRef{T}`, which turn `C_NULL` into the address of a box. Then
+the argument stays a `Ptr`, around what the `Ref` would have held.
+"""
+function nullable_safe(new, why, jtype, fa::FortranArg)
+    "nullable" in fa.kinds && new !== nothing || return (new, why)
+    ex = Meta.parse(new)
+    w = ex isa Symbol ? ex : Meta.isexpr(ex, :curly) ? ex.args[1] : nothing
+    w in (:Ref, :RefOrROCRef) || return (new, why)
+    ex isa Symbol && return (nothing, "kept: nullable, C_NULL must stay a null pointer (metadata)")
+    ptr = string(Expr(:curly, :Ptr, ex.args[2:end]...))
+    ptr == string(jtype) && return (nothing, "kept: nullable, C_NULL must stay a null pointer (metadata)")
+    return (ptr, "nullable output, Ptr instead of Ref so that C_NULL stays a null pointer (metadata)")
+end
+
 # An argument of a function that the Fortran generator does not parse, from the type
 # Clang.jl gave it: rocSOLVER's handle and copy functions, which the Fortran bindings
 # take from rocBLAS, and the HIP functions they write by hand.
@@ -400,7 +475,7 @@ function clang_arg(jt, handles)
 end
 
 # the table that the base of a batched function has, for the per-batch twins
-batched_base(fn) = replace(fn, r"_64$" => "", r"_(strided_)?batched$" => "")
+batched_base(fn) = replace(replace(fn, r"_64$" => ""), r"_(strided_)?batched$" => "")
 
 struct Decision
     fn::String
@@ -433,14 +508,17 @@ function decisions(lib, m::Module)
         base = batched_base(fn)
         bf = base == fn ? nothing : get(ffuncs, base, nothing)
         for (i, (arg, jt)) in enumerate(args)
-            isptr(jt) || continue
+            isptr(jt) || (jt in DEVICEPTR_TYPEDEFS && f !== nothing) || continue
             fa = f === nothing ? clang_arg(jt, handles) : fortran_arg(m, md, f, f.args[i])
             base_kinds = String[]
             if bf !== nothing
                 j = findfirst(a -> a.name == f.args[i].name, bf.args)
                 j === nothing || (base_kinds = fortran_arg(m, md, bf, bf.args[j]).kinds)
             end
-            new, why = decide(lib, fn, String(arg), jt, fa, base_kinds, opaque)
+            new, why = nullable_safe(decide(lib, fn, String(arg), jt, fa, base_kinds, opaque)..., jt, fa)
+            # a hipDeviceptr_t is only counted where a rule gives it a full type (the
+            # others are for the ROCPtr change, which can make hipDeviceptr_t a ROCPtr)
+            isptr(jt) || (new !== nothing && occursin('{', new)) || continue
             push!(out, Decision(fn, i, arg, fa.ctype, fa.kinds, jt, new, why))
         end
     end

@@ -20,46 +20,46 @@
 2 = "Ref"
 
 [api.rocrand_generate.argtypes]
-2 = "ROCPtr"
+2 = "PtrOrROCPtr"
 
 [api.rocrand_generate_char.argtypes]
-2 = "ROCPtr"
+2 = "PtrOrROCPtr"
 
 [api.rocrand_generate_log_normal.argtypes]
-2 = "ROCPtr"
+2 = "PtrOrROCPtr"
 
 [api.rocrand_generate_log_normal_double.argtypes]
-2 = "ROCPtr"
+2 = "PtrOrROCPtr"
 
 [api.rocrand_generate_log_normal_half.argtypes]
-2 = "ROCPtr"
+2 = "PtrOrROCPtr"
 
 [api.rocrand_generate_long_long.argtypes]
-2 = "ROCPtr"
+2 = "PtrOrROCPtr"
 
 [api.rocrand_generate_normal.argtypes]
-2 = "ROCPtr"
+2 = "PtrOrROCPtr"
 
 [api.rocrand_generate_normal_double.argtypes]
-2 = "ROCPtr"
+2 = "PtrOrROCPtr"
 
 [api.rocrand_generate_normal_half.argtypes]
-2 = "ROCPtr"
+2 = "PtrOrROCPtr"
 
 [api.rocrand_generate_poisson.argtypes]
-2 = "ROCPtr"
+2 = "PtrOrROCPtr"
 
 [api.rocrand_generate_short.argtypes]
-2 = "ROCPtr"
+2 = "PtrOrROCPtr"
 
 [api.rocrand_generate_uniform.argtypes]
-2 = "ROCPtr"
+2 = "PtrOrROCPtr"
 
 [api.rocrand_generate_uniform_double.argtypes]
-2 = "ROCPtr"
+2 = "PtrOrROCPtr"
 
 [api.rocrand_generate_uniform_half.argtypes]
-2 = "ROCPtr"
+2 = "PtrOrROCPtr"
 
 [api.rocrand_get_direction_vectors32.argtypes]
 1 = "Ref"
