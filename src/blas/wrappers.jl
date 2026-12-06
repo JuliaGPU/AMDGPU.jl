@@ -156,18 +156,21 @@ for (fname, elty) in ((:rocblas_daxpy,:Float64),
     end
 end
 
+# `y[ry] .+= alpha .* x[rx]`, with the ranges handed to rocBLAS as an increment. rocBLAS
+# reads a vector with a negative increment backwards from its last element, so each
+# range is passed as the contiguous view from its smallest to its largest index.
 function axpy!(
-    alpha::Ta, x::ROCArray{T}, rx::Union{UnitRange{Ti},AbstractRange{Ti}},
-    y::ROCArray{T}, ry::Union{UnitRange{Ti}, AbstractRange{Ti}},
-) where {T <: ROCBLASFloat, Ta <: Number, Ti <: Integer}
+    alpha::Number, x::ROCArray{T}, rx::AbstractRange{<:Integer},
+    y::ROCArray{T}, ry::AbstractRange{<:Integer},
+) where T <: ROCBLASFloat
     length(rx)==length(ry) || throw(DimensionMismatch(""))
+    isempty(rx) && return y
     if minimum(rx) < 1 || maximum(rx) > length(x) || minimum(ry) < 1 || maximum(ry) > length(y)
         throw(BoundsError())
     end
-    axpy!(
-        length(rx), convert(T, alpha),
-        pointer(x) + (first(rx) - 1) * Base.aligned_sizeof(T), step(rx),
-        pointer(y) + (first(ry) - 1) * Base.aligned_sizeof(T), step(ry))
+    vx = view(vec(x), minimum(rx):maximum(rx))
+    vy = view(vec(y), minimum(ry):maximum(ry))
+    axpy!(length(rx), convert(T, alpha), vx, step(rx), vy, step(ry))
     y
 end
 

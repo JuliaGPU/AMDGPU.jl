@@ -947,6 +947,18 @@ end
             @test Array(d) ≈ α * x + y
         end
 
+        @testset "axpy! with ranges $rx, $ry" for (rx, ry) in (
+            (1:5, 6:10), (2:3:m, 1:7), (m:-2:1, 1:2:m), (1:4, 8:-1:5),
+        )
+            d = copy(dy)
+            @test rocBLAS.axpy!(α, dx, rx, d, ry) === d
+            z = copy(y)
+            z[ry] .+= α .* x[rx]
+            @test Array(d) ≈ z
+        end
+        @test_throws DimensionMismatch rocBLAS.axpy!(α, dx, 1:2, copy(dy), 1:3)
+        @test_throws BoundsError rocBLAS.axpy!(α, dx, 0:1, copy(dy), 1:2)
+
         @testset "results on the device" begin
             jdot = T <: Real ? rocBLAS.dot : rocBLAS.dotc
             result = ROCRef{T}()
