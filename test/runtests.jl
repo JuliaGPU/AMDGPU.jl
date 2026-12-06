@@ -43,7 +43,7 @@ end
 for (lib, pred) in [
     :MIOpen    => name -> startswith(name, "hip_dnn/"),
     :rocsparse => name -> startswith(name, "hip_rocsparse/"),
-    :rocblas   => name -> name == "hip_rocarray/blas",
+    :rocblas   => name -> startswith(name, "hip_rocarray/blas"),
     :rocfft    => name -> name == "hip_rocarray/fft",
     :rocrand   => name -> name == "hip_rocarray/random",
     :rocsolver => name -> name == "hip_rocarray/solver",
