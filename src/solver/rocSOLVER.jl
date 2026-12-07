@@ -2,6 +2,8 @@ module rocSOLVER
 
 using CEnum: @cenum
 
+import ScopedValues
+
 using LinearAlgebra
 using LinearAlgebra: Factorization, AbstractQ, QRCompactWY, QRCompactWYQ, QRPackedQ
 using LinearAlgebra: BlasInt, BlasReal, BlasComplex, checksquare
