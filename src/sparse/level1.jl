@@ -15,7 +15,7 @@ for (fname,elty) in ((:rocsparse_saxpyi, :Float32),
                      (:rocsparse_zaxpyi, :ComplexF64))
     @eval begin
         function axpyi!(alpha::Number, X::ROCSparseVector{$elty}, Y::ROCVector{$elty}, index::SparseChar)
-            $fname(handle(), nnz(X), alpha, nonzeros(X), nonzeroinds(X), Y, index)
+            $fname(handle(), nnz(X), Ref{$elty}(alpha), nonzeros(X), nonzeroinds(X), Y, index)
             Y
         end
         function axpyi(alpha::Number, X::ROCSparseVector{$elty}, Y::ROCVector{$elty}, index::SparseChar)
@@ -79,7 +79,7 @@ for (fname,elty) in ((:rocsparse_sroti, :Float32),
                      (:rocsparse_droti, :Float64))
     @eval begin
         function roti!(X::ROCSparseVector{$elty}, Y::ROCVector{$elty}, c::Number, s::Number, index::SparseChar)
-            $fname(handle(), nnz(X), nonzeros(X), nonzeroinds(X), Y, c, s, index)
+            $fname(handle(), nnz(X), nonzeros(X), nonzeroinds(X), Y, Ref{$elty}(c), Ref{$elty}(s), index)
             X,Y
         end
         function roti(X::ROCSparseVector{$elty}, Y::ROCVector{$elty}, c::Number, s::Number, index::SparseChar)

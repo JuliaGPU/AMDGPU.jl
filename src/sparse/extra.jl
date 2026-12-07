@@ -31,7 +31,7 @@ for (fname, elty) in (
             B::ROCSparseMatrixCSR{$elty}, index::SparseChar)
 
             m, n = size(A)
-            (m, n) == size(B) && DimensionMismatch("dimensions must match: a has dims $(axes(A)), b has dims $(axes(B))")
+            (m, n) == size(B) || throw(DimensionMismatch("dimensions must match: A has dims $(size(A)), B has dims $(size(B))"))
             descrA = ROCMatrixDescriptor('G', 'L', 'N', index)
             descrB = ROCMatrixDescriptor('G', 'L', 'N', index)
             descrC = ROCMatrixDescriptor('G', 'L', 'N', index)
@@ -48,8 +48,8 @@ for (fname, elty) in (
             colValC = ROCArray{Int32}(undef, nnzcount_C[])
 
             $fname(handle(), m, n,
-                Ref(alpha), descrA, nnz(A), nonzeros(A), A.rowPtr, A.colVal,
-                Ref(beta), descrB, nnz(B), nonzeros(B), B.rowPtr, B.colVal,
+                Ref{$elty}(alpha), descrA, nnz(A), nonzeros(A), A.rowPtr, A.colVal,
+                Ref{$elty}(beta), descrB, nnz(B), nonzeros(B), B.rowPtr, B.colVal,
                 descrC, pointer(nnz_C), rowPtrC, colValC)
             return ROCSparseMatrixCSR(rowPtrC, colValC, nnz_C, (m, n))
         end

@@ -430,45 +430,19 @@ for (cname,rname,elty) in (
     end
 end
 
+# rocSPARSE has no conversion to dense for these element types, so widen the values, convert,
+# and narrow the result back. The conversion only moves values around, so narrowing is exact.
 for (elty, welty) in ((:Float16, :Float32), (:ComplexF16, :ComplexF32))
     @eval begin
         function AMDGPU.ROCMatrix{$elty}(csr::ROCSparseMatrixCSR{$elty}; ind::SparseChar='O')
-            m,n = size(csr)
-            denseA = AMDGPU.zeros($elty,m,n)
-            desc_csr   = ROCSparseMatrixDescriptor(csr, ind)
-            desc_dense = ROCDenseMatrixDescriptor(denseA)
-
-            function bufferSize()
-                out = Ref{Csize_t}(1)
-                rocsparse_sparse_to_dense(handle(), desc_csr, desc_dense,
-                    rocsparse_sparse_to_dense_alg_default, out, Ptr{Cvoid}())
-                return out[]
-            end
-
-            with_workspace(bufferSize) do buffer
-                rocsparse_sparse_to_dense(handle(), desc_csr, desc_dense,
-                    rocsparse_sparse_to_dense_alg_default, bufferSize, buffer)
-            end
-            return denseA
+            wide_csr = ROCSparseMatrixCSR(
+                csr.rowPtr, csr.colVal, convert(ROCVector{$welty}, nonzeros(csr)), size(csr))
+            return convert(ROCMatrix{$elty}, ROCMatrix{$welty}(wide_csr; ind))
         end
         function AMDGPU.ROCMatrix{$elty}(csc::ROCSparseMatrixCSC{$elty}; ind::SparseChar='O')
-            m,n = size(csc)
-            denseA = AMDGPU.zeros($elty,m,n)
-            desc_csc   = ROCSparseMatrixDescriptor(csc, ind; convert=false)
-            desc_dense = ROCDenseMatrixDescriptor(denseA)
-
-            function bufferSize()
-                out = Ref{Csize_t}(1)
-                rocsparse_sparse_to_dense(handle(), desc_csc, desc_dense,
-                    rocsparse_sparse_to_dense_alg_default, out, Ptr{Cvoid}())
-                return out[]
-            end
-
-            with_workspace(bufferSize) do buffer
-                rocsparse_sparse_to_dense(handle(), desc_csc, desc_dense,
-                    rocsparse_sparse_to_dense_alg_default, bufferSize, buffer)
-            end
-            return denseA
+            wide_csc = ROCSparseMatrixCSC(
+                csc.colPtr, rowvals(csc), convert(ROCVector{$welty}, nonzeros(csc)), size(csc))
+            return convert(ROCMatrix{$elty}, ROCMatrix{$welty}(wide_csc; ind))
         end
     end
 end
