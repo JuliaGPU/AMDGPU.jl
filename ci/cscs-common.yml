@@ -77,8 +77,8 @@
 .amdgpu_system_rocm:
   variables:
     ROCM_LOCAL: "true"
-    UENV: 56ebb909a6164680
-    MIOPEN_PREFIX: /user-environment/linux-zen3/miopen-hip-7.2.3-kxzfucnamke4rlezapmrmrdrkmri325u
+    UENV: f9ad44134b936b20 # prgenv-gnu/7.2.3:v2
+    MIOPEN_PREFIX: /user-environment/linux-zen3/miopen-hip-7.2.3-vpxhfp4a3ygicn3mzsgqke25xdeycd5n
 
 # The TheRock artifacts, what AMDGPU.jl uses by default; on the bare node, see above.
 .amdgpu_rocm_artifacts:
