@@ -1,14 +1,51 @@
+# default of the wrappers' `check` keyword
+const check_info_scope = ScopedValues.ScopedValue(true)
+
 """
-    check_info(devinfo::ROCVector{Cint}, chk = chklapackerror; check::Bool = true)
+    check_info!(f, enabled::Bool)
+
+Run `f` with the wrappers' check of the rocSOLVER status (LAPACK's `info`) enabled or
+disabled.
+
+After a call, [`gesvd!`](@ref), [`gesvdj!`](@ref), `syevd!`/`heevd!`, `sygvd!`/`hegvd!` and
+`geblttrf!` copy the status that rocSOLVER wrote to device memory back to the host, and
+throw if it reports an invalid argument or a failure to converge. That copy waits for all
+work queued on the stream. Code that queues many solver calls can skip it with
+`check_info!(false) do ... end`, which sets the default of these wrappers' `check` keyword,
+so it also covers `LinearAlgebra` functions like `svd` and `eigen` that call them. A call
+that passes `check` explicitly is not affected.
+
+Without the check, a failure that rocSOLVER reports through the status goes unreported, and
+the outputs may be invalid. Arguments are still validated before the call. Wrappers that
+return `info` to the caller, like `potrf!` and `getrf!`, always read it. Some rocSOLVER
+routines wait for queued work internally (see [`check_info`](@ref)), so they wait with or
+without the check.
+
+The setting applies to the tasks that `f` runs and spawns, but not to tasks that were
+started outside of it.
+
+!!! note
+
+    On Julia 1.10, `Logging.with_logger` hides the setting from the code it runs.
+    Use `ScopedValues.with_logger` instead.
+"""
+check_info!(f::Function, enabled::Bool) = ScopedValues.with(f, check_info_scope => enabled)
+
+"""
+    check_info(devinfo::ROCVector{Cint}, chk = chklapackerror; check::Bool = check_info_scope[])
 
 Consume the status (LAPACK's `info`) that a rocSOLVER routine wrote to the device array
 `devinfo`. With `check = true`, copy it to the host (which synchronizes the stream), free
 `devinfo` and pass the value to `chk`: `chklapackerror` throws an `ArgumentError` for
 `info < 0` and a `LAPACKException` for `info > 0` (no convergence), `chkargsok` only the
 former. With `check = false`, only free `devinfo`: no synchronization, and a failure of
-the routine goes unreported.
+the routine goes unreported. `check` defaults to the value set by [`check_info!`](@ref).
+
+rocSOLVER routines also synchronize internally (in ROCm 7.2.3 `gesvd` and `syevd` always,
+`gesvdj` beyond a few dozen rows), so skipping the check does not always let the host run
+ahead.
 """
-function check_info(devinfo::ROCVector{Cint}, chk = chklapackerror; check::Bool = true)
+function check_info(devinfo::ROCVector{Cint}, chk = chklapackerror; check::Bool = check_info_scope[])
     if check
         info = AMDGPU.@allowscalar devinfo[1]
         AMDGPU.unsafe_free!(devinfo)
@@ -423,7 +460,7 @@ for (fname, elty) in (
     (:rocsolver_zgeblttrf_npvt, :ComplexF64),
 )
     @eval begin
-        function geblttrf!(A::StridedROCArray{$elty,3}, B::StridedROCArray{$elty,3}, C::StridedROCArray{$elty,3}; check::Bool = true)
+        function geblttrf!(A::StridedROCArray{$elty,3}, B::StridedROCArray{$elty,3}, C::StridedROCArray{$elty,3}; check::Bool = check_info_scope[])
             mA, nA, nblocksA = size(A)
             mB, nB, nblocksB = size(B)
             mC, nC, nblocksC = size(C)
@@ -497,7 +534,7 @@ for (fname, elty, relty) in ((:rocsolver_sgesvd, :Float32, :Float32),
         function gesvd!(jobu::Char,
                         jobvt::Char,
                         A::StridedROCMatrix{$elty};
-                        check::Bool = true)
+                        check::Bool = check_info_scope[])
             m, n = size(A)
             k = min(m, n)
             lda = max(1, stride(A, 2))
@@ -539,7 +576,7 @@ for (fname, elty, relty) in ((:rocsolver_sgesvd, :Float32, :Float32),
 end
 
 """
-    gesvd!(jobu, jobvt, A; check = true) -> (U, S, Vt)
+    gesvd!(jobu, jobvt, A; check = check_info_scope[]) -> (U, S, Vt)
 
 Singular value decomposition of `A` by bidiagonalization and QR iteration
 (`rocsolver_Xgesvd`), destroying `A`. `jobu` and `jobvt` are LAPACK's: all (`'A'`), the
@@ -548,6 +585,7 @@ that is not returned separately is `C_NULL`.
 
 Throws a `LAPACKException` when the iteration did not converge; `check = false` skips
 reading the status (no synchronization, failures unreported), see [`check_info`](@ref).
+`check` defaults to `true`, or to the value set by [`check_info!`](@ref).
 """
 gesvd!
 
@@ -558,7 +596,7 @@ for (jname, fname, elty, relty) in (
     (:heevd!, :rocsolver_cheevd, :ComplexF32, :Float32),
 )
     @eval begin
-        function $jname(uplo::Char, A::StridedROCMatrix{$elty}; check::Bool = true)
+        function $jname(uplo::Char, A::StridedROCMatrix{$elty}; check::Bool = check_info_scope[])
             chkuplo(uplo)
 
             n = size(A, 2)
@@ -595,7 +633,7 @@ for (jname, fname, elty, relty) in (
     (:hegvd!, :rocsolver_chegvd, :ComplexF32, :Float32),
 )
     @eval begin
-        function $jname(uplo::Char, A::StridedROCMatrix{$elty}, B::StridedROCMatrix{$elty}; check::Bool = true)
+        function $jname(uplo::Char, A::StridedROCMatrix{$elty}, B::StridedROCMatrix{$elty}; check::Bool = check_info_scope[])
             chkuplo(uplo)
 
             n = checksquare(A)
@@ -639,7 +677,7 @@ for (fname, matrix_elty, vector_elty) in (
             A::StridedROCMatrix{$matrix_elty};
             jobu::Char='S', jobvt::Char='S',
             abstol::Real=eps($vector_elty), max_sweeps::Integer=100,
-            check::Bool=true,
+            check::Bool=check_info_scope[],
         )
             m, n = size(A)
             k = min(m, n)
@@ -712,7 +750,7 @@ end
 
 """
     gesvdj!(A; jobu = 'S', jobvt = 'S', abstol = eps(real(eltype(A))), max_sweeps = 100,
-            check = true) -> (U, S, Vt, residual, n_sweeps, info)
+            check = check_info_scope[]) -> (U, S, Vt, residual, n_sweeps, info)
 
 Singular value decomposition of `A` by rocSOLVER's Jacobi method (`rocsolver_Xgesvdj`),
 destroying `A`. `jobu` and `jobvt` select all (`'A'`), the first `min(m, n)` (`'S'`) or no
@@ -723,7 +761,8 @@ after `max_sweeps` sweeps; `residual` and `n_sweeps` report where it stopped.
 
 Throws a `LAPACKException` when `max_sweeps` was exhausted (`info = 1`); `check = false`
 skips reading the status (no synchronization, failures unreported) and returns `residual`,
-`n_sweeps` and `info` as one-element device arrays, see [`check_info`](@ref).
+`n_sweeps` and `info` as one-element device arrays, see [`check_info`](@ref). `check`
+defaults to `true`, or to the value set by [`check_info!`](@ref).
 """
 gesvdj!
 
