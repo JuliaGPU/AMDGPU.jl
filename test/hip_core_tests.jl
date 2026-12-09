@@ -35,6 +35,21 @@ end
     Mem.free(buf)
 end
 
+@testset "memory pool statistics" begin
+    function pool_usage(dev)
+        pool = Mem.pool_create(dev)
+        return HIP.used_memory(pool), HIP.reserved_memory(pool)
+    end
+    pool_usage_bytes(dev) = @allocated pool_usage(dev)
+
+    dev = AMDGPU.device()
+    used, reserved = pool_usage(dev)
+    @test used isa UInt64 && reserved isa UInt64
+    @test used <= reserved
+    @test Mem.pool_create(dev) == HIP.memory_pool(dev)
+    @test pool_usage_bytes(dev) == 0
+end
+
 @testset "cooperative synchronization" begin
     # keep the GPU busy until the host opens a gate. this keeps the tests below independent
     # of timing: a synchronization can only return after the task that opens the gate has

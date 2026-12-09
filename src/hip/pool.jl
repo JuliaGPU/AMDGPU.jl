@@ -35,8 +35,8 @@ Base.unsafe_convert(::Type{hipMemPool_t}, pool::HIPMemoryPool) = pool.handle
 Base.:(==)(a::HIPMemoryPool, b::HIPMemoryPool) = a.handle == b.handle
 Base.hash(pool::HIPMemoryPool, h::UInt) = hash(pool.handle, h)
 
-function attribute(X::Type, pool::HIPMemoryPool, attr::hipMemPoolAttr)
-    value = Ref{X}()
+function attribute(::Type{T}, pool::HIPMemoryPool, attr::hipMemPoolAttr) where {T}
+    value = Ref{T}()
     hipMemPoolGetAttribute(pool, attr, value)
     value[]
 end
