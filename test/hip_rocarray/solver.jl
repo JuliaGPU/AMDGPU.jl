@@ -545,6 +545,87 @@ end
     end
 end
 
+@testset "SVD with outputs, elty = $elty, $(sz[1])×$(sz[2])" for
+        elty in [Float32, Float64, ComplexF32, ComplexF64], sz in ((m, n), (n, m))
+    R = real(elty)
+    A = rand(elty, sz...)
+    k = minimum(sz)
+    refS = svdvals(A)
+    shapes = (((sz[1], k), (k, sz[2])), ((sz[1], sz[1]), (sz[2], sz[2])),
+              ((sz[1], k), (sz[2], sz[2])), ((sz[1], 0), (0, sz[2])), ((sz[1], k), (0, sz[2])))
+    @testset "$f" for f in (rocSOLVER.gesvd!, rocSOLVER.gesvdj!)
+        for (szU, szVt) in shapes
+            dS, dU, dVt = ROCVector{R}(undef, k), ROCMatrix{elty}(undef, szU), ROCMatrix{elty}(undef, szVt)
+            U, S, Vt = f(ROCMatrix(A), dS, dU, dVt)
+            @test U === dU && S === dS && Vt === dVt
+            @test Vector(S) ≈ refS
+            if !isempty(U) && !isempty(Vt)
+                @test Array(U)[:, 1:k] * Diagonal(refS) * Array(Vt)[1:k, :] ≈ A
+            end
+        end
+        @test_throws DimensionMismatch f(ROCMatrix(A), ROCVector{R}(undef, k - 1),
+                                         ROCMatrix{elty}(undef, sz[1], k), ROCMatrix{elty}(undef, k, sz[2]))
+        @test_throws DimensionMismatch f(ROCMatrix(A), ROCVector{R}(undef, k),
+                                         ROCMatrix{elty}(undef, sz[1], k + 1), ROCMatrix{elty}(undef, k, sz[2]))
+    end
+
+    # gesvd! can overwrite A with the singular vectors
+    dA = ROCMatrix(A)
+    if sz[1] >= sz[2]
+        U, S, Vt = rocSOLVER.gesvd!(dA, ROCVector{R}(undef, k), dA, ROCMatrix{elty}(undef, k, sz[2]))
+        @test U === dA
+    else
+        U, S, Vt = rocSOLVER.gesvd!(dA, ROCVector{R}(undef, k), ROCMatrix{elty}(undef, sz[1], k), dA)
+        @test Vt === dA
+    end
+    @test Array(U) * Diagonal(Vector(S)) * Array(Vt) ≈ A
+    # gesvdj! cannot overwrite A with the singular vectors
+    dA = ROCMatrix(A)
+    @test_throws ArgumentError rocSOLVER.gesvdj!(dA, ROCVector{R}(undef, k),
+                                                 sz[1] >= sz[2] ? dA : ROCMatrix{elty}(undef, sz[1], k),
+                                                 sz[1] >= sz[2] ? ROCMatrix{elty}(undef, k, sz[2]) : dA)
+
+    # allocated outputs
+    U, S, Vt = rocSOLVER.gesvd!(ROCMatrix(A))
+    @test Array(U) * Diagonal(Vector(S)) * Array(Vt) ≈ A
+
+    # check = false skips reading the status
+    U, S, Vt = rocSOLVER.gesvdj!(ROCMatrix(A), ROCVector{R}(undef, k), ROCMatrix{elty}(undef, sz[1], k),
+                                 ROCMatrix{elty}(undef, k, sz[2]); check = false)
+    @test Array(U) * Diagonal(Vector(S)) * Array(Vt) ≈ A
+    @test_throws LAPACKException rocSOLVER.gesvdj!(ROCMatrix(randn(elty, 64, 64)), ROCVector{R}(undef, 64),
+                                                   ROCMatrix{elty}(undef, 64, 64), ROCMatrix{elty}(undef, 64, 64);
+                                                   max_sweeps = 1)
+end
+
+@testset "syevd!/heevd! with outputs, elty = $elty" for elty in [Float32, Float64, ComplexF32, ComplexF64]
+    R = real(elty)
+    evd! = elty <: Real ? rocSOLVER.syevd! : rocSOLVER.heevd!
+    H = rand(elty, m, m); H = H + H'
+    refW = eigvals(Hermitian(H))
+    for uplo in ('U', 'L')
+        B = uplo == 'U' ? triu(H) : tril(H)
+        dW, dV = ROCVector{R}(undef, m), ROCMatrix{elty}(undef, m, m)
+        W, V = evd!(ROCMatrix(B), dW, dV; uplo)
+        @test W === dW && V === dV
+        @test Vector(W) ≈ refW
+        @test H * Array(V) ≈ Array(V) * Diagonal(refW)
+        # the eigenvectors overwrite A
+        dA = ROCMatrix(B)
+        W, V = evd!(dA, ROCVector{R}(undef, m), dA; uplo)
+        @test V === dA
+        @test H * Array(V) ≈ Array(V) * Diagonal(refW)
+        W, V = evd!(ROCMatrix(B), ROCVector{R}(undef, m), ROCMatrix{elty}(undef, 0, 0); uplo)
+        @test Vector(W) ≈ refW
+    end
+    W, V = evd!(ROCMatrix(H))
+    @test H * Array(V) ≈ Array(V) * Diagonal(refW)
+    @test_throws DimensionMismatch evd!(ROCMatrix(H), ROCVector{R}(undef, m - 1))
+    @test_throws DimensionMismatch evd!(ROCMatrix(H), ROCVector{R}(undef, m), ROCMatrix{elty}(undef, m, m - 1))
+    @test_throws LAPACKException evd!(ROCMatrix(fill(elty(NaN), m, m)), ROCVector{R}(undef, m),
+                                      ROCMatrix{elty}(undef, m, m))
+end
+
 @testset "svd / svdvals" begin
     using AMDGPU.rocSOLVER: QRAlgorithm, JacobiAlgorithm
 
