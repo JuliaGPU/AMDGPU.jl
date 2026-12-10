@@ -1260,6 +1260,320 @@ syevx!
 """
 heevx!
 
+## batched SVD
+
+# `m`, `n`, the batch size and the leading dimension of a batch of matrices: a vector of
+# matrices of the same size and leading dimension, or the slices of a 3-D array.
+function batch_size(A::Vector{<:StridedROCMatrix})
+    isempty(A) && throw(ArgumentError("the batch is empty"))
+    m, n = size(first(A))
+    lda = stride(first(A), 2)
+    for Ai in A
+        chkstride1(Ai)
+        size(Ai) == (m, n) ||
+            throw(DimensionMismatch("the matrices of the batch must have the same size"))
+        stride(Ai, 2) == lda ||
+            throw(ArgumentError("the matrices of the batch must have the same leading dimension"))
+    end
+    return m, n, length(A), max(1, lda)
+end
+function batch_size(A::StridedROCArray{<:Any, 3})
+    chkstride1(A)
+    return size(A, 1), size(A, 2), size(A, 3), max(1, stride(A, 2))
+end
+
+# the arguments that describe the batch to rocSOLVER: device pointers to the matrices and the
+# leading dimension, or the array, its leading dimension and the stride between the matrices
+batch_args(A::Vector{<:StridedROCMatrix}, lda) = (device_batch(A), lda)
+batch_args(A::StridedROCArray{<:Any, 3}, lda) = (A, lda, stride(A, 3))
+free_batch_args(A::Vector{<:StridedROCMatrix}, args) = AMDGPU.unsafe_free!(args[1])
+free_batch_args(A::StridedROCArray{<:Any, 3}, args) = nothing
+
+# outputs of a batched SVD, allocated with the smaller sizes
+function batch_svd_outputs(A, T)
+    m, n, b, _ = batch_size(A)
+    k = min(m, n)
+    A1 = A isa AbstractVector ? first(A) : A
+    return similar(A1, real(T), k, b), similar(A1, T, m, k, b), similar(A1, T, k, n, b)
+end
+batch_svd_S(A, T) = batch_svd_outputs(A, T)[1]
+batch_svd_U(A, T) = batch_svd_outputs(A, T)[2]
+batch_svd_Vt(A, T) = batch_svd_outputs(A, T)[3]
+
+# The job for `U` or `Vt` of a batched SVD, as for `svd_job`, also checking the batch size.
+# Only a 3-D `A` can be overwritten with `U` or `Vt`.
+function batched_svd_job(A, b, X, side::Symbol; overwrite::Bool)
+    job = svd_job(A isa AbstractVector ? first(A) : A, X, side; overwrite)
+    job == 'N' || size(X, 3) == b ||
+        throw(DimensionMismatch("batch size mismatch between A and $side"))
+    return job
+end
+
+function check_batched_svd_values(A, m, n, b, S)
+    eltype(S) == real(eltype(eltype(A))) ||
+        throw(ArgumentError("S does not have the real element type of A"))
+    size(S) == (min(m, n), b) || throw(DimensionMismatch("size mismatch between A and S"))
+end
+
+# allocate `U` or `Vt` of a batched SVD for a job character; `C_NULL` for 'N' and 'O'
+function batch_svd_vectors(A, T, job::Char, side::Symbol, m, n, b; overwrite::Bool)
+    k = min(m, n)
+    A1 = A isa AbstractVector ? first(A) : A
+    if job == 'A'
+        side === :U ? similar(A1, T, m, m, b) : similar(A1, T, n, n, b)
+    elseif job == 'S'
+        side === :U ? similar(A1, T, m, k, b) : similar(A1, T, k, n, b)
+    elseif job == 'N' || (overwrite && job == 'O')
+        C_NULL
+    else
+        throw(ArgumentError("job$(side === :U ? "u" : "vt") must be one of 'A', 'S', $(overwrite ? "'O', " : "")or 'N'"))
+    end
+end
+
+# the leading dimension and the stride of `U` or `Vt` of a batched SVD, or `C_NULL`
+batch_ld(X) = X == C_NULL ? (1, 1) : (max(1, stride(X, 2)), stride(X, 3))
+
+# consume the status of every matrix of a batch, as `check_info` does
+function check_info_batch(devinfo::ROCVector{Cint}, chk = chklapackerror; check::Bool = check_info_scope[])
+    if check
+        info = Array(devinfo)
+        AMDGPU.unsafe_free!(devinfo)
+        foreach(i -> chk(BlasInt(i)), info)
+    else
+        AMDGPU.unsafe_free!(devinfo)
+    end
+    return
+end
+
+for (elty, relty, t) in ((:Float32, :Float32, :s), (:Float64, :Float64, :d),
+                         (:ComplexF32, :Float32, :c), (:ComplexF64, :Float64, :z))
+    for (AT, csuffix, jsuffix) in ((:(Vector{<:StridedROCMatrix{$elty}}), :_batched, :_batched!),
+                                   (:(StridedROCArray{$elty, 3}), :_strided_batched, :_strided_batched!))
+        gesvd, _gesvd, fgesvd = Symbol(:gesvd, jsuffix), Symbol(:_gesvd, jsuffix), Symbol(:rocsolver_, t, :gesvd, csuffix)
+        gesdd, _gesdd, fgesdd = Symbol(:gesdd, jsuffix), Symbol(:_gesdd, jsuffix), Symbol(:rocsolver_, t, :gesdd, csuffix)
+        gesvdj, _gesvdj, fgesvdj = Symbol(:gesvdj, jsuffix), Symbol(:_gesvdj, jsuffix), Symbol(:rocsolver_, t, :gesvdj, csuffix)
+        @eval begin
+            ## QR iteration
+
+            function $gesvd(jobu::Char, jobvt::Char, A::$AT; check::Bool = check_info_scope[])
+                m, n, b, _ = batch_size(A)
+                U = batch_svd_vectors(A, $elty, jobu, :U, m, n, b; overwrite = true)
+                Vt = batch_svd_vectors(A, $elty, jobvt, :Vt, m, n, b; overwrite = true)
+                S = batch_svd_S(A, $elty)
+                $_gesvd(jobu, jobvt, A, S, U, Vt, check)
+                return U, S, Vt
+            end
+
+            function $gesvd(A::$AT,
+                            S::StridedROCMatrix{$relty} = batch_svd_S(A, $elty),
+                            U::StridedROCArray{$elty, 3} = batch_svd_U(A, $elty),
+                            Vt::StridedROCArray{$elty, 3} = batch_svd_Vt(A, $elty);
+                            check::Bool = check_info_scope[])
+                m, n, b, _ = batch_size(A)
+                chkstride1(S, U, Vt)
+                check_batched_svd_values(A, m, n, b, S)
+                U === A && Vt === A && throw(ArgumentError("A cannot hold both U and Vt"))
+                jobu = batched_svd_job(A, b, U, :U; overwrite = true)
+                jobvt = batched_svd_job(A, b, Vt, :Vt; overwrite = true)
+                $_gesvd(jobu, jobvt, A, S, jobu in ('N', 'O') ? C_NULL : U,
+                        jobvt in ('N', 'O') ? C_NULL : Vt, check)
+                return U, S, Vt
+            end
+
+            # `U` and `Vt` are `C_NULL` when they are not referenced
+            function $_gesvd(jobu::Char, jobvt::Char, A::$AT, S::StridedROCMatrix{$relty},
+                             U, Vt, check::Bool)
+                m, n, b, lda = batch_size(A)
+                k = min(m, n)
+                ldu, strideU = batch_ld(U)
+                ldvt, strideVt = batch_ld(Vt)
+                strideE = max(k - 1, 1)
+                E = ROCVector{$relty}(undef, b * strideE)
+                devinfo = ROCVector{Cint}(undef, b)
+                args = batch_args(A, lda)
+                $fgesvd(rocBLAS.handle(), jobu, jobvt, m, n, args..., S, stride(S, 2),
+                        U, ldu, strideU, Vt, ldvt, strideVt, E, strideE, 'I', devinfo, b)
+                free_batch_args(A, args)
+                AMDGPU.unsafe_free!(E)
+                # `info = i > 0`: the bidiagonal QR iteration did not converge.
+                check_info_batch(devinfo, chklapackerror; check)
+                return S
+            end
+
+            ## divide and conquer
+
+            function $gesdd(jobu::Char, jobvt::Char, A::$AT; check::Bool = check_info_scope[])
+                m, n, b, _ = batch_size(A)
+                U = batch_svd_vectors(A, $elty, jobu, :U, m, n, b; overwrite = false)
+                Vt = batch_svd_vectors(A, $elty, jobvt, :Vt, m, n, b; overwrite = false)
+                S = batch_svd_S(A, $elty)
+                $_gesdd(jobu, jobvt, A, S, U, Vt, check)
+                return U, S, Vt
+            end
+
+            function $gesdd(A::$AT,
+                            S::StridedROCMatrix{$relty} = batch_svd_S(A, $elty),
+                            U::StridedROCArray{$elty, 3} = batch_svd_U(A, $elty),
+                            Vt::StridedROCArray{$elty, 3} = batch_svd_Vt(A, $elty);
+                            check::Bool = check_info_scope[])
+                m, n, b, _ = batch_size(A)
+                chkstride1(S, U, Vt)
+                check_batched_svd_values(A, m, n, b, S)
+                jobu = batched_svd_job(A, b, U, :U; overwrite = false)
+                jobvt = batched_svd_job(A, b, Vt, :Vt; overwrite = false)
+                $_gesdd(jobu, jobvt, A, S, jobu == 'N' ? C_NULL : U,
+                        jobvt == 'N' ? C_NULL : Vt, check)
+                return U, S, Vt
+            end
+
+            function $_gesdd(jobu::Char, jobvt::Char, A::$AT, S::StridedROCMatrix{$relty},
+                             U, Vt, check::Bool)
+                m, n, b, lda = batch_size(A)
+                ldu, strideU = batch_ld(U)
+                ldvt, strideVt = batch_ld(Vt)
+                devinfo = ROCVector{Cint}(undef, b)
+                args = batch_args(A, lda)
+                $fgesdd(rocBLAS.handle(), jobu, jobvt, m, n, args..., S, stride(S, 2),
+                        U, ldu, strideU, Vt, ldvt, strideVt, devinfo, b)
+                free_batch_args(A, args)
+                # `info = 1`: the algorithm did not converge.
+                check_info_batch(devinfo, chklapackerror; check)
+                return S
+            end
+
+            ## Jacobi
+
+            function $gesvdj(A::$AT; jobu::Char = 'S', jobvt::Char = 'S',
+                             abstol::Real = eps($relty), max_sweeps::Integer = 100,
+                             check::Bool = check_info_scope[])
+                m, n, b, _ = batch_size(A)
+                U = batch_svd_vectors(A, $elty, jobu, :U, m, n, b; overwrite = false)
+                Vt = batch_svd_vectors(A, $elty, jobvt, :Vt, m, n, b; overwrite = false)
+                S = batch_svd_S(A, $elty)
+                dev_residual, dev_n_sweeps, dev_info =
+                    $_gesvdj(jobu, jobvt, A, S, U, Vt, abstol, max_sweeps)
+
+                # Without `check`, the diagnostics stay on the device: reading them would synchronize.
+                check || return U, S, Vt, dev_residual, dev_n_sweeps, dev_info
+
+                residual = Array(dev_residual)
+                AMDGPU.unsafe_free!(dev_residual)
+                n_sweeps = Array(dev_n_sweeps)
+                AMDGPU.unsafe_free!(dev_n_sweeps)
+                info = Array(dev_info)
+                AMDGPU.unsafe_free!(dev_info)
+                # `info = 1`: not converged within `max_sweeps`.
+                foreach(i -> chklapackerror(BlasInt(i)), info)
+                return U, S, Vt, residual, n_sweeps, info
+            end
+
+            function $gesvdj(A::$AT, S::StridedROCMatrix{$relty}, U::StridedROCArray{$elty, 3},
+                             Vt::StridedROCArray{$elty, 3};
+                             abstol::Real = eps($relty), max_sweeps::Integer = 100,
+                             check::Bool = check_info_scope[])
+                m, n, b, _ = batch_size(A)
+                chkstride1(S, U, Vt)
+                check_batched_svd_values(A, m, n, b, S)
+                jobu = batched_svd_job(A, b, U, :U; overwrite = false)
+                jobvt = batched_svd_job(A, b, Vt, :Vt; overwrite = false)
+                dev_residual, dev_n_sweeps, dev_info =
+                    $_gesvdj(jobu, jobvt, A, S, jobu == 'N' ? C_NULL : U,
+                             jobvt == 'N' ? C_NULL : Vt, abstol, max_sweeps)
+                AMDGPU.unsafe_free!(dev_residual)
+                AMDGPU.unsafe_free!(dev_n_sweeps)
+                # `info = 1`: not converged within `max_sweeps`.
+                check_info_batch(dev_info, chklapackerror; check)
+                return U, S, Vt
+            end
+
+            # Returns the device arrays that hold the residual, the number of sweeps and the
+            # status of each matrix.
+            function $_gesvdj(jobu::Char, jobvt::Char, A::$AT, S::StridedROCMatrix{$relty},
+                              U, Vt, abstol::Real, max_sweeps::Integer)
+                m, n, b, lda = batch_size(A)
+                ldu, strideU = batch_ld(U)
+                ldvt, strideVt = batch_ld(Vt)
+                dev_residual = ROCVector{$relty}(undef, b)
+                dev_n_sweeps = ROCVector{Cint}(undef, b)
+                dev_info = ROCVector{Cint}(undef, b)
+                args = batch_args(A, lda)
+                $fgesvdj(rocBLAS.handle(), jobu, jobvt, m, n, args..., $relty(abstol),
+                         dev_residual, Cint(max_sweeps), dev_n_sweeps, S, stride(S, 2),
+                         U, ldu, strideU, Vt, ldvt, strideVt, dev_info, b)
+                free_batch_args(A, args)
+                return dev_residual, dev_n_sweeps, dev_info
+            end
+        end
+    end
+end
+
+"""
+    gesvd_batched!(jobu, jobvt, A; check = check_info_scope[]) -> (U, S, Vt)
+    gesvd_batched!(A, S, U, Vt; check = check_info_scope[]) -> (U, S, Vt)
+    gesvd_strided_batched!(jobu, jobvt, A; check = check_info_scope[]) -> (U, S, Vt)
+    gesvd_strided_batched!(A, S, U, Vt; check = check_info_scope[]) -> (U, S, Vt)
+
+[`gesvd!`](@ref) for each `m×n` matrix of a batch (`rocsolver_Xgesvd_batched` and
+`rocsolver_Xgesvd_strided_batched`): a `Vector` of matrices of the same size and leading
+dimension, or the slices `A[:, :, i]` of a 3-D array. Column `i` of the
+`min(m, n)×batch` matrix `S`, and slice `i` of the 3-D arrays `U` and `Vt`, hold the result
+for matrix `i`. Passing the 3-D array `A` itself as `U` or `Vt` overwrites it with them.
+
+Throws a `LAPACKException` when the iteration did not converge for one of the matrices;
+`check = false` skips reading the statuses, see [`check_info`](@ref).
+"""
+gesvd_batched!
+
+"""
+    gesvd_strided_batched!
+
+[`gesvd_batched!`](@ref) for the slices `A[:, :, i]` of a 3-D array
+(`rocsolver_Xgesvd_strided_batched`).
+"""
+gesvd_strided_batched!
+
+"""
+    gesdd_batched!(jobu, jobvt, A; check = check_info_scope[]) -> (U, S, Vt)
+    gesdd_batched!(A, S, U, Vt; check = check_info_scope[]) -> (U, S, Vt)
+    gesdd_strided_batched!(jobu, jobvt, A; check = check_info_scope[]) -> (U, S, Vt)
+    gesdd_strided_batched!(A, S, U, Vt; check = check_info_scope[]) -> (U, S, Vt)
+
+[`gesdd!`](@ref) for each matrix of a batch (`rocsolver_Xgesdd_batched` and
+`rocsolver_Xgesdd_strided_batched`), with the arguments and results of
+[`gesvd_batched!`](@ref). `A` cannot be overwritten with `U` or `Vt`.
+"""
+gesdd_batched!
+
+"""
+    gesdd_strided_batched!
+
+[`gesdd_batched!`](@ref) for the slices `A[:, :, i]` of a 3-D array
+(`rocsolver_Xgesdd_strided_batched`).
+"""
+gesdd_strided_batched!
+
+"""
+    gesvdj_batched!(A; jobu = 'S', jobvt = 'S', abstol = eps(real(eltype(A))), max_sweeps = 100,
+                    check = check_info_scope[]) -> (U, S, Vt, residual, n_sweeps, info)
+    gesvdj_batched!(A, S, U, Vt; abstol, max_sweeps = 100, check = check_info_scope[]) -> (U, S, Vt)
+    gesvdj_strided_batched!(A; ...) -> (U, S, Vt, residual, n_sweeps, info)
+    gesvdj_strided_batched!(A, S, U, Vt; ...) -> (U, S, Vt)
+
+[`gesvdj!`](@ref) for each matrix of a batch (`rocsolver_Xgesvdj_batched` and
+`rocsolver_Xgesvdj_strided_batched`), with the arguments and results of
+[`gesvd_batched!`](@ref). `residual`, `n_sweeps` and `info` are vectors with an entry for
+each matrix, on the device with `check = false`. `A` cannot be overwritten with `U` or `Vt`.
+"""
+gesvdj_batched!
+
+"""
+    gesvdj_strided_batched!
+
+[`gesvdj_batched!`](@ref) for the slices `A[:, :, i]` of a 3-D array
+(`rocsolver_Xgesvdj_strided_batched`).
+"""
+gesvdj_strided_batched!
+
 for (fname, elty) in
         ((:rocsolver_dgetrf_batched,:Float64),
          (:rocsolver_sgetrf_batched,:Float32),
