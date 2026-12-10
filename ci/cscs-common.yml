@@ -51,6 +51,15 @@
           for libdir in "$MIOPEN_PREFIX/lib" "$MIOPEN_PREFIX/lib64"; do
             ln -s "$libdir"/libMIOpen* "$MERGED_ROCM/lib/" 2>/dev/null || true;
           done;
+          if [ -n "${HIPTENSOR_RPM:-}" ]; then
+            HIPTENSOR_DIR="$CI_PROJECT_DIR/.hiptensor";
+            rm -rf "$HIPTENSOR_DIR";
+            mkdir -p "$HIPTENSOR_DIR";
+            curl -fsSL --retry 3 -o "$HIPTENSOR_DIR/hiptensor.rpm" "$HIPTENSOR_RPM";
+            echo "$HIPTENSOR_RPM_SHA256  $HIPTENSOR_DIR/hiptensor.rpm" | sha256sum -c --quiet;
+            (cd "$HIPTENSOR_DIR" && rpm2cpio hiptensor.rpm | cpio -idm --quiet "*/lib/libhiptensor.so*");
+            ln -s "$HIPTENSOR_DIR"/opt/rocm-*/lib/libhiptensor.so* "$MERGED_ROCM/lib/";
+          fi;
           export ROCM_PATH="$MERGED_ROCM";
         fi;
         printf "[ROCm_Runtime]\nlocal = \"%s\"\n" "$ROCM_LOCAL" > LocalPreferences.toml;
@@ -65,6 +74,7 @@
         using AMDGPU;
         AMDGPU.versioninfo();
         AMDGPU.local_rocm == want_local || error("requested local_rocm=$want_local, but AMDGPU resolved to local_rocm=$(AMDGPU.local_rocm)");
+        haskey(ENV, "HIPTENSOR_RPM") && !AMDGPU.functional(:hiptensor) && error("hipTENSOR from $(ENV["HIPTENSOR_RPM"]) is not functional");
         println("Running tests");
         Pkg.test("AMDGPU"; test_args=`--jobs=32`);'
   artifacts:
@@ -79,6 +89,11 @@
     ROCM_LOCAL: "true"
     UENV: f9ad44134b936b20 # prgenv-gnu/7.2.3:v2
     MIOPEN_PREFIX: /user-environment/linux-zen3/miopen-hip-7.2.3-vpxhfp4a3ygicn3mzsgqke25xdeycd5n
+    # The uenv has no hipTENSOR: AMD's package for its ROCm is added like MIOpen, and
+    # the job fails if hipTENSOR is not functional (the tests would skip it silently).
+    # Its code objects are zstd-compressed: the uenv's comgr must support zstd.
+    HIPTENSOR_RPM: https://repo.radeon.com/rocm/zyp/7.2.3/main/hiptensor-2.2.0.70203-sles156.90.x86_64.rpm
+    HIPTENSOR_RPM_SHA256: 680ab9e075007bcd12f4b8d0f451314d18a0ce4ed26009b4a72ffb9d2f01c2ab
 
 # The TheRock artifacts, what AMDGPU.jl uses by default; on the bare node, see above.
 .amdgpu_rocm_artifacts:

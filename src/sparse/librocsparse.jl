@@ -2,9 +2,48 @@ mutable struct _rocsparse_handle end
 
 const rocsparse_handle = Ptr{_rocsparse_handle}
 
+mutable struct _rocsparse_dnvec_descr end
+
+const rocsparse_const_dnvec_descr = Ptr{_rocsparse_dnvec_descr}
+
+mutable struct _rocsparse_dnmat_descr end
+
+const rocsparse_const_dnmat_descr = Ptr{_rocsparse_dnmat_descr}
+
+const rocsparse_dnmat_descr = Ptr{_rocsparse_dnmat_descr}
+
+mutable struct _rocsparse_error end
+
+const rocsparse_error = Ptr{_rocsparse_error}
+
+function rocsparse_dnmat_copy_data(handle, alpha, X, Y, p_error)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_dnmat_copy_data(handle::rocsparse_handle,
+                                                         alpha::rocsparse_const_dnvec_descr,
+                                                         X::rocsparse_const_dnmat_descr,
+                                                         Y::rocsparse_dnmat_descr,
+                                                         p_error::Ptr{rocsparse_error})::rocsparse_status)
+end
+
+function rocsparse_dnmat_transpose(handle, alpha, X, Y, p_error)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_dnmat_transpose(handle::rocsparse_handle,
+                                                         alpha::rocsparse_const_dnvec_descr,
+                                                         X::rocsparse_const_dnmat_descr,
+                                                         Y::rocsparse_dnmat_descr,
+                                                         p_error::Ptr{rocsparse_error})::rocsparse_status)
+end
+
 function rocsparse_create_handle(handle)
     AMDGPU.prepare_state()
     @check @ccall(librocsparse.rocsparse_create_handle(handle::Ptr{rocsparse_handle})::rocsparse_status)
+end
+
+function rocsparse_handle_create(handle, stream, p_error)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_handle_create(handle::Ptr{rocsparse_handle},
+                                                       stream::hipStream_t,
+                                                       p_error::Ptr{rocsparse_error})::rocsparse_status)
 end
 
 function rocsparse_destroy_handle(handle)
@@ -12,9 +51,11 @@ function rocsparse_destroy_handle(handle)
     @check @ccall(librocsparse.rocsparse_destroy_handle(handle::rocsparse_handle)::rocsparse_status)
 end
 
-mutable struct _rocsparse_error end
-
-const rocsparse_error = Ptr{_rocsparse_error}
+function rocsparse_handle_destroy(handle, p_error)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_handle_destroy(handle::rocsparse_handle,
+                                                        p_error::Ptr{rocsparse_error})::rocsparse_status)
+end
 
 function rocsparse_destroy_error(error)
     AMDGPU.prepare_state()
@@ -23,17 +64,17 @@ end
 
 function rocsparse_error_get_message(error)
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_error_get_message(error::rocsparse_error)::Ptr{Cchar})
+    @ccall librocsparse.rocsparse_error_get_message(error::rocsparse_error)::Ptr{Cchar}
 end
 
 function rocsparse_get_status_name(status)
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_get_status_name(status::rocsparse_status)::Ptr{Cchar})
+    @ccall librocsparse.rocsparse_get_status_name(status::rocsparse_status)::Ptr{Cchar}
 end
 
 function rocsparse_get_status_description(status)
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_get_status_description(status::rocsparse_status)::Ptr{Cchar})
+    @ccall librocsparse.rocsparse_get_status_description(status::rocsparse_status)::Ptr{Cchar}
 end
 
 function rocsparse_set_stream(handle, stream)
@@ -114,7 +155,7 @@ end
 
 function rocsparse_get_mat_index_base(descr)
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_get_mat_index_base(descr::rocsparse_mat_descr)::rocsparse_index_base)
+    @ccall librocsparse.rocsparse_get_mat_index_base(descr::rocsparse_mat_descr)::rocsparse_index_base
 end
 
 @cenum rocsparse_matrix_type_::UInt32 begin
@@ -134,7 +175,7 @@ end
 
 function rocsparse_get_mat_type(descr)
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_get_mat_type(descr::rocsparse_mat_descr)::rocsparse_matrix_type)
+    @ccall librocsparse.rocsparse_get_mat_type(descr::rocsparse_mat_descr)::rocsparse_matrix_type
 end
 
 @cenum rocsparse_fill_mode_::UInt32 begin
@@ -152,7 +193,7 @@ end
 
 function rocsparse_get_mat_fill_mode(descr)
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_get_mat_fill_mode(descr::rocsparse_mat_descr)::rocsparse_fill_mode)
+    @ccall librocsparse.rocsparse_get_mat_fill_mode(descr::rocsparse_mat_descr)::rocsparse_fill_mode
 end
 
 @cenum rocsparse_diag_type_::UInt32 begin
@@ -170,7 +211,7 @@ end
 
 function rocsparse_get_mat_diag_type(descr)
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_get_mat_diag_type(descr::rocsparse_mat_descr)::rocsparse_diag_type)
+    @ccall librocsparse.rocsparse_get_mat_diag_type(descr::rocsparse_mat_descr)::rocsparse_diag_type
 end
 
 @cenum rocsparse_storage_mode_::UInt32 begin
@@ -188,7 +229,7 @@ end
 
 function rocsparse_get_mat_storage_mode(descr)
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_get_mat_storage_mode(descr::rocsparse_mat_descr)::rocsparse_storage_mode)
+    @ccall librocsparse.rocsparse_get_mat_storage_mode(descr::rocsparse_mat_descr)::rocsparse_storage_mode
 end
 
 mutable struct _rocsparse_hyb_mat end
@@ -256,7 +297,6 @@ mutable struct _rocsparse_spvec_descr end
 const rocsparse_spvec_descr = Ptr{_rocsparse_spvec_descr}
 
 @cenum rocsparse_indextype_::UInt32 begin
-    rocsparse_indextype_u16 = 1
     rocsparse_indextype_i32 = 2
     rocsparse_indextype_i64 = 3
 end
@@ -650,6 +690,41 @@ function rocsparse_destroy_extract_descr(descr)
     @check @ccall(librocsparse.rocsparse_destroy_extract_descr(descr::rocsparse_extract_descr)::rocsparse_status)
 end
 
+mutable struct _rocsparse_spsort_descr end
+
+const rocsparse_spsort_descr = Ptr{_rocsparse_spsort_descr}
+
+function rocsparse_spsort_descr_create(handle, p_spsort_descr, p_error)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_spsort_descr_create(handle::rocsparse_handle,
+                                                             p_spsort_descr::Ptr{rocsparse_spsort_descr},
+                                                             p_error::Ptr{rocsparse_error})::rocsparse_status)
+end
+
+function rocsparse_spsort_descr_destroy(handle, spsort_descr, p_error)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_spsort_descr_destroy(handle::rocsparse_handle,
+                                                              spsort_descr::rocsparse_spsort_descr,
+                                                              p_error::Ptr{rocsparse_error})::rocsparse_status)
+end
+
+@cenum rocsparse_spsort_input_::UInt32 begin
+    rocsparse_spsort_input_alg = 0
+    rocsparse_spsort_input_direction = 1
+end
+
+const rocsparse_spsort_input = rocsparse_spsort_input_
+
+function rocsparse_spsort_set_input(handle, descr, input, data, data_size_in_bytes, p_error)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_spsort_set_input(handle::rocsparse_handle,
+                                                          descr::rocsparse_spsort_descr,
+                                                          input::rocsparse_spsort_input,
+                                                          data::Ptr{Cvoid},
+                                                          data_size_in_bytes::Csize_t,
+                                                          p_error::Ptr{rocsparse_error})::rocsparse_status)
+end
+
 mutable struct _rocsparse_spgeam_descr end
 
 const rocsparse_spgeam_descr = Ptr{_rocsparse_spgeam_descr}
@@ -772,6 +847,8 @@ end
     rocsparse_sptrsv_input_compute_datatype = 3
     rocsparse_sptrsv_input_scalar_alpha = 4
     rocsparse_sptrsv_input_analysis_policy = 5
+    rocsparse_sptrsv_input_solve_mode = 6
+    rocsparse_sptrsv_input_diagonal_modifier = 7
 end
 
 const rocsparse_sptrsv_input = rocsparse_sptrsv_input_
@@ -827,6 +904,8 @@ end
     rocsparse_sptrsm_input_scalar_datatype = 4
     rocsparse_sptrsm_input_scalar_alpha = 5
     rocsparse_sptrsm_input_analysis_policy = 6
+    rocsparse_sptrsm_input_solve_mode = 7
+    rocsparse_sptrsm_input_diagonal_modifier = 8
 end
 
 const rocsparse_sptrsm_input = rocsparse_sptrsm_input_
@@ -843,6 +922,8 @@ end
 
 @cenum rocsparse_sptrsm_output_::UInt32 begin
     rocsparse_sptrsm_output_zero_pivot_position = 0
+    rocsparse_sptrsm_output_singularity = 1
+    rocsparse_sptrsm_output_singularity_position = 2
 end
 
 const rocsparse_sptrsm_output = rocsparse_sptrsm_output_
@@ -974,6 +1055,66 @@ function rocsparse_spilu0_get_output(handle, spilu0_descr, spilu0_output, output
                                                            output::Ptr{Cvoid},
                                                            output_size_in_bytes::Csize_t,
                                                            p_error::Ptr{rocsparse_error})::rocsparse_status)
+end
+
+mutable struct _rocsparse_spildlt0_descr end
+
+const rocsparse_spildlt0_descr = Ptr{_rocsparse_spildlt0_descr}
+
+function rocsparse_spildlt0_descr_create(handle, p_spildlt0_descr, p_error)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_spildlt0_descr_create(handle::rocsparse_handle,
+                                                               p_spildlt0_descr::Ptr{rocsparse_spildlt0_descr},
+                                                               p_error::Ptr{rocsparse_error})::rocsparse_status)
+end
+
+function rocsparse_spildlt0_descr_destroy(handle, spildlt0_descr, p_error)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_spildlt0_descr_destroy(handle::rocsparse_handle,
+                                                                spildlt0_descr::rocsparse_spildlt0_descr,
+                                                                p_error::Ptr{rocsparse_error})::rocsparse_status)
+end
+
+@cenum rocsparse_spildlt0_input_::UInt32 begin
+    rocsparse_spildlt0_input_alg = 0
+    rocsparse_spildlt0_input_analysis_policy = 1
+    rocsparse_spildlt0_input_compute_datatype = 2
+    rocsparse_spildlt0_input_boost_enable = 3
+    rocsparse_spildlt0_input_boost_tolerance = 4
+    rocsparse_spildlt0_input_boost_value = 5
+    rocsparse_spildlt0_input_singularity_tolerance = 6
+    rocsparse_spildlt0_input_diag = 7
+end
+
+const rocsparse_spildlt0_input = rocsparse_spildlt0_input_
+
+function rocsparse_spildlt0_set_input(handle, spildlt0_descr, spildlt0_input, input,
+                                      input_size_in_bytes, p_error)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_spildlt0_set_input(handle::rocsparse_handle,
+                                                            spildlt0_descr::rocsparse_spildlt0_descr,
+                                                            spildlt0_input::rocsparse_spildlt0_input,
+                                                            input::Ptr{Cvoid},
+                                                            input_size_in_bytes::Csize_t,
+                                                            p_error::Ptr{rocsparse_error})::rocsparse_status)
+end
+
+@cenum rocsparse_spildlt0_output_::UInt32 begin
+    rocsparse_spildlt0_output_singularity = 0
+    rocsparse_spildlt0_output_singularity_position = 1
+end
+
+const rocsparse_spildlt0_output = rocsparse_spildlt0_output_
+
+function rocsparse_spildlt0_get_output(handle, spildlt0_descr, spildlt0_output, output,
+                                       output_size_in_bytes, p_error)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_spildlt0_get_output(handle::rocsparse_handle,
+                                                             spildlt0_descr::rocsparse_spildlt0_descr,
+                                                             spildlt0_output::rocsparse_spildlt0_output,
+                                                             output::Ptr{Cvoid},
+                                                             output_size_in_bytes::Csize_t,
+                                                             p_error::Ptr{rocsparse_error})::rocsparse_status)
 end
 
 function rocsparse_coo_get(descr, rows, cols, nnz, coo_row_ind, coo_col_ind, coo_val,
@@ -1266,6 +1407,13 @@ function rocsparse_bsr_set_pointers(descr, bsr_row_ptr, bsr_col_ind, bsr_val)
                                                           bsr_val::Ptr{Cvoid})::rocsparse_status)
 end
 
+function rocsparse_bell_set_pointers(descr, bell_col_ind, bell_val)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_bell_set_pointers(descr::rocsparse_spmat_descr,
+                                                           bell_col_ind::Ptr{Cvoid},
+                                                           bell_val::Ptr{Cvoid})::rocsparse_status)
+end
+
 function rocsparse_spmat_get_size(descr, rows, cols, nnz)
     AMDGPU.prepare_state()
     @check @ccall(librocsparse.rocsparse_spmat_get_size(descr::rocsparse_const_spmat_descr,
@@ -1367,6 +1515,13 @@ function rocsparse_csc_set_strided_batch(descr, batch_count, offsets_batch_strid
                                                                rows_values_batch_stride::Int64)::rocsparse_status)
 end
 
+function rocsparse_ell_set_strided_batch(descr, batch_count, batch_stride)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_ell_set_strided_batch(descr::rocsparse_spmat_descr,
+                                                               batch_count::rocsparse_int,
+                                                               batch_stride::Int64)::rocsparse_status)
+end
+
 @cenum rocsparse_spmat_attribute_::UInt32 begin
     rocsparse_spmat_fill_mode = 0
     rocsparse_spmat_diag_type = 1
@@ -1392,8 +1547,6 @@ function rocsparse_spmat_set_attribute(descr, attribute, data, data_size)
                                                              data_size::Csize_t)::rocsparse_status)
 end
 
-mutable struct _rocsparse_dnvec_descr end
-
 const rocsparse_dnvec_descr = Ptr{_rocsparse_dnvec_descr}
 
 function rocsparse_create_dnvec_descr(descr, size, values, data_type)
@@ -1403,14 +1556,24 @@ function rocsparse_create_dnvec_descr(descr, size, values, data_type)
                                                             data_type::rocsparse_datatype)::rocsparse_status)
 end
 
-const rocsparse_const_dnvec_descr = Ptr{_rocsparse_dnvec_descr}
-
 function rocsparse_create_const_dnvec_descr(descr, size, values, data_type)
     AMDGPU.prepare_state()
     @check @ccall(librocsparse.rocsparse_create_const_dnvec_descr(descr::Ptr{rocsparse_const_dnvec_descr},
                                                                   size::Int64,
                                                                   values::Ptr{Cvoid},
                                                                   data_type::rocsparse_datatype)::rocsparse_status)
+end
+
+function rocsparse_dnvec_descr_create_scalar(handle, descr, pointer_mode, data_type,
+                                             const_values, values, p_error)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_dnvec_descr_create_scalar(handle::rocsparse_handle,
+                                                                   descr::Ptr{rocsparse_dnvec_descr},
+                                                                   pointer_mode::rocsparse_pointer_mode,
+                                                                   data_type::rocsparse_datatype,
+                                                                   const_values::Ptr{Cvoid},
+                                                                   values::Ptr{Cvoid},
+                                                                   p_error::Ptr{rocsparse_error})::rocsparse_status)
 end
 
 function rocsparse_destroy_dnvec_descr(descr)
@@ -1452,10 +1615,6 @@ function rocsparse_dnvec_set_values(descr, values)
                                                           values::Ptr{Cvoid})::rocsparse_status)
 end
 
-mutable struct _rocsparse_dnmat_descr end
-
-const rocsparse_dnmat_descr = Ptr{_rocsparse_dnmat_descr}
-
 @cenum rocsparse_order_::UInt32 begin
     rocsparse_order_row = 0
     rocsparse_order_column = 1
@@ -1471,8 +1630,6 @@ function rocsparse_create_dnmat_descr(descr, rows, cols, ld, values, data_type, 
                                                             data_type::rocsparse_datatype,
                                                             order::rocsparse_order)::rocsparse_status)
 end
-
-const rocsparse_const_dnmat_descr = Ptr{_rocsparse_dnmat_descr}
 
 function rocsparse_create_const_dnmat_descr(descr, rows, cols, ld, values, data_type, order)
     AMDGPU.prepare_state()
@@ -1564,124 +1721,124 @@ struct rocsparse_double_complex
     y::Cdouble
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:44:6, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:45:6, please use with caution
 function rocsparse_enable_debug_kernel_launch()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_enable_debug_kernel_launch()::Cvoid)
+    @ccall librocsparse.rocsparse_enable_debug_kernel_launch()::Cvoid
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:50:23, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:51:23, please use with caution
 function rocsparse_disable_debug_kernel_launch()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_disable_debug_kernel_launch()::Cvoid)
+    @ccall librocsparse.rocsparse_disable_debug_kernel_launch()::Cvoid
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:56:22, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:57:22, please use with caution
 function rocsparse_state_debug_kernel_launch()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_state_debug_kernel_launch()::Cint)
+    @ccall librocsparse.rocsparse_state_debug_kernel_launch()::Cint
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:67:6, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:68:6, please use with caution
 function rocsparse_enable_debug_arguments()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_enable_debug_arguments()::Cvoid)
+    @ccall librocsparse.rocsparse_enable_debug_arguments()::Cvoid
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:75:6, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:76:6, please use with caution
 function rocsparse_disable_debug_arguments()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_disable_debug_arguments()::Cvoid)
+    @ccall librocsparse.rocsparse_disable_debug_arguments()::Cvoid
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:82:5, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:83:5, please use with caution
 function rocsparse_state_debug_arguments()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_state_debug_arguments()::Cint)
+    @ccall librocsparse.rocsparse_state_debug_arguments()::Cint
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:91:6, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:92:6, please use with caution
 function rocsparse_enable_debug_arguments_verbose()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_enable_debug_arguments_verbose()::Cvoid)
+    @ccall librocsparse.rocsparse_enable_debug_arguments_verbose()::Cvoid
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:98:6, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:99:6, please use with caution
 function rocsparse_disable_debug_arguments_verbose()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_disable_debug_arguments_verbose()::Cvoid)
+    @ccall librocsparse.rocsparse_disable_debug_arguments_verbose()::Cvoid
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:105:5, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:106:5, please use with caution
 function rocsparse_state_debug_arguments_verbose()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_state_debug_arguments_verbose()::Cint)
+    @ccall librocsparse.rocsparse_state_debug_arguments_verbose()::Cint
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:115:6, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:116:6, please use with caution
 function rocsparse_enable_debug()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_enable_debug()::Cvoid)
+    @ccall librocsparse.rocsparse_enable_debug()::Cvoid
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:123:6, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:124:6, please use with caution
 function rocsparse_disable_debug()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_disable_debug()::Cvoid)
+    @ccall librocsparse.rocsparse_disable_debug()::Cvoid
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:130:5, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:131:5, please use with caution
 function rocsparse_state_debug()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_state_debug()::Cint)
+    @ccall librocsparse.rocsparse_state_debug()::Cint
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:138:6, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:139:6, please use with caution
 function rocsparse_enable_debug_warnings()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_enable_debug_warnings()::Cvoid)
+    @ccall librocsparse.rocsparse_enable_debug_warnings()::Cvoid
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:145:6, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:146:6, please use with caution
 function rocsparse_disable_debug_warnings()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_disable_debug_warnings()::Cvoid)
+    @ccall librocsparse.rocsparse_disable_debug_warnings()::Cvoid
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:154:6, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:155:6, please use with caution
 function rocsparse_enable_debug_verbose()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_enable_debug_verbose()::Cvoid)
+    @ccall librocsparse.rocsparse_enable_debug_verbose()::Cvoid
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:162:6, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:163:6, please use with caution
 function rocsparse_disable_debug_verbose()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_disable_debug_verbose()::Cvoid)
+    @ccall librocsparse.rocsparse_disable_debug_verbose()::Cvoid
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:168:5, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:169:5, please use with caution
 function rocsparse_state_debug_verbose()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_state_debug_verbose()::Cint)
+    @ccall librocsparse.rocsparse_state_debug_verbose()::Cint
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:175:6, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:176:6, please use with caution
 function rocsparse_enable_debug_force_host_assert()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_enable_debug_force_host_assert()::Cvoid)
+    @ccall librocsparse.rocsparse_enable_debug_force_host_assert()::Cvoid
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:181:6, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:182:6, please use with caution
 function rocsparse_disable_debug_force_host_assert()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_disable_debug_force_host_assert()::Cvoid)
+    @ccall librocsparse.rocsparse_disable_debug_force_host_assert()::Cvoid
 end
 
-# no prototype is found for this function at rocsparse-debugging.h:188:5, please use with caution
+# no prototype is found for this function at rocsparse-debugging.h:189:5, please use with caution
 function rocsparse_state_debug_force_host_assert()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_state_debug_force_host_assert()::Cint)
+    @ccall librocsparse.rocsparse_state_debug_force_host_assert()::Cint
 end
 
 function rocsparse_sbsr2csr(handle, dir, mb, nb, bsr_descr, bsr_val, bsr_row_ptr,
@@ -5273,6 +5430,47 @@ function rocsparse_spic0(handle, spic0_descr, A, P, spic0_stage, buffer_size_in_
                                                p_error::Ptr{rocsparse_error})::rocsparse_status)
 end
 
+function rocsparse_spmat_scale(handle, alpha, source, target, p_error)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_spmat_scale(handle::rocsparse_handle,
+                                                     alpha::rocsparse_const_dnvec_descr,
+                                                     source::rocsparse_const_spmat_descr,
+                                                     target::rocsparse_spmat_descr,
+                                                     p_error::Ptr{rocsparse_error})::rocsparse_status)
+end
+
+@cenum rocsparse_spildlt0_stage_::UInt32 begin
+    rocsparse_spildlt0_stage_analysis = 0
+    rocsparse_spildlt0_stage_compute = 1
+end
+
+const rocsparse_spildlt0_stage = rocsparse_spildlt0_stage_
+
+function rocsparse_spildlt0_buffer_size(handle, spildlt0_descr, A, P, spildlt0_stage,
+                                        p_buffer_size_in_bytes, p_error)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_spildlt0_buffer_size(handle::rocsparse_handle,
+                                                              spildlt0_descr::rocsparse_spildlt0_descr,
+                                                              A::rocsparse_const_spmat_descr,
+                                                              P::rocsparse_const_spmat_descr,
+                                                              spildlt0_stage::rocsparse_spildlt0_stage,
+                                                              p_buffer_size_in_bytes::Ptr{Csize_t},
+                                                              p_error::Ptr{rocsparse_error})::rocsparse_status)
+end
+
+function rocsparse_spildlt0(handle, spildlt0_descr, A, P, spildlt0_stage,
+                            buffer_size_in_bytes, buffer, p_error)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_spildlt0(handle::rocsparse_handle,
+                                                  spildlt0_descr::rocsparse_spildlt0_descr,
+                                                  A::rocsparse_const_spmat_descr,
+                                                  P::rocsparse_spmat_descr,
+                                                  spildlt0_stage::rocsparse_spildlt0_stage,
+                                                  buffer_size_in_bytes::Csize_t,
+                                                  buffer::Ptr{Cvoid},
+                                                  p_error::Ptr{rocsparse_error})::rocsparse_status)
+end
+
 @cenum rocsparse_spilu0_stage_::UInt32 begin
     rocsparse_spilu0_stage_analysis = 0
     rocsparse_spilu0_stage_compute = 1
@@ -5391,7 +5589,7 @@ end
     rocsparse_spmv_alg_csr_lrb = 7
     rocsparse_spmv_alg_csr_nnzsplit = 8
     rocsparse_spmv_alg_sell = 9
-    rocsparse_spmv_alg_csr_stream = 10
+    rocsparse_spmv_alg_csr_stream = 3
 end
 
 const rocsparse_spmv_alg = rocsparse_spmv_alg_
@@ -5448,6 +5646,38 @@ function rocsparse_spsm(handle, trans_A, trans_B, alpha, matA, matB, matC, compu
                                               stage::rocsparse_spsm_stage,
                                               buffer_size::Ptr{Csize_t},
                                               temp_buffer::Ptr{Cvoid})::rocsparse_status)
+end
+
+@cenum rocsparse_spsort_stage_::UInt32 begin
+    rocsparse_spsort_stage_analysis = 0
+    rocsparse_spsort_stage_compute = 1
+end
+
+const rocsparse_spsort_stage = rocsparse_spsort_stage_
+
+function rocsparse_spsort_buffer_size(handle, descr, source, target, stage,
+                                      buffer_size_in_bytes, p_error)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_spsort_buffer_size(handle::rocsparse_handle,
+                                                            descr::rocsparse_spsort_descr,
+                                                            source::rocsparse_const_spmat_descr,
+                                                            target::rocsparse_spmat_descr,
+                                                            stage::rocsparse_spsort_stage,
+                                                            buffer_size_in_bytes::Ptr{Csize_t},
+                                                            p_error::Ptr{rocsparse_error})::rocsparse_status)
+end
+
+function rocsparse_spsort(handle, descr, source, target, stage, buffer_size_in_bytes,
+                          buffer, p_error)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsparse.rocsparse_spsort(handle::rocsparse_handle,
+                                                descr::rocsparse_spsort_descr,
+                                                source::rocsparse_const_spmat_descr,
+                                                target::rocsparse_spmat_descr,
+                                                stage::rocsparse_spsort_stage,
+                                                buffer_size_in_bytes::Csize_t,
+                                                buffer::Ptr{Cvoid},
+                                                p_error::Ptr{rocsparse_error})::rocsparse_status)
 end
 
 @cenum rocsparse_spsv_alg_::UInt32 begin
@@ -11089,20 +11319,34 @@ end
 # no prototype is found for this function at rocsparse-roctx.h:42:6, please use with caution
 function rocsparse_enable_roctx()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_enable_roctx()::Cvoid)
+    @ccall librocsparse.rocsparse_enable_roctx()::Cvoid
 end
 
 # no prototype is found for this function at rocsparse-roctx.h:48:23, please use with caution
 function rocsparse_disable_roctx()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_disable_roctx()::Cvoid)
+    @ccall librocsparse.rocsparse_disable_roctx()::Cvoid
 end
 
 # no prototype is found for this function at rocsparse-roctx.h:54:22, please use with caution
 function rocsparse_state_roctx()
     AMDGPU.prepare_state()
-    @check @ccall(librocsparse.rocsparse_state_roctx()::Cint)
+    @ccall librocsparse.rocsparse_state_roctx()::Cint
 end
+
+@cenum rocsparse_solve_mode_::UInt32 begin
+    rocsparse_solve_mode_triangular = 0
+    rocsparse_solve_mode_diagonal = 1
+end
+
+const rocsparse_solve_mode = rocsparse_solve_mode_
+
+@cenum rocsparse_diagonal_modifier_::UInt32 begin
+    rocsparse_diagonal_modifier_none = 0
+    rocsparse_diagonal_modifier_absolute = 1
+end
+
+const rocsparse_diagonal_modifier = rocsparse_diagonal_modifier_
 
 @cenum rocsparse_layer_mode::UInt32 begin
     rocsparse_layer_mode_none = 0
@@ -11155,11 +11399,24 @@ end
 
 const rocsparse_spilu0_alg = rocsparse_spilu0_alg_
 
+@cenum rocsparse_spildlt0_alg_::UInt32 begin
+    rocsparse_spildlt0_alg_default = 0
+end
+
+const rocsparse_spildlt0_alg = rocsparse_spildlt0_alg_
+
 @cenum rocsparse_spgeam_alg_::UInt32 begin
     rocsparse_spgeam_alg_default = 0
 end
 
 const rocsparse_spgeam_alg = rocsparse_spgeam_alg_
+
+@cenum rocsparse_spsort_alg_::UInt32 begin
+    rocsparse_spsort_alg_default = 0
+    rocsparse_spsort_alg_radix_sort = 1
+end
+
+const rocsparse_spsort_alg = rocsparse_spsort_alg_
 
 struct rocsparse_bfloat16
     data::UInt16
@@ -11173,8 +11430,8 @@ end
 
 # Skipping MacroDefinition: ROCSPARSE_DEVICE_ILF static __device__ __forceinline__
 
-const ROCSPARSE_VERSION_MAJOR = 4
+const ROCSPARSE_VERSION_MAJOR = 5
 
-const ROCSPARSE_VERSION_MINOR = 6
+const ROCSPARSE_VERSION_MINOR = 1
 
 const ROCSPARSE_VERSION_PATCH = 0

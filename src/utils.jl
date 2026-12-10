@@ -271,19 +271,18 @@ end
 const HIPTENSOR_ARCHS = (
     "gfx908", "gfx90a", "gfx940", "gfx941", "gfx942", "gfx950")
 
-# hipTENSOR only exports a C API since ROCm 7.2; older versions only have
-# C++-mangled names, so none of our bindings resolve. Also require at least the
-# header version the bindings were generated from. Cached: hit on every handle creation.
+# hipTENSOR only exports a C API since 2.2 (ROCm 7.2); older versions only have
+# C++-mangled names, so none of our bindings resolve. The bindings are generated
+# from newer headers, which only add functions: don't require their version, or a
+# local ROCm 7.2 would lose hipTENSOR. Cached: hit on every handle creation.
+const HIPTENSOR_MIN_VERSION = v"2.2"
 const _HIPTENSOR_API_COMPATIBLE = Ref{Union{Nothing, Bool}}(nothing)
 function _hiptensor_api_compatible()
     cached = _HIPTENSOR_API_COMPATIBLE[]
     cached === nothing || return cached
-    bindings_version = VersionNumber(
-        hipTENSOR.HIPTENSOR_MAJOR_VERSION, hipTENSOR.HIPTENSOR_MINOR_VERSION,
-        hipTENSOR.HIPTENSOR_PATCH_VERSION)
     ok = try
         Libdl.dlsym_e(Libdl.dlopen(libhiptensor), :hiptensorGetVersion) != C_NULL &&
-            hipTENSOR.version() >= bindings_version
+            hipTENSOR.version() >= HIPTENSOR_MIN_VERSION
     catch
         false
     end

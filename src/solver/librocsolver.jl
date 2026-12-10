@@ -189,6 +189,9 @@ const rocblas_pivot = rocblas_pivot_
     rocsolver_alg_mode_gpu = 291
     rocsolver_alg_mode_hybrid = 292
     rocsolver_alg_mode_mixed = 293
+    rocsolver_alg_mode_1stage = 294
+    rocsolver_alg_mode_2stage = 295
+    rocsolver_alg_mode_auto = 296
 end
 
 const rocsolver_alg_mode = rocsolver_alg_mode_
@@ -202,12 +205,25 @@ end
 
 const rocsolver_norm_type = rocsolver_norm_type_
 
+@cenum rocsolver_cholqr_shift_::UInt32 begin
+    rocsolver_cholqr_shift_none = 311
+    rocsolver_cholqr_shift_computed = 312
+    rocsolver_cholqr_shift_provided = 313
+end
+
+const rocsolver_cholqr_shift = rocsolver_cholqr_shift_
+
 @cenum rocsolver_function_::UInt32 begin
     rocsolver_function_bdsqr = 401
     rocsolver_function_gesvd = 402
     rocsolver_function_sterf = 403
     rocsolver_function_steqr = 404
     rocsolver_function_syev_heev = 405
+    rocsolver_function_syev = 405
+    rocsolver_function_heev = 405
+    rocsolver_function_sytrd_hetrd = 406
+    rocsolver_function_sytrd = 406
+    rocsolver_function_hetrd = 406
 end
 
 const rocsolver_function = rocsolver_function_
@@ -596,6 +612,50 @@ function rocsolver_zlarft(handle, direct, storev, n, k, V, ldv, tau, T, ldt)
                                                 tau::Ptr{rocblas_double_complex},
                                                 T::Ptr{rocblas_double_complex},
                                                 ldt::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_slarft_64(handle, direct, storev, n, k, V, ldv, tau, T, ldt)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_slarft_64(handle::rocblas_handle,
+                                                   direct::rocblas_direct,
+                                                   storev::rocblas_storev, n::Int64,
+                                                   k::Int64, V::Ptr{Cfloat}, ldv::Int64,
+                                                   tau::Ptr{Cfloat}, T::Ptr{Cfloat},
+                                                   ldt::Int64)::rocblas_status)
+end
+
+function rocsolver_dlarft_64(handle, direct, storev, n, k, V, ldv, tau, T, ldt)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dlarft_64(handle::rocblas_handle,
+                                                   direct::rocblas_direct,
+                                                   storev::rocblas_storev, n::Int64,
+                                                   k::Int64, V::Ptr{Cdouble}, ldv::Int64,
+                                                   tau::Ptr{Cdouble}, T::Ptr{Cdouble},
+                                                   ldt::Int64)::rocblas_status)
+end
+
+function rocsolver_clarft_64(handle, direct, storev, n, k, V, ldv, tau, T, ldt)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_clarft_64(handle::rocblas_handle,
+                                                   direct::rocblas_direct,
+                                                   storev::rocblas_storev, n::Int64,
+                                                   k::Int64, V::Ptr{rocblas_float_complex},
+                                                   ldv::Int64,
+                                                   tau::Ptr{rocblas_float_complex},
+                                                   T::Ptr{rocblas_float_complex},
+                                                   ldt::Int64)::rocblas_status)
+end
+
+function rocsolver_zlarft_64(handle, direct, storev, n, k, V, ldv, tau, T, ldt)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zlarft_64(handle::rocblas_handle,
+                                                   direct::rocblas_direct,
+                                                   storev::rocblas_storev, n::Int64,
+                                                   k::Int64, V::Ptr{rocblas_double_complex},
+                                                   ldv::Int64,
+                                                   tau::Ptr{rocblas_double_complex},
+                                                   T::Ptr{rocblas_double_complex},
+                                                   ldt::Int64)::rocblas_status)
 end
 
 function rocsolver_slarf(handle, side, m, n, x, incx, alpha, A, lda)
@@ -8944,6 +9004,286 @@ function rocsolver_zhegst_strided_batched(handle, itype, uplo, n, A, lda, stride
                                                                 batch_count::rocblas_int)::rocblas_status)
 end
 
+function rocsolver_sgehd2(handle, n, ilo, ihi, A, lda, tau)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_sgehd2(handle::rocblas_handle, n::rocblas_int,
+                                                ilo::rocblas_int, ihi::rocblas_int,
+                                                A::Ptr{Cfloat}, lda::rocblas_int,
+                                                tau::Ptr{Cfloat})::rocblas_status)
+end
+
+function rocsolver_dgehd2(handle, n, ilo, ihi, A, lda, tau)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dgehd2(handle::rocblas_handle, n::rocblas_int,
+                                                ilo::rocblas_int, ihi::rocblas_int,
+                                                A::Ptr{Cdouble}, lda::rocblas_int,
+                                                tau::Ptr{Cdouble})::rocblas_status)
+end
+
+function rocsolver_cgehd2(handle, n, ilo, ihi, A, lda, tau)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_cgehd2(handle::rocblas_handle, n::rocblas_int,
+                                                ilo::rocblas_int, ihi::rocblas_int,
+                                                A::Ptr{rocblas_float_complex},
+                                                lda::rocblas_int,
+                                                tau::Ptr{rocblas_float_complex})::rocblas_status)
+end
+
+function rocsolver_zgehd2(handle, n, ilo, ihi, A, lda, tau)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zgehd2(handle::rocblas_handle, n::rocblas_int,
+                                                ilo::rocblas_int, ihi::rocblas_int,
+                                                A::Ptr{rocblas_double_complex},
+                                                lda::rocblas_int,
+                                                tau::Ptr{rocblas_double_complex})::rocblas_status)
+end
+
+function rocsolver_sgehd2_batched(handle, n, ilo, ihi, A, lda, tau, strideP, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_sgehd2_batched(handle::rocblas_handle,
+                                                        n::rocblas_int, ilo::rocblas_int,
+                                                        ihi::rocblas_int,
+                                                        A::Ptr{Ptr{Cfloat}},
+                                                        lda::rocblas_int, tau::Ptr{Cfloat},
+                                                        strideP::rocblas_stride,
+                                                        batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_dgehd2_batched(handle, n, ilo, ihi, A, lda, tau, strideP, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dgehd2_batched(handle::rocblas_handle,
+                                                        n::rocblas_int, ilo::rocblas_int,
+                                                        ihi::rocblas_int,
+                                                        A::Ptr{Ptr{Cdouble}},
+                                                        lda::rocblas_int, tau::Ptr{Cdouble},
+                                                        strideP::rocblas_stride,
+                                                        batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_cgehd2_batched(handle, n, ilo, ihi, A, lda, tau, strideP, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_cgehd2_batched(handle::rocblas_handle,
+                                                        n::rocblas_int, ilo::rocblas_int,
+                                                        ihi::rocblas_int,
+                                                        A::Ptr{Ptr{rocblas_float_complex}},
+                                                        lda::rocblas_int,
+                                                        tau::Ptr{rocblas_float_complex},
+                                                        strideP::rocblas_stride,
+                                                        batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_zgehd2_batched(handle, n, ilo, ihi, A, lda, tau, strideP, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zgehd2_batched(handle::rocblas_handle,
+                                                        n::rocblas_int, ilo::rocblas_int,
+                                                        ihi::rocblas_int,
+                                                        A::Ptr{Ptr{rocblas_double_complex}},
+                                                        lda::rocblas_int,
+                                                        tau::Ptr{rocblas_double_complex},
+                                                        strideP::rocblas_stride,
+                                                        batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_sgehd2_strided_batched(handle, n, ilo, ihi, A, lda, strideA, tau,
+                                          strideP, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_sgehd2_strided_batched(handle::rocblas_handle,
+                                                                n::rocblas_int,
+                                                                ilo::rocblas_int,
+                                                                ihi::rocblas_int,
+                                                                A::Ptr{Cfloat},
+                                                                lda::rocblas_int,
+                                                                strideA::rocblas_stride,
+                                                                tau::Ptr{Cfloat},
+                                                                strideP::rocblas_stride,
+                                                                batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_dgehd2_strided_batched(handle, n, ilo, ihi, A, lda, strideA, tau,
+                                          strideP, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dgehd2_strided_batched(handle::rocblas_handle,
+                                                                n::rocblas_int,
+                                                                ilo::rocblas_int,
+                                                                ihi::rocblas_int,
+                                                                A::Ptr{Cdouble},
+                                                                lda::rocblas_int,
+                                                                strideA::rocblas_stride,
+                                                                tau::Ptr{Cdouble},
+                                                                strideP::rocblas_stride,
+                                                                batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_cgehd2_strided_batched(handle, n, ilo, ihi, A, lda, strideA, tau,
+                                          strideP, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_cgehd2_strided_batched(handle::rocblas_handle,
+                                                                n::rocblas_int,
+                                                                ilo::rocblas_int,
+                                                                ihi::rocblas_int,
+                                                                A::Ptr{rocblas_float_complex},
+                                                                lda::rocblas_int,
+                                                                strideA::rocblas_stride,
+                                                                tau::Ptr{rocblas_float_complex},
+                                                                strideP::rocblas_stride,
+                                                                batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_zgehd2_strided_batched(handle, n, ilo, ihi, A, lda, strideA, tau,
+                                          strideP, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zgehd2_strided_batched(handle::rocblas_handle,
+                                                                n::rocblas_int,
+                                                                ilo::rocblas_int,
+                                                                ihi::rocblas_int,
+                                                                A::Ptr{rocblas_double_complex},
+                                                                lda::rocblas_int,
+                                                                strideA::rocblas_stride,
+                                                                tau::Ptr{rocblas_double_complex},
+                                                                strideP::rocblas_stride,
+                                                                batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_sgehrd(handle, n, ilo, ihi, A, lda, tau)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_sgehrd(handle::rocblas_handle, n::rocblas_int,
+                                                ilo::rocblas_int, ihi::rocblas_int,
+                                                A::Ptr{Cfloat}, lda::rocblas_int,
+                                                tau::Ptr{Cfloat})::rocblas_status)
+end
+
+function rocsolver_dgehrd(handle, n, ilo, ihi, A, lda, tau)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dgehrd(handle::rocblas_handle, n::rocblas_int,
+                                                ilo::rocblas_int, ihi::rocblas_int,
+                                                A::Ptr{Cdouble}, lda::rocblas_int,
+                                                tau::Ptr{Cdouble})::rocblas_status)
+end
+
+function rocsolver_cgehrd(handle, n, ilo, ihi, A, lda, tau)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_cgehrd(handle::rocblas_handle, n::rocblas_int,
+                                                ilo::rocblas_int, ihi::rocblas_int,
+                                                A::Ptr{rocblas_float_complex},
+                                                lda::rocblas_int,
+                                                tau::Ptr{rocblas_float_complex})::rocblas_status)
+end
+
+function rocsolver_zgehrd(handle, n, ilo, ihi, A, lda, tau)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zgehrd(handle::rocblas_handle, n::rocblas_int,
+                                                ilo::rocblas_int, ihi::rocblas_int,
+                                                A::Ptr{rocblas_double_complex},
+                                                lda::rocblas_int,
+                                                tau::Ptr{rocblas_double_complex})::rocblas_status)
+end
+
+function rocsolver_sgehrd_batched(handle, n, ilo, ihi, A, lda, tau, strideP, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_sgehrd_batched(handle::rocblas_handle,
+                                                        n::rocblas_int, ilo::rocblas_int,
+                                                        ihi::rocblas_int,
+                                                        A::Ptr{Ptr{Cfloat}},
+                                                        lda::rocblas_int, tau::Ptr{Cfloat},
+                                                        strideP::rocblas_stride,
+                                                        batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_dgehrd_batched(handle, n, ilo, ihi, A, lda, tau, strideP, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dgehrd_batched(handle::rocblas_handle,
+                                                        n::rocblas_int, ilo::rocblas_int,
+                                                        ihi::rocblas_int,
+                                                        A::Ptr{Ptr{Cdouble}},
+                                                        lda::rocblas_int, tau::Ptr{Cdouble},
+                                                        strideP::rocblas_stride,
+                                                        batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_cgehrd_batched(handle, n, ilo, ihi, A, lda, tau, strideP, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_cgehrd_batched(handle::rocblas_handle,
+                                                        n::rocblas_int, ilo::rocblas_int,
+                                                        ihi::rocblas_int,
+                                                        A::Ptr{Ptr{rocblas_float_complex}},
+                                                        lda::rocblas_int,
+                                                        tau::Ptr{rocblas_float_complex},
+                                                        strideP::rocblas_stride,
+                                                        batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_zgehrd_batched(handle, n, ilo, ihi, A, lda, tau, strideP, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zgehrd_batched(handle::rocblas_handle,
+                                                        n::rocblas_int, ilo::rocblas_int,
+                                                        ihi::rocblas_int,
+                                                        A::Ptr{Ptr{rocblas_double_complex}},
+                                                        lda::rocblas_int,
+                                                        tau::Ptr{rocblas_double_complex},
+                                                        strideP::rocblas_stride,
+                                                        batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_sgehrd_strided_batched(handle, n, ilo, ihi, A, lda, strideA, tau,
+                                          strideP, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_sgehrd_strided_batched(handle::rocblas_handle,
+                                                                n::rocblas_int,
+                                                                ilo::rocblas_int,
+                                                                ihi::rocblas_int,
+                                                                A::Ptr{Cfloat},
+                                                                lda::rocblas_int,
+                                                                strideA::rocblas_stride,
+                                                                tau::Ptr{Cfloat},
+                                                                strideP::rocblas_stride,
+                                                                batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_dgehrd_strided_batched(handle, n, ilo, ihi, A, lda, strideA, tau,
+                                          strideP, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dgehrd_strided_batched(handle::rocblas_handle,
+                                                                n::rocblas_int,
+                                                                ilo::rocblas_int,
+                                                                ihi::rocblas_int,
+                                                                A::Ptr{Cdouble},
+                                                                lda::rocblas_int,
+                                                                strideA::rocblas_stride,
+                                                                tau::Ptr{Cdouble},
+                                                                strideP::rocblas_stride,
+                                                                batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_cgehrd_strided_batched(handle, n, ilo, ihi, A, lda, strideA, tau,
+                                          strideP, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_cgehrd_strided_batched(handle::rocblas_handle,
+                                                                n::rocblas_int,
+                                                                ilo::rocblas_int,
+                                                                ihi::rocblas_int,
+                                                                A::Ptr{rocblas_float_complex},
+                                                                lda::rocblas_int,
+                                                                strideA::rocblas_stride,
+                                                                tau::Ptr{rocblas_float_complex},
+                                                                strideP::rocblas_stride,
+                                                                batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_zgehrd_strided_batched(handle, n, ilo, ihi, A, lda, strideA, tau,
+                                          strideP, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zgehrd_strided_batched(handle::rocblas_handle,
+                                                                n::rocblas_int,
+                                                                ilo::rocblas_int,
+                                                                ihi::rocblas_int,
+                                                                A::Ptr{rocblas_double_complex},
+                                                                lda::rocblas_int,
+                                                                strideA::rocblas_stride,
+                                                                tau::Ptr{rocblas_double_complex},
+                                                                strideP::rocblas_stride,
+                                                                batch_count::rocblas_int)::rocblas_status)
+end
+
 function rocsolver_ssyev(handle, evect, uplo, n, A, lda, D, E, info)
     AMDGPU.prepare_state()
     @check @ccall(librocsolver.rocsolver_ssyev(handle::rocblas_handle, evect::rocblas_evect,
@@ -8960,6 +9300,24 @@ function rocsolver_dsyev(handle, evect, uplo, n, A, lda, D, E, info)
                                                A::Ptr{Cdouble}, lda::rocblas_int,
                                                D::Ptr{Cdouble}, E::Ptr{Cdouble},
                                                info::Ptr{rocblas_int})::rocblas_status)
+end
+
+function rocsolver_ssyev_64(handle, evect, uplo, n, A, lda, D, E, info)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_ssyev_64(handle::rocblas_handle,
+                                                  evect::rocblas_evect, uplo::rocblas_fill,
+                                                  n::Int64, A::Ptr{Cfloat}, lda::Int64,
+                                                  D::Ptr{Cfloat}, E::Ptr{Cfloat},
+                                                  info::Ptr{Int64})::rocblas_status)
+end
+
+function rocsolver_dsyev_64(handle, evect, uplo, n, A, lda, D, E, info)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dsyev_64(handle::rocblas_handle,
+                                                  evect::rocblas_evect, uplo::rocblas_fill,
+                                                  n::Int64, A::Ptr{Cdouble}, lda::Int64,
+                                                  D::Ptr{Cdouble}, E::Ptr{Cdouble},
+                                                  info::Ptr{Int64})::rocblas_status)
 end
 
 function rocsolver_cheev(handle, evect, uplo, n, A, lda, D, E, info)
@@ -8980,6 +9338,26 @@ function rocsolver_zheev(handle, evect, uplo, n, A, lda, D, E, info)
                                                lda::rocblas_int, D::Ptr{Cdouble},
                                                E::Ptr{Cdouble},
                                                info::Ptr{rocblas_int})::rocblas_status)
+end
+
+function rocsolver_cheev_64(handle, evect, uplo, n, A, lda, D, E, info)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_cheev_64(handle::rocblas_handle,
+                                                  evect::rocblas_evect, uplo::rocblas_fill,
+                                                  n::Int64, A::Ptr{rocblas_float_complex},
+                                                  lda::Int64, D::Ptr{Cfloat},
+                                                  E::Ptr{Cfloat},
+                                                  info::Ptr{Int64})::rocblas_status)
+end
+
+function rocsolver_zheev_64(handle, evect, uplo, n, A, lda, D, E, info)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zheev_64(handle::rocblas_handle,
+                                                  evect::rocblas_evect, uplo::rocblas_fill,
+                                                  n::Int64, A::Ptr{rocblas_double_complex},
+                                                  lda::Int64, D::Ptr{Cdouble},
+                                                  E::Ptr{Cdouble},
+                                                  info::Ptr{Int64})::rocblas_status)
 end
 
 function rocsolver_ssyev_batched(handle, evect, uplo, n, A, lda, D, strideD, E, strideE,
@@ -9012,6 +9390,36 @@ function rocsolver_dsyev_batched(handle, evect, uplo, n, A, lda, D, strideD, E, 
                                                        batch_count::rocblas_int)::rocblas_status)
 end
 
+function rocsolver_ssyev_batched_64(handle, evect, uplo, n, A, lda, D, strideD, E, strideE,
+                                    info, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_ssyev_batched_64(handle::rocblas_handle,
+                                                          evect::rocblas_evect,
+                                                          uplo::rocblas_fill, n::Int64,
+                                                          A::Ptr{Ptr{Cfloat}}, lda::Int64,
+                                                          D::Ptr{Cfloat},
+                                                          strideD::rocblas_stride,
+                                                          E::Ptr{Cfloat},
+                                                          strideE::rocblas_stride,
+                                                          info::Ptr{Int64},
+                                                          batch_count::Int64)::rocblas_status)
+end
+
+function rocsolver_dsyev_batched_64(handle, evect, uplo, n, A, lda, D, strideD, E, strideE,
+                                    info, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dsyev_batched_64(handle::rocblas_handle,
+                                                          evect::rocblas_evect,
+                                                          uplo::rocblas_fill, n::Int64,
+                                                          A::Ptr{Ptr{Cdouble}}, lda::Int64,
+                                                          D::Ptr{Cdouble},
+                                                          strideD::rocblas_stride,
+                                                          E::Ptr{Cdouble},
+                                                          strideE::rocblas_stride,
+                                                          info::Ptr{Int64},
+                                                          batch_count::Int64)::rocblas_status)
+end
+
 function rocsolver_cheev_batched(handle, evect, uplo, n, A, lda, D, strideD, E, strideE,
                                  info, batch_count)
     AMDGPU.prepare_state()
@@ -9040,6 +9448,36 @@ function rocsolver_zheev_batched(handle, evect, uplo, n, A, lda, D, strideD, E, 
                                                        strideE::rocblas_stride,
                                                        info::Ptr{rocblas_int},
                                                        batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_cheev_batched_64(handle, evect, uplo, n, A, lda, D, strideD, E, strideE,
+                                    info, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_cheev_batched_64(handle::rocblas_handle,
+                                                          evect::rocblas_evect,
+                                                          uplo::rocblas_fill, n::Int64,
+                                                          A::Ptr{Ptr{rocblas_float_complex}},
+                                                          lda::Int64, D::Ptr{Cfloat},
+                                                          strideD::rocblas_stride,
+                                                          E::Ptr{Cfloat},
+                                                          strideE::rocblas_stride,
+                                                          info::Ptr{Int64},
+                                                          batch_count::Int64)::rocblas_status)
+end
+
+function rocsolver_zheev_batched_64(handle, evect, uplo, n, A, lda, D, strideD, E, strideE,
+                                    info, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zheev_batched_64(handle::rocblas_handle,
+                                                          evect::rocblas_evect,
+                                                          uplo::rocblas_fill, n::Int64,
+                                                          A::Ptr{Ptr{rocblas_double_complex}},
+                                                          lda::Int64, D::Ptr{Cdouble},
+                                                          strideD::rocblas_stride,
+                                                          E::Ptr{Cdouble},
+                                                          strideE::rocblas_stride,
+                                                          info::Ptr{Int64},
+                                                          batch_count::Int64)::rocblas_status)
 end
 
 function rocsolver_ssyev_strided_batched(handle, evect, uplo, n, A, lda, strideA, D,
@@ -9078,6 +9516,40 @@ function rocsolver_dsyev_strided_batched(handle, evect, uplo, n, A, lda, strideA
                                                                batch_count::rocblas_int)::rocblas_status)
 end
 
+function rocsolver_ssyev_strided_batched_64(handle, evect, uplo, n, A, lda, strideA, D,
+                                            strideD, E, strideE, info, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_ssyev_strided_batched_64(handle::rocblas_handle,
+                                                                  evect::rocblas_evect,
+                                                                  uplo::rocblas_fill,
+                                                                  n::Int64, A::Ptr{Cfloat},
+                                                                  lda::Int64,
+                                                                  strideA::rocblas_stride,
+                                                                  D::Ptr{Cfloat},
+                                                                  strideD::rocblas_stride,
+                                                                  E::Ptr{Cfloat},
+                                                                  strideE::rocblas_stride,
+                                                                  info::Ptr{Int64},
+                                                                  batch_count::Int64)::rocblas_status)
+end
+
+function rocsolver_dsyev_strided_batched_64(handle, evect, uplo, n, A, lda, strideA, D,
+                                            strideD, E, strideE, info, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dsyev_strided_batched_64(handle::rocblas_handle,
+                                                                  evect::rocblas_evect,
+                                                                  uplo::rocblas_fill,
+                                                                  n::Int64, A::Ptr{Cdouble},
+                                                                  lda::Int64,
+                                                                  strideA::rocblas_stride,
+                                                                  D::Ptr{Cdouble},
+                                                                  strideD::rocblas_stride,
+                                                                  E::Ptr{Cdouble},
+                                                                  strideE::rocblas_stride,
+                                                                  info::Ptr{Int64},
+                                                                  batch_count::Int64)::rocblas_status)
+end
+
 function rocsolver_cheev_strided_batched(handle, evect, uplo, n, A, lda, strideA, D,
                                          strideD, E, strideE, info, batch_count)
     AMDGPU.prepare_state()
@@ -9114,6 +9586,42 @@ function rocsolver_zheev_strided_batched(handle, evect, uplo, n, A, lda, strideA
                                                                batch_count::rocblas_int)::rocblas_status)
 end
 
+function rocsolver_cheev_strided_batched_64(handle, evect, uplo, n, A, lda, strideA, D,
+                                            strideD, E, strideE, info, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_cheev_strided_batched_64(handle::rocblas_handle,
+                                                                  evect::rocblas_evect,
+                                                                  uplo::rocblas_fill,
+                                                                  n::Int64,
+                                                                  A::Ptr{rocblas_float_complex},
+                                                                  lda::Int64,
+                                                                  strideA::rocblas_stride,
+                                                                  D::Ptr{Cfloat},
+                                                                  strideD::rocblas_stride,
+                                                                  E::Ptr{Cfloat},
+                                                                  strideE::rocblas_stride,
+                                                                  info::Ptr{Int64},
+                                                                  batch_count::Int64)::rocblas_status)
+end
+
+function rocsolver_zheev_strided_batched_64(handle, evect, uplo, n, A, lda, strideA, D,
+                                            strideD, E, strideE, info, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zheev_strided_batched_64(handle::rocblas_handle,
+                                                                  evect::rocblas_evect,
+                                                                  uplo::rocblas_fill,
+                                                                  n::Int64,
+                                                                  A::Ptr{rocblas_double_complex},
+                                                                  lda::Int64,
+                                                                  strideA::rocblas_stride,
+                                                                  D::Ptr{Cdouble},
+                                                                  strideD::rocblas_stride,
+                                                                  E::Ptr{Cdouble},
+                                                                  strideE::rocblas_stride,
+                                                                  info::Ptr{Int64},
+                                                                  batch_count::Int64)::rocblas_status)
+end
+
 function rocsolver_ssyevd(handle, evect, uplo, n, A, lda, D, E, info)
     AMDGPU.prepare_state()
     @check @ccall(librocsolver.rocsolver_ssyevd(handle::rocblas_handle,
@@ -9132,6 +9640,24 @@ function rocsolver_dsyevd(handle, evect, uplo, n, A, lda, D, E, info)
                                                 lda::rocblas_int, D::Ptr{Cdouble},
                                                 E::Ptr{Cdouble},
                                                 info::Ptr{rocblas_int})::rocblas_status)
+end
+
+function rocsolver_ssyevd_64(handle, evect, uplo, n, A, lda, D, E, info)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_ssyevd_64(handle::rocblas_handle,
+                                                   evect::rocblas_evect, uplo::rocblas_fill,
+                                                   n::Int64, A::Ptr{Cfloat}, lda::Int64,
+                                                   D::Ptr{Cfloat}, E::Ptr{Cfloat},
+                                                   info::Ptr{Int64})::rocblas_status)
+end
+
+function rocsolver_dsyevd_64(handle, evect, uplo, n, A, lda, D, E, info)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dsyevd_64(handle::rocblas_handle,
+                                                   evect::rocblas_evect, uplo::rocblas_fill,
+                                                   n::Int64, A::Ptr{Cdouble}, lda::Int64,
+                                                   D::Ptr{Cdouble}, E::Ptr{Cdouble},
+                                                   info::Ptr{Int64})::rocblas_status)
 end
 
 function rocsolver_cheevd(handle, evect, uplo, n, A, lda, D, E, info)
@@ -9154,6 +9680,26 @@ function rocsolver_zheevd(handle, evect, uplo, n, A, lda, D, E, info)
                                                 lda::rocblas_int, D::Ptr{Cdouble},
                                                 E::Ptr{Cdouble},
                                                 info::Ptr{rocblas_int})::rocblas_status)
+end
+
+function rocsolver_cheevd_64(handle, evect, uplo, n, A, lda, D, E, info)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_cheevd_64(handle::rocblas_handle,
+                                                   evect::rocblas_evect, uplo::rocblas_fill,
+                                                   n::Int64, A::Ptr{rocblas_float_complex},
+                                                   lda::Int64, D::Ptr{Cfloat},
+                                                   E::Ptr{Cfloat},
+                                                   info::Ptr{Int64})::rocblas_status)
+end
+
+function rocsolver_zheevd_64(handle, evect, uplo, n, A, lda, D, E, info)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zheevd_64(handle::rocblas_handle,
+                                                   evect::rocblas_evect, uplo::rocblas_fill,
+                                                   n::Int64, A::Ptr{rocblas_double_complex},
+                                                   lda::Int64, D::Ptr{Cdouble},
+                                                   E::Ptr{Cdouble},
+                                                   info::Ptr{Int64})::rocblas_status)
 end
 
 function rocsolver_ssyevd_batched(handle, evect, uplo, n, A, lda, D, strideD, E, strideE,
@@ -9186,6 +9732,36 @@ function rocsolver_dsyevd_batched(handle, evect, uplo, n, A, lda, D, strideD, E,
                                                         batch_count::rocblas_int)::rocblas_status)
 end
 
+function rocsolver_ssyevd_batched_64(handle, evect, uplo, n, A, lda, D, strideD, E, strideE,
+                                     info, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_ssyevd_batched_64(handle::rocblas_handle,
+                                                           evect::rocblas_evect,
+                                                           uplo::rocblas_fill, n::Int64,
+                                                           A::Ptr{Ptr{Cfloat}}, lda::Int64,
+                                                           D::Ptr{Cfloat},
+                                                           strideD::rocblas_stride,
+                                                           E::Ptr{Cfloat},
+                                                           strideE::rocblas_stride,
+                                                           info::Ptr{Int64},
+                                                           batch_count::Int64)::rocblas_status)
+end
+
+function rocsolver_dsyevd_batched_64(handle, evect, uplo, n, A, lda, D, strideD, E, strideE,
+                                     info, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dsyevd_batched_64(handle::rocblas_handle,
+                                                           evect::rocblas_evect,
+                                                           uplo::rocblas_fill, n::Int64,
+                                                           A::Ptr{Ptr{Cdouble}}, lda::Int64,
+                                                           D::Ptr{Cdouble},
+                                                           strideD::rocblas_stride,
+                                                           E::Ptr{Cdouble},
+                                                           strideE::rocblas_stride,
+                                                           info::Ptr{Int64},
+                                                           batch_count::Int64)::rocblas_status)
+end
+
 function rocsolver_cheevd_batched(handle, evect, uplo, n, A, lda, D, strideD, E, strideE,
                                   info, batch_count)
     AMDGPU.prepare_state()
@@ -9214,6 +9790,36 @@ function rocsolver_zheevd_batched(handle, evect, uplo, n, A, lda, D, strideD, E,
                                                         strideE::rocblas_stride,
                                                         info::Ptr{rocblas_int},
                                                         batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_cheevd_batched_64(handle, evect, uplo, n, A, lda, D, strideD, E, strideE,
+                                     info, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_cheevd_batched_64(handle::rocblas_handle,
+                                                           evect::rocblas_evect,
+                                                           uplo::rocblas_fill, n::Int64,
+                                                           A::Ptr{Ptr{rocblas_float_complex}},
+                                                           lda::Int64, D::Ptr{Cfloat},
+                                                           strideD::rocblas_stride,
+                                                           E::Ptr{Cfloat},
+                                                           strideE::rocblas_stride,
+                                                           info::Ptr{Int64},
+                                                           batch_count::Int64)::rocblas_status)
+end
+
+function rocsolver_zheevd_batched_64(handle, evect, uplo, n, A, lda, D, strideD, E, strideE,
+                                     info, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zheevd_batched_64(handle::rocblas_handle,
+                                                           evect::rocblas_evect,
+                                                           uplo::rocblas_fill, n::Int64,
+                                                           A::Ptr{Ptr{rocblas_double_complex}},
+                                                           lda::Int64, D::Ptr{Cdouble},
+                                                           strideD::rocblas_stride,
+                                                           E::Ptr{Cdouble},
+                                                           strideE::rocblas_stride,
+                                                           info::Ptr{Int64},
+                                                           batch_count::Int64)::rocblas_status)
 end
 
 function rocsolver_ssyevd_strided_batched(handle, evect, uplo, n, A, lda, strideA, D,
@@ -9252,6 +9858,41 @@ function rocsolver_dsyevd_strided_batched(handle, evect, uplo, n, A, lda, stride
                                                                 batch_count::rocblas_int)::rocblas_status)
 end
 
+function rocsolver_ssyevd_strided_batched_64(handle, evect, uplo, n, A, lda, strideA, D,
+                                             strideD, E, strideE, info, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_ssyevd_strided_batched_64(handle::rocblas_handle,
+                                                                   evect::rocblas_evect,
+                                                                   uplo::rocblas_fill,
+                                                                   n::Int64, A::Ptr{Cfloat},
+                                                                   lda::Int64,
+                                                                   strideA::rocblas_stride,
+                                                                   D::Ptr{Cfloat},
+                                                                   strideD::rocblas_stride,
+                                                                   E::Ptr{Cfloat},
+                                                                   strideE::rocblas_stride,
+                                                                   info::Ptr{Int64},
+                                                                   batch_count::Int64)::rocblas_status)
+end
+
+function rocsolver_dsyevd_strided_batched_64(handle, evect, uplo, n, A, lda, strideA, D,
+                                             strideD, E, strideE, info, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dsyevd_strided_batched_64(handle::rocblas_handle,
+                                                                   evect::rocblas_evect,
+                                                                   uplo::rocblas_fill,
+                                                                   n::Int64,
+                                                                   A::Ptr{Cdouble},
+                                                                   lda::Int64,
+                                                                   strideA::rocblas_stride,
+                                                                   D::Ptr{Cdouble},
+                                                                   strideD::rocblas_stride,
+                                                                   E::Ptr{Cdouble},
+                                                                   strideE::rocblas_stride,
+                                                                   info::Ptr{Int64},
+                                                                   batch_count::Int64)::rocblas_status)
+end
+
 function rocsolver_cheevd_strided_batched(handle, evect, uplo, n, A, lda, strideA, D,
                                           strideD, E, strideE, info, batch_count)
     AMDGPU.prepare_state()
@@ -9286,6 +9927,42 @@ function rocsolver_zheevd_strided_batched(handle, evect, uplo, n, A, lda, stride
                                                                 strideE::rocblas_stride,
                                                                 info::Ptr{rocblas_int},
                                                                 batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_cheevd_strided_batched_64(handle, evect, uplo, n, A, lda, strideA, D,
+                                             strideD, E, strideE, info, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_cheevd_strided_batched_64(handle::rocblas_handle,
+                                                                   evect::rocblas_evect,
+                                                                   uplo::rocblas_fill,
+                                                                   n::Int64,
+                                                                   A::Ptr{rocblas_float_complex},
+                                                                   lda::Int64,
+                                                                   strideA::rocblas_stride,
+                                                                   D::Ptr{Cfloat},
+                                                                   strideD::rocblas_stride,
+                                                                   E::Ptr{Cfloat},
+                                                                   strideE::rocblas_stride,
+                                                                   info::Ptr{Int64},
+                                                                   batch_count::Int64)::rocblas_status)
+end
+
+function rocsolver_zheevd_strided_batched_64(handle, evect, uplo, n, A, lda, strideA, D,
+                                             strideD, E, strideE, info, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zheevd_strided_batched_64(handle::rocblas_handle,
+                                                                   evect::rocblas_evect,
+                                                                   uplo::rocblas_fill,
+                                                                   n::Int64,
+                                                                   A::Ptr{rocblas_double_complex},
+                                                                   lda::Int64,
+                                                                   strideA::rocblas_stride,
+                                                                   D::Ptr{Cdouble},
+                                                                   strideD::rocblas_stride,
+                                                                   E::Ptr{Cdouble},
+                                                                   strideE::rocblas_stride,
+                                                                   info::Ptr{Int64},
+                                                                   batch_count::Int64)::rocblas_status)
 end
 
 function rocsolver_ssyevdj(handle, evect, uplo, n, A, lda, D, info)
@@ -13201,6 +13878,383 @@ function rocsolver_zhegvdx_strided_batched(handle, itype, evect, erange, uplo, n
                                                                  batch_count::rocblas_int)::rocblas_status)
 end
 
+function rocsolver_scholqr(handle, cholshift, cholnum, m, n, A, lda, W, ldw, sigma, nr)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_scholqr(handle::rocblas_handle,
+                                                 cholshift::rocsolver_cholqr_shift,
+                                                 cholnum::rocblas_int, m::rocblas_int,
+                                                 n::rocblas_int, A::Ptr{Cfloat},
+                                                 lda::rocblas_int, W::Ptr{Cfloat},
+                                                 ldw::rocblas_int, sigma::Ptr{Cfloat},
+                                                 nr::Ptr{rocblas_int})::rocblas_status)
+end
+
+function rocsolver_dcholqr(handle, cholshift, cholnum, m, n, A, lda, W, ldw, sigma, nr)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dcholqr(handle::rocblas_handle,
+                                                 cholshift::rocsolver_cholqr_shift,
+                                                 cholnum::rocblas_int, m::rocblas_int,
+                                                 n::rocblas_int, A::Ptr{Cdouble},
+                                                 lda::rocblas_int, W::Ptr{Cdouble},
+                                                 ldw::rocblas_int, sigma::Ptr{Cdouble},
+                                                 nr::Ptr{rocblas_int})::rocblas_status)
+end
+
+function rocsolver_ccholqr(handle, cholshift, cholnum, m, n, A, lda, W, ldw, sigma, nr)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_ccholqr(handle::rocblas_handle,
+                                                 cholshift::rocsolver_cholqr_shift,
+                                                 cholnum::rocblas_int, m::rocblas_int,
+                                                 n::rocblas_int,
+                                                 A::Ptr{rocblas_float_complex},
+                                                 lda::rocblas_int,
+                                                 W::Ptr{rocblas_float_complex},
+                                                 ldw::rocblas_int, sigma::Ptr{Cfloat},
+                                                 nr::Ptr{rocblas_int})::rocblas_status)
+end
+
+function rocsolver_zcholqr(handle, cholshift, cholnum, m, n, A, lda, W, ldw, sigma, nr)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zcholqr(handle::rocblas_handle,
+                                                 cholshift::rocsolver_cholqr_shift,
+                                                 cholnum::rocblas_int, m::rocblas_int,
+                                                 n::rocblas_int,
+                                                 A::Ptr{rocblas_double_complex},
+                                                 lda::rocblas_int,
+                                                 W::Ptr{rocblas_double_complex},
+                                                 ldw::rocblas_int, sigma::Ptr{Cdouble},
+                                                 nr::Ptr{rocblas_int})::rocblas_status)
+end
+
+function rocsolver_scholqr_64(handle, cholshift, cholnum, m, n, A, lda, W, ldw, sigma, nr)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_scholqr_64(handle::rocblas_handle,
+                                                    cholshift::rocsolver_cholqr_shift,
+                                                    cholnum::rocblas_int, m::Int64,
+                                                    n::Int64, A::Ptr{Cfloat}, lda::Int64,
+                                                    W::Ptr{Cfloat}, ldw::Int64,
+                                                    sigma::Ptr{Cfloat},
+                                                    nr::Ptr{Int64})::rocblas_status)
+end
+
+function rocsolver_dcholqr_64(handle, cholshift, cholnum, m, n, A, lda, W, ldw, sigma, nr)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dcholqr_64(handle::rocblas_handle,
+                                                    cholshift::rocsolver_cholqr_shift,
+                                                    cholnum::rocblas_int, m::Int64,
+                                                    n::Int64, A::Ptr{Cdouble}, lda::Int64,
+                                                    W::Ptr{Cdouble}, ldw::Int64,
+                                                    sigma::Ptr{Cdouble},
+                                                    nr::Ptr{Int64})::rocblas_status)
+end
+
+function rocsolver_ccholqr_64(handle, cholshift, cholnum, m, n, A, lda, W, ldw, sigma, nr)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_ccholqr_64(handle::rocblas_handle,
+                                                    cholshift::rocsolver_cholqr_shift,
+                                                    cholnum::rocblas_int, m::Int64,
+                                                    n::Int64, A::Ptr{rocblas_float_complex},
+                                                    lda::Int64,
+                                                    W::Ptr{rocblas_float_complex},
+                                                    ldw::Int64, sigma::Ptr{Cfloat},
+                                                    nr::Ptr{Int64})::rocblas_status)
+end
+
+function rocsolver_zcholqr_64(handle, cholshift, cholnum, m, n, A, lda, W, ldw, sigma, nr)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zcholqr_64(handle::rocblas_handle,
+                                                    cholshift::rocsolver_cholqr_shift,
+                                                    cholnum::rocblas_int, m::Int64,
+                                                    n::Int64,
+                                                    A::Ptr{rocblas_double_complex},
+                                                    lda::Int64,
+                                                    W::Ptr{rocblas_double_complex},
+                                                    ldw::Int64, sigma::Ptr{Cdouble},
+                                                    nr::Ptr{Int64})::rocblas_status)
+end
+
+function rocsolver_scholqr_batched(handle, cholshift, cholnum, m, n, A, lda, W, ldw,
+                                   strideW, sigma, nr, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_scholqr_batched(handle::rocblas_handle,
+                                                         cholshift::rocsolver_cholqr_shift,
+                                                         cholnum::rocblas_int,
+                                                         m::rocblas_int, n::rocblas_int,
+                                                         A::Ptr{Ptr{Cfloat}},
+                                                         lda::rocblas_int, W::Ptr{Cfloat},
+                                                         ldw::rocblas_int,
+                                                         strideW::rocblas_stride,
+                                                         sigma::Ptr{Cfloat},
+                                                         nr::Ptr{rocblas_int},
+                                                         batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_dcholqr_batched(handle, cholshift, cholnum, m, n, A, lda, W, ldw,
+                                   strideW, sigma, nr, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dcholqr_batched(handle::rocblas_handle,
+                                                         cholshift::rocsolver_cholqr_shift,
+                                                         cholnum::rocblas_int,
+                                                         m::rocblas_int, n::rocblas_int,
+                                                         A::Ptr{Ptr{Cdouble}},
+                                                         lda::rocblas_int, W::Ptr{Cdouble},
+                                                         ldw::rocblas_int,
+                                                         strideW::rocblas_stride,
+                                                         sigma::Ptr{Cdouble},
+                                                         nr::Ptr{rocblas_int},
+                                                         batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_ccholqr_batched(handle, cholshift, cholnum, m, n, A, lda, W, ldw,
+                                   strideW, sigma, nr, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_ccholqr_batched(handle::rocblas_handle,
+                                                         cholshift::rocsolver_cholqr_shift,
+                                                         cholnum::rocblas_int,
+                                                         m::rocblas_int, n::rocblas_int,
+                                                         A::Ptr{Ptr{rocblas_float_complex}},
+                                                         lda::rocblas_int,
+                                                         W::Ptr{rocblas_float_complex},
+                                                         ldw::rocblas_int,
+                                                         strideW::rocblas_stride,
+                                                         sigma::Ptr{Cfloat},
+                                                         nr::Ptr{rocblas_int},
+                                                         batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_zcholqr_batched(handle, cholshift, cholnum, m, n, A, lda, W, ldw,
+                                   strideW, sigma, nr, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zcholqr_batched(handle::rocblas_handle,
+                                                         cholshift::rocsolver_cholqr_shift,
+                                                         cholnum::rocblas_int,
+                                                         m::rocblas_int, n::rocblas_int,
+                                                         A::Ptr{Ptr{rocblas_double_complex}},
+                                                         lda::rocblas_int,
+                                                         W::Ptr{rocblas_double_complex},
+                                                         ldw::rocblas_int,
+                                                         strideW::rocblas_stride,
+                                                         sigma::Ptr{Cdouble},
+                                                         nr::Ptr{rocblas_int},
+                                                         batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_scholqr_batched_64(handle, cholshift, cholnum, m, n, A, lda, W, ldw,
+                                      strideW, sigma, nr, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_scholqr_batched_64(handle::rocblas_handle,
+                                                            cholshift::rocsolver_cholqr_shift,
+                                                            cholnum::rocblas_int, m::Int64,
+                                                            n::Int64, A::Ptr{Ptr{Cfloat}},
+                                                            lda::Int64, W::Ptr{Cfloat},
+                                                            ldw::Int64,
+                                                            strideW::rocblas_stride,
+                                                            sigma::Ptr{Cfloat},
+                                                            nr::Ptr{Int64},
+                                                            batch_count::Int64)::rocblas_status)
+end
+
+function rocsolver_dcholqr_batched_64(handle, cholshift, cholnum, m, n, A, lda, W, ldw,
+                                      strideW, sigma, nr, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dcholqr_batched_64(handle::rocblas_handle,
+                                                            cholshift::rocsolver_cholqr_shift,
+                                                            cholnum::rocblas_int, m::Int64,
+                                                            n::Int64, A::Ptr{Ptr{Cdouble}},
+                                                            lda::Int64, W::Ptr{Cdouble},
+                                                            ldw::Int64,
+                                                            strideW::rocblas_stride,
+                                                            sigma::Ptr{Cdouble},
+                                                            nr::Ptr{Int64},
+                                                            batch_count::Int64)::rocblas_status)
+end
+
+function rocsolver_ccholqr_batched_64(handle, cholshift, cholnum, m, n, A, lda, W, ldw,
+                                      strideW, sigma, nr, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_ccholqr_batched_64(handle::rocblas_handle,
+                                                            cholshift::rocsolver_cholqr_shift,
+                                                            cholnum::rocblas_int, m::Int64,
+                                                            n::Int64,
+                                                            A::Ptr{Ptr{rocblas_float_complex}},
+                                                            lda::Int64,
+                                                            W::Ptr{rocblas_float_complex},
+                                                            ldw::Int64,
+                                                            strideW::rocblas_stride,
+                                                            sigma::Ptr{Cfloat},
+                                                            nr::Ptr{Int64},
+                                                            batch_count::Int64)::rocblas_status)
+end
+
+function rocsolver_zcholqr_batched_64(handle, cholshift, cholnum, m, n, A, lda, W, ldw,
+                                      strideW, sigma, nr, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zcholqr_batched_64(handle::rocblas_handle,
+                                                            cholshift::rocsolver_cholqr_shift,
+                                                            cholnum::rocblas_int, m::Int64,
+                                                            n::Int64,
+                                                            A::Ptr{Ptr{rocblas_double_complex}},
+                                                            lda::Int64,
+                                                            W::Ptr{rocblas_double_complex},
+                                                            ldw::Int64,
+                                                            strideW::rocblas_stride,
+                                                            sigma::Ptr{Cdouble},
+                                                            nr::Ptr{Int64},
+                                                            batch_count::Int64)::rocblas_status)
+end
+
+function rocsolver_scholqr_strided_batched(handle, cholshift, cholnum, m, n, A, lda,
+                                           strideA, W, ldw, strideW, sigma, nr, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_scholqr_strided_batched(handle::rocblas_handle,
+                                                                 cholshift::rocsolver_cholqr_shift,
+                                                                 cholnum::rocblas_int,
+                                                                 m::rocblas_int,
+                                                                 n::rocblas_int,
+                                                                 A::Ptr{Cfloat},
+                                                                 lda::rocblas_int,
+                                                                 strideA::rocblas_stride,
+                                                                 W::Ptr{Cfloat},
+                                                                 ldw::rocblas_int,
+                                                                 strideW::rocblas_stride,
+                                                                 sigma::Ptr{Cfloat},
+                                                                 nr::Ptr{rocblas_int},
+                                                                 batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_dcholqr_strided_batched(handle, cholshift, cholnum, m, n, A, lda,
+                                           strideA, W, ldw, strideW, sigma, nr, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dcholqr_strided_batched(handle::rocblas_handle,
+                                                                 cholshift::rocsolver_cholqr_shift,
+                                                                 cholnum::rocblas_int,
+                                                                 m::rocblas_int,
+                                                                 n::rocblas_int,
+                                                                 A::Ptr{Cdouble},
+                                                                 lda::rocblas_int,
+                                                                 strideA::rocblas_stride,
+                                                                 W::Ptr{Cdouble},
+                                                                 ldw::rocblas_int,
+                                                                 strideW::rocblas_stride,
+                                                                 sigma::Ptr{Cdouble},
+                                                                 nr::Ptr{rocblas_int},
+                                                                 batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_ccholqr_strided_batched(handle, cholshift, cholnum, m, n, A, lda,
+                                           strideA, W, ldw, strideW, sigma, nr, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_ccholqr_strided_batched(handle::rocblas_handle,
+                                                                 cholshift::rocsolver_cholqr_shift,
+                                                                 cholnum::rocblas_int,
+                                                                 m::rocblas_int,
+                                                                 n::rocblas_int,
+                                                                 A::Ptr{rocblas_float_complex},
+                                                                 lda::rocblas_int,
+                                                                 strideA::rocblas_stride,
+                                                                 W::Ptr{rocblas_float_complex},
+                                                                 ldw::rocblas_int,
+                                                                 strideW::rocblas_stride,
+                                                                 sigma::Ptr{Cfloat},
+                                                                 nr::Ptr{rocblas_int},
+                                                                 batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_zcholqr_strided_batched(handle, cholshift, cholnum, m, n, A, lda,
+                                           strideA, W, ldw, strideW, sigma, nr, batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zcholqr_strided_batched(handle::rocblas_handle,
+                                                                 cholshift::rocsolver_cholqr_shift,
+                                                                 cholnum::rocblas_int,
+                                                                 m::rocblas_int,
+                                                                 n::rocblas_int,
+                                                                 A::Ptr{rocblas_double_complex},
+                                                                 lda::rocblas_int,
+                                                                 strideA::rocblas_stride,
+                                                                 W::Ptr{rocblas_double_complex},
+                                                                 ldw::rocblas_int,
+                                                                 strideW::rocblas_stride,
+                                                                 sigma::Ptr{Cdouble},
+                                                                 nr::Ptr{rocblas_int},
+                                                                 batch_count::rocblas_int)::rocblas_status)
+end
+
+function rocsolver_scholqr_strided_batched_64(handle, cholshift, cholnum, m, n, A, lda,
+                                              strideA, W, ldw, strideW, sigma, nr,
+                                              batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_scholqr_strided_batched_64(handle::rocblas_handle,
+                                                                    cholshift::rocsolver_cholqr_shift,
+                                                                    cholnum::rocblas_int,
+                                                                    m::Int64, n::Int64,
+                                                                    A::Ptr{Cfloat},
+                                                                    lda::Int64,
+                                                                    strideA::rocblas_stride,
+                                                                    W::Ptr{Cfloat},
+                                                                    ldw::Int64,
+                                                                    strideW::rocblas_stride,
+                                                                    sigma::Ptr{Cfloat},
+                                                                    nr::Ptr{Int64},
+                                                                    batch_count::Int64)::rocblas_status)
+end
+
+function rocsolver_dcholqr_strided_batched_64(handle, cholshift, cholnum, m, n, A, lda,
+                                              strideA, W, ldw, strideW, sigma, nr,
+                                              batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_dcholqr_strided_batched_64(handle::rocblas_handle,
+                                                                    cholshift::rocsolver_cholqr_shift,
+                                                                    cholnum::rocblas_int,
+                                                                    m::Int64, n::Int64,
+                                                                    A::Ptr{Cdouble},
+                                                                    lda::Int64,
+                                                                    strideA::rocblas_stride,
+                                                                    W::Ptr{Cdouble},
+                                                                    ldw::Int64,
+                                                                    strideW::rocblas_stride,
+                                                                    sigma::Ptr{Cdouble},
+                                                                    nr::Ptr{Int64},
+                                                                    batch_count::Int64)::rocblas_status)
+end
+
+function rocsolver_ccholqr_strided_batched_64(handle, cholshift, cholnum, m, n, A, lda,
+                                              strideA, W, ldw, strideW, sigma, nr,
+                                              batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_ccholqr_strided_batched_64(handle::rocblas_handle,
+                                                                    cholshift::rocsolver_cholqr_shift,
+                                                                    cholnum::rocblas_int,
+                                                                    m::Int64, n::Int64,
+                                                                    A::Ptr{rocblas_float_complex},
+                                                                    lda::Int64,
+                                                                    strideA::rocblas_stride,
+                                                                    W::Ptr{rocblas_float_complex},
+                                                                    ldw::Int64,
+                                                                    strideW::rocblas_stride,
+                                                                    sigma::Ptr{Cfloat},
+                                                                    nr::Ptr{Int64},
+                                                                    batch_count::Int64)::rocblas_status)
+end
+
+function rocsolver_zcholqr_strided_batched_64(handle, cholshift, cholnum, m, n, A, lda,
+                                              strideA, W, ldw, strideW, sigma, nr,
+                                              batch_count)
+    AMDGPU.prepare_state()
+    @check @ccall(librocsolver.rocsolver_zcholqr_strided_batched_64(handle::rocblas_handle,
+                                                                    cholshift::rocsolver_cholqr_shift,
+                                                                    cholnum::rocblas_int,
+                                                                    m::Int64, n::Int64,
+                                                                    A::Ptr{rocblas_double_complex},
+                                                                    lda::Int64,
+                                                                    strideA::rocblas_stride,
+                                                                    W::Ptr{rocblas_double_complex},
+                                                                    ldw::Int64,
+                                                                    strideW::rocblas_stride,
+                                                                    sigma::Ptr{Cdouble},
+                                                                    nr::Ptr{Int64},
+                                                                    batch_count::Int64)::rocblas_status)
+end
+
 # Skipping MacroDefinition: ROCSOLVER_DEPRECATED_X ( x ) __attribute__ ( ( deprecated ( x ) ) )
 
 # Skipping MacroDefinition: ROCSOLVER_NO_EXPORT __attribute__ ( ( visibility ( "hidden" ) ) )
@@ -13209,6 +14263,6 @@ end
 
 const ROCSOLVER_VERSION_MAJOR = 3
 
-const ROCSOLVER_VERSION_MINOR = 34
+const ROCSOLVER_VERSION_MINOR = 38
 
 const ROCSOLVER_VERSION_PATCH = 0
