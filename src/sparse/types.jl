@@ -19,7 +19,7 @@ function Base.convert(::Type{rocsparse_double_complex}, x::ComplexF64)
 end
 
 function Base.convert(::Type{rocsparse_float_complex}, x::ComplexF32)
-    return rocsparse_single_complex(x.re, x.im)
+    return rocsparse_float_complex(x.re, x.im)
 end
 
 # rocsparse_float_complex and rocsparse_double_complex are defined as classes and their arrays need explicit conversion

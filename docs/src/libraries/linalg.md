@@ -58,7 +58,19 @@ rocSOLVER writes the status of a routine (LAPACK's `info`) to device memory. `ge
 
 With `check = false` the status is not read: the wrapper does not synchronize, a failure goes unreported, and the results are then garbage (`gesvdj!` returns `residual`, `n_sweeps` and `info` as device arrays). rocSOLVER routines also synchronize internally (in ROCm 7.2.3 `gesvd` and `syevd` always, `gesvdj` beyond a few dozen rows), so only small Jacobi SVDs actually run ahead of the host. The wrappers that return `info` (`potrf!`, `getrf!`, `sytrf!`, the batched factorizations) always read it.
 
+When the keyword is omitted, its value comes from [`AMDGPU.rocSOLVER.check_info!`](@ref), which changes it for a block of code, including for `LinearAlgebra` functions like `svd` and `eigen` that call the wrappers, and defaults to `true`:
+
+```julia
+using AMDGPU: rocSOLVER
+
+rocSOLVER.gesvd!('S', 'S', A; check = false)
+rocSOLVER.check_info!(false) do
+    eigen(Hermitian(H))
+end
+```
+
 ```@docs
+AMDGPU.rocSOLVER.check_info!
 AMDGPU.rocSOLVER.check_info
 AMDGPU.rocSOLVER.gesvd!
 AMDGPU.rocSOLVER.gesvdj!

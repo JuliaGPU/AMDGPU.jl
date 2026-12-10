@@ -156,18 +156,21 @@ for (fname, elty) in ((:rocblas_daxpy,:Float64),
     end
 end
 
+# `y[ry] .+= alpha .* x[rx]`, with the ranges handed to rocBLAS as an increment. rocBLAS
+# reads a vector with a negative increment backwards from its last element, so each
+# range is passed as the contiguous view from its smallest to its largest index.
 function axpy!(
-    alpha::Ta, x::ROCArray{T}, rx::Union{UnitRange{Ti},AbstractRange{Ti}},
-    y::ROCArray{T}, ry::Union{UnitRange{Ti}, AbstractRange{Ti}},
-) where {T <: ROCBLASFloat, Ta <: Number, Ti <: Integer}
+    alpha::Number, x::ROCArray{T}, rx::AbstractRange{<:Integer},
+    y::ROCArray{T}, ry::AbstractRange{<:Integer},
+) where T <: ROCBLASFloat
     length(rx)==length(ry) || throw(DimensionMismatch(""))
+    isempty(rx) && return y
     if minimum(rx) < 1 || maximum(rx) > length(x) || minimum(ry) < 1 || maximum(ry) > length(y)
         throw(BoundsError())
     end
-    axpy!(
-        length(rx), convert(T, alpha),
-        pointer(x) + (first(rx) - 1) * Base.aligned_sizeof(T), step(rx),
-        pointer(y) + (first(ry) - 1) * Base.aligned_sizeof(T), step(ry))
+    vx = view(vec(x), minimum(rx):maximum(rx))
+    vy = view(vec(y), minimum(ry):maximum(ry))
+    axpy!(length(rx), convert(T, alpha), vx, step(rx), vy, step(ry))
     y
 end
 
@@ -716,22 +719,20 @@ for (fname, elty) in (
 end
 
 # helper function to get a device array of device pointers
-function device_batch(batch::Array{T}) where T <: ROCArray
-    E = eltype(T)
-    ROCArray([convert(Ptr{E}, arr.buf[]) for arr in batch])
+# `pointer` includes the offset of an array that is a view into a larger buffer.
+function device_batch(batch::Array{<:StridedROCArray{T}}) where T
+    ROCArray(Ptr{T}[pointer(arr) for arr in batch])
 end
 
-function device_batch(x::AnyROCArray{T, 3}) where T
-    shift = size(x, 1) * size(x, 2) * Base.aligned_sizeof(T)
-    buf = convert(AMDGPU.Mem.AbstractAMDBuffer, x.buf[])
-    ROCArray([
-        convert(Ptr{T}, AMDGPU.Mem.view(buf, shift * (i - 1)))
-        for i in 1:size(x, 3)])
+function device_batch(x::StridedROCArray{T, 3}) where T
+    shift = stride(x, 3) * Base.aligned_sizeof(T)
+    ptr = pointer(x)
+    ROCArray(Ptr{T}[ptr + shift * (i - 1) for i in 1:size(x, 3)])
 end
 
-function device_batch(x::AnyROCArray{T, 3}, batch_count::Int) where T
-    ptr = convert(Ptr{T}, x.buf[])
-    ROCArray([ptr for i in 1:batch_count])
+function device_batch(x::StridedROCArray{T, 3}, batch_count::Int) where T
+    ptr = pointer(x)
+    ROCArray(Ptr{T}[ptr for i in 1:batch_count])
 end
 
 @inline function _check_gemm_batched_dims(transA::Char, transB::Char, A, B, C)

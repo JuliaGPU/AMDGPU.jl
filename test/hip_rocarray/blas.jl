@@ -947,6 +947,18 @@ end
             @test Array(d) ≈ α * x + y
         end
 
+        @testset "axpy! with ranges $rx, $ry" for (rx, ry) in (
+            (1:5, 6:10), (2:3:10, 1:3), (10:-2:1, 1:2:10), (1:4, 8:-1:5),
+        )
+            x10, y10 = rand(T, 10), rand(T, 10)
+            d = ROCArray(y10)
+            @test rocBLAS.axpy!(α, ROCArray(x10), rx, d, ry) === d
+            y10[ry] .+= α .* x10[rx]
+            @test Array(d) ≈ y10
+        end
+        @test_throws DimensionMismatch rocBLAS.axpy!(α, dx, 1:2, copy(dy), 1:3)
+        @test_throws BoundsError rocBLAS.axpy!(α, dx, 0:1, copy(dy), 1:2)
+
         @testset "results on the device" begin
             jdot = T <: Real ? rocBLAS.dot : rocBLAS.dotc
             result = ROCRef{T}()
@@ -1179,6 +1191,18 @@ end
             Cs = [C[:, :, i] for i in 1:3]
             test_device_scalars(Cs, α, β) do Cs, α, β
                 rocBLAS.gemm_batched!('N', 'N', α, As, Bs, β, Cs)
+            end
+        end
+        @testset "gemm_batched! (views)" begin
+            # views into one array, so all but the first start at an offset in its buffer
+            As = [view(A, :, :, i) for i in 1:3]
+            Bs = [view(B, :, :, i) for i in 1:3]
+            hA, hB, hC = Array(A), Array(B), Array(C)
+            C2 = copy(C)
+            rocBLAS.gemm_batched!('N', 'N', α, As, Bs, β, [view(C2, :, :, i) for i in 1:3])
+            hC2 = Array(C2)
+            for i in 1:3
+                @test hC2[:, :, i] ≈ α * hA[:, :, i] * hB[:, :, i] + β * hC[:, :, i]
             end
         end
         if T != Float16  # rocBLAS has no hgemm_strided_batched
