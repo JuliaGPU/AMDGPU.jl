@@ -110,6 +110,38 @@ function link_device_libs!(
     return
 end
 
+# Target features the device libraries put on their functions, by the LLVM version that
+# introduced them. The libraries are built for the external back-end's LLVM, and an older
+# LLVM in Julia prints a warning for every feature it doesn't know.
+const NEW_TARGET_FEATURES = (
+    v"18" => ("dot10-insts", "gws"),
+    v"21" => ("gfx1250-insts",),
+    v"22" => ("cube-insts", "lerp-inst", "qsad-insts", "sad-insts"),
+    v"23" => ("dpp-row-bcast", "dpp-wavefront-shifts", "mqsad-pk-insts", "msad-insts"),
+)
+
+function unknown_target_features(llvm::VersionNumber = Base.libllvm_version)
+    unknown = Set{String}()
+    for (version, features) in NEW_TARGET_FEATURES
+        llvm < version && union!(unknown, features)
+    end
+    return unknown
+end
+
+const UNKNOWN_TARGET_FEATURES = unknown_target_features()
+
+# Drop the target features Julia's LLVM would only warn about and ignore.
+function drop_unknown_target_features!(f::LLVM.Function, unknown = UNKNOWN_TARGET_FEATURES)
+    attrs = f.function_attributes
+    haskey(attrs, "target-features") || return
+    features = split(LLVM.value(attrs["target-features"]), ',')
+    known = filter(feature -> chop(feature; head=1, tail=0) ∉ unknown, features)
+    length(known) == length(features) && return
+    delete!(attrs, "target-features")
+    isempty(known) || push!(attrs, StringAttribute("target-features", join(known, ',')))
+    return
+end
+
 """
 Link `devlib` into `mod`, returning whether anything was linked.
 
@@ -149,6 +181,8 @@ function load_and_link!(
 
         attrs = f.function_attributes
         haskey(attrs, :noinline) || push!(attrs, EnumAttribute(:alwaysinline))
+
+        isempty(UNKNOWN_TARGET_FEATURES) || drop_unknown_target_features!(f)
     end
 
     # override triple and datalayout to avoid warnings
