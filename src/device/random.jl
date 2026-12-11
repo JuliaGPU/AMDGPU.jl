@@ -178,11 +178,14 @@ end
     # create a global memory global variable
     # TODO: global_var alignment?
     T_global = LLVM.ArrayType(T_val, length(data))
-    # XXX: why can't we use a single name like emit_shmem
+    # every call site links in its own, identical definition of the table. ODR linkage lets
+    # the linker keep a single one; internal definitions would be renamed apart and kept,
+    # as LLVM's ConstantMerge skips globals outside address space 0.
     gv = GlobalVariable(current_module(builder), T_global, "gpu_$(name)_data", AS.Constant)
     gv.alignment = 16
-    gv.linkage = LLVM.Linkage.Internal
+    gv.linkage = LLVM.Linkage.LinkOnceODR
     gv.initializer = ConstantArray(data)
+    gv.constant = true
 
     ptr = gep!(builder, T_global, gv, [ConstantInt(0), ConstantInt(0)])
     bitcast!(builder, ptr, T_ptr)
