@@ -526,6 +526,36 @@ for (fname, elty, relty) in ((:rocsolver_sgebrd, :Float32   , :Float32),
     end
 end
 
+# The job of a singular value decomposition from the shapes of the outputs, for `U`
+# (`side = :U`, with `size(U, 1) == size(A, 1)`) or `Vt` (`side = :Vt`, transposed): `'N'`
+# for an empty output, `'S'` for `min(m, n)` vectors, `'A'` for all of them, or `'O'` when
+# `overwrite` is allowed and the output is `A` itself.
+function svd_job(A, X, side::Symbol; overwrite::Bool)
+    m, n = size(A)
+    minmn = min(m, n)
+    isempty(X) && return 'N'
+    len, nvec = side === :U ? (size(X, 1), size(X, 2)) : (size(X, 2), size(X, 1))
+    dim = side === :U ? m : n
+    len == dim ||
+        throw(DimensionMismatch(side === :U ? "row size mismatch between A and U" :
+                                              "column size mismatch between A and Vt"))
+    if nvec == minmn
+        X === A || return 'S'
+        overwrite || throw(ArgumentError("$side cannot be A itself"))
+        return 'O'
+    elseif nvec == dim
+        X === A && throw(ArgumentError("$side cannot be A itself"))
+        return 'A'
+    else
+        throw(DimensionMismatch(side === :U ? "invalid column size of U" : "invalid row size of Vt"))
+    end
+end
+
+function check_svd_values(A, S)
+    eltype(S) == real(eltype(A)) || throw(ArgumentError("S does not have the real element type of A"))
+    length(S) == minimum(size(A)) || throw(DimensionMismatch("length mismatch between A and S"))
+end
+
 for (fname, elty, relty) in ((:rocsolver_sgesvd, :Float32, :Float32),
                              (:rocsolver_dgesvd, :Float64, :Float64),
                              (:rocsolver_cgesvd, :ComplexF32, :Float32),
@@ -537,7 +567,6 @@ for (fname, elty, relty) in ((:rocsolver_sgesvd, :Float32, :Float32),
                         check::Bool = check_info_scope[])
             m, n = size(A)
             k = min(m, n)
-            lda = max(1, stride(A, 2))
 
             U = if jobu === 'A'
                 ROCMatrix{$elty}(undef, m, m)
@@ -548,7 +577,6 @@ for (fname, elty, relty) in ((:rocsolver_sgesvd, :Float32, :Float32),
             else
                 error("jobu must be one of 'A', 'S', 'O', or 'N'")
             end
-            ldu = U == C_NULL ? 1 : max(1, stride(U, 2))
 
             S = ROCVector{$relty}(undef, k)
 
@@ -561,27 +589,62 @@ for (fname, elty, relty) in ((:rocsolver_sgesvd, :Float32, :Float32),
             else
                 error("jobvt must be one of 'A', 'S', 'O', or 'N'")
             end
+
+            _gesvd!(jobu, jobvt, A, S, U, Vt, check)
+            return U, S, Vt
+        end
+
+        function gesvd!(A::StridedROCMatrix{$elty},
+                        S::StridedROCVector{$relty} = similar(A, $relty, min(size(A)...)),
+                        U::StridedROCMatrix{$elty} = similar(A, $elty, size(A, 1), min(size(A)...)),
+                        Vt::StridedROCMatrix{$elty} = similar(A, $elty, min(size(A)...), size(A, 2));
+                        check::Bool = check_info_scope[])
+            chkstride1(A, S, U, Vt)
+            check_svd_values(A, S)
+            U === A && Vt === A && throw(ArgumentError("A cannot hold both U and Vt"))
+            jobu = svd_job(A, U, :U; overwrite = true)
+            jobvt = svd_job(A, Vt, :Vt; overwrite = true)
+            _gesvd!(jobu, jobvt, A, S,
+                    jobu in ('N', 'O') ? C_NULL : U,
+                    jobvt in ('N', 'O') ? C_NULL : Vt, check)
+            return U, S, Vt
+        end
+
+        # `U` and `Vt` are `C_NULL` when they are not referenced
+        function _gesvd!(jobu::Char, jobvt::Char, A::StridedROCMatrix{$elty},
+                         S::StridedROCVector{$relty}, U, Vt, check::Bool)
+            m, n = size(A)
+            k = min(m, n)
+            lda = max(1, stride(A, 2))
+            ldu = U == C_NULL ? 1 : max(1, stride(U, 2))
             ldvt = Vt == C_NULL ? 1 : max(1, stride(Vt, 2))
 
-            E = ROCVector{$relty}(undef, k-1)
+            E = ROCVector{$relty}(undef, max(k-1, 0))
             devinfo = ROCArray{Cint}(undef, 1)
             $fname(rocBLAS.handle(), jobu, jobvt, m, n, A, lda, S, U, ldu, Vt, ldvt, E, 'I', devinfo)
+            AMDGPU.unsafe_free!(E)
 
             # `info = i > 0`: the bidiagonal QR iteration did not converge.
             check_info(devinfo, chklapackerror; check)
-
-            return U, S, Vt
+            return S
         end
     end
 end
 
 """
     gesvd!(jobu, jobvt, A; check = check_info_scope[]) -> (U, S, Vt)
+    gesvd!(A, S, U, Vt; check = check_info_scope[]) -> (U, S, Vt)
 
 Singular value decomposition of `A` by bidiagonalization and QR iteration
 (`rocsolver_Xgesvd`), destroying `A`. `jobu` and `jobvt` are LAPACK's: all (`'A'`), the
 first `min(m, n)` (`'S'`), overwriting `A` (`'O'`) or no (`'N'`) singular vectors; a factor
 that is not returned separately is `C_NULL`.
+
+The second form writes to the arrays that are passed, and chooses the job from their
+shapes: `U` is `m×min(m, n)` (`'S'`), `m×m` (`'A'`) or empty (`'N'`), and `Vt` is
+`min(m, n)×n`, `n×n` or empty. Passing `A` itself as `U` or `Vt` overwrites `A` with it
+(`'O'`). `S` has length `min(m, n)`. Without `S`, `U` and `Vt`, they are allocated with the
+smaller sizes.
 
 Throws a `LAPACKException` when the iteration did not converge; `check = false` skips
 reading the status (no synchronization, failures unreported), see [`check_info`](@ref).
@@ -597,19 +660,39 @@ for (jname, fname, elty, relty) in (
 )
     @eval begin
         function $jname(uplo::Char, A::StridedROCMatrix{$elty}; check::Bool = check_info_scope[])
+            D = ROCVector{$relty}(undef, size(A, 2))
+            _syevd!(rocblas_evect_original, uplo, A, D, check)
+            D, A
+        end
+
+        function $jname(A::StridedROCMatrix{$elty},
+                        W::StridedROCVector{$relty} = similar(A, $relty, checksquare(A)),
+                        V::StridedROCMatrix{$elty} = similar(A, $elty, size(A));
+                        uplo::Char = 'U', check::Bool = check_info_scope[])
+            chkstride1(A, W, V)
+            n = checksquare(A)
+            length(W) == n || throw(DimensionMismatch("length mismatch between A and W"))
+            isempty(V) || size(V) == (n, n) || throw(DimensionMismatch("size mismatch between A and V"))
+            jobz = isempty(V) ? rocblas_evect_none : rocblas_evect_original
+            _syevd!(jobz, uplo, A, W, check)
+            isempty(V) || V === A || copyto!(V, A)
+            W, V
+        end
+
+        function _syevd!(jobz::rocblas_evect, uplo::Char, A::StridedROCMatrix{$elty},
+                         D::StridedROCVector{$relty}, check::Bool)
             chkuplo(uplo)
 
             n = size(A, 2)
             lda = max(1, stride(A, 2))
 
-            D = ROCVector{$relty}(undef, n)
             E = ROCVector{$relty}(undef, n)
 
             dev_info = ROCVector{Cint}(undef, 1)
 
             $fname(
                 rocBLAS.handle(),
-                rocblas_evect_original,
+                jobz,
                 uplo,
                 n, A, lda,
                 D, E,
@@ -621,10 +704,35 @@ for (jname, fname, elty, relty) in (
             # `info > 0`: the tridiagonal eigensolver did not converge.
             check_info(dev_info, chklapackerror; check)
 
-            D, A
+            D
         end
     end
 end
+
+"""
+    syevd!(uplo, A; check = check_info_scope[]) -> (W, A)
+    syevd!(A, W, V; uplo = 'U', check = check_info_scope[]) -> (W, V)
+
+Eigenvalues `W`, in ascending order, and eigenvectors of the real symmetric matrix `A`,
+read from the triangle `uplo`, by rocSOLVER's divide-and-conquer method
+(`rocsolver_Xsyevd`). The first form overwrites `A` with the eigenvectors. The second
+writes the eigenvalues to `W`, and the eigenvectors to the `n×n` matrix `V`, unless it is
+empty; `V` can be `A` itself. Without `W` and `V`, they are allocated. [`heevd!`](@ref) is
+the same for complex Hermitian matrices.
+
+Throws a `LAPACKException` when the eigensolver did not converge; `check = false` skips
+reading the status (no synchronization, failures unreported), see [`check_info`](@ref).
+`check` defaults to `true`, or to the value set by [`check_info!`](@ref).
+"""
+syevd!
+
+"""
+    heevd!(uplo, A; check = check_info_scope[]) -> (W, A)
+    heevd!(A, W, V; uplo = 'U', check = check_info_scope[]) -> (W, V)
+
+[`syevd!`](@ref) for complex Hermitian matrices (`rocsolver_Xheevd`).
+"""
+heevd!
 
 for (jname, fname, elty, relty) in (
     (:sygvd!, :rocsolver_dsygvd, :Float64   , :Float64),
@@ -681,7 +789,6 @@ for (fname, matrix_elty, vector_elty) in (
         )
             m, n = size(A)
             k = min(m, n)
-            lda = max(1, stride(A, 2))
 
             # `U` holds the left singular vectors (m×m for 'A', m×k for 'S').
             U = if jobu === 'A'
@@ -693,7 +800,6 @@ for (fname, matrix_elty, vector_elty) in (
             else
                 error("jobu must be one of 'A', 'S', or 'N'")
             end
-            ldu = U == C_NULL ? 1 : max(1, stride(U, 2))
 
             S = ROCVector{$vector_elty}(undef, k)
 
@@ -709,6 +815,57 @@ for (fname, matrix_elty, vector_elty) in (
             else
                 error("jobvt must be one of 'A', 'S', or 'N'")
             end
+
+            dev_residual, dev_n_sweeps, dev_info =
+                _gesvdj!(jobu, jobvt, A, S, U, Vt, abstol, max_sweeps)
+
+            # Without `check`, the diagnostics stay on the device: reading them would synchronize.
+            check || return U, S, Vt, dev_residual, dev_n_sweeps, dev_info
+
+            residual = AMDGPU.@allowscalar dev_residual[1]
+            AMDGPU.unsafe_free!(dev_residual)
+
+            n_sweeps = AMDGPU.@allowscalar dev_n_sweeps[1]
+            AMDGPU.unsafe_free!(dev_n_sweeps)
+
+            info = AMDGPU.@allowscalar dev_info[1]
+            AMDGPU.unsafe_free!(dev_info)
+            # `info = 1`: not converged within `max_sweeps`; the result is not accurate to `abstol`.
+            chklapackerror(BlasInt(info))
+
+            return U, S, Vt, residual, n_sweeps, info
+        end
+
+        function gesvdj!(
+            A::StridedROCMatrix{$matrix_elty},
+            S::StridedROCVector{$vector_elty},
+            U::StridedROCMatrix{$matrix_elty},
+            Vt::StridedROCMatrix{$matrix_elty};
+            abstol::Real=eps($vector_elty), max_sweeps::Integer=100,
+            check::Bool=check_info_scope[],
+        )
+            chkstride1(A, S, U, Vt)
+            check_svd_values(A, S)
+            jobu = svd_job(A, U, :U; overwrite = false)
+            jobvt = svd_job(A, Vt, :Vt; overwrite = false)
+            dev_residual, dev_n_sweeps, dev_info =
+                _gesvdj!(jobu, jobvt, A, S, jobu == 'N' ? C_NULL : U,
+                         jobvt == 'N' ? C_NULL : Vt, abstol, max_sweeps)
+            AMDGPU.unsafe_free!(dev_residual)
+            AMDGPU.unsafe_free!(dev_n_sweeps)
+            # `info = 1`: not converged within `max_sweeps`; the result is not accurate to `abstol`.
+            check_info(dev_info, chklapackerror; check)
+            return U, S, Vt
+        end
+
+        # `U` and `Vt` are `C_NULL` when they are not referenced. Returns the device arrays
+        # that hold the residual, the number of sweeps and the status.
+        function _gesvdj!(jobu::Char, jobvt::Char, A::StridedROCMatrix{$matrix_elty},
+                          S::StridedROCVector{$vector_elty}, U, Vt,
+                          abstol::Real, max_sweeps::Integer)
+            m, n = size(A)
+            lda = max(1, stride(A, 2))
+            ldu = U == C_NULL ? 1 : max(1, stride(U, 2))
             ldvt = Vt == C_NULL ? 1 : max(1, stride(Vt, 2))
 
             dev_residual = ROCVector{$vector_elty}(undef, 1)
@@ -728,22 +885,7 @@ for (fname, matrix_elty, vector_elty) in (
                 Vt, ldvt,
                 dev_info
             )
-
-            # Without `check`, the diagnostics stay on the device: reading them would synchronize.
-            check || return U, S, Vt, dev_residual, dev_n_sweeps, dev_info
-
-            residual = AMDGPU.@allowscalar dev_residual[1]
-            AMDGPU.unsafe_free!(dev_residual)
-
-            n_sweeps = AMDGPU.@allowscalar dev_n_sweeps[1]
-            AMDGPU.unsafe_free!(dev_n_sweeps)
-
-            info = AMDGPU.@allowscalar dev_info[1]
-            AMDGPU.unsafe_free!(dev_info)
-            # `info = 1`: not converged within `max_sweeps`; the result is not accurate to `abstol`.
-            chklapackerror(BlasInt(info))
-
-            return U, S, Vt, residual, n_sweeps, info
+            return dev_residual, dev_n_sweeps, dev_info
         end
     end
 end
@@ -751,6 +893,8 @@ end
 """
     gesvdj!(A; jobu = 'S', jobvt = 'S', abstol = eps(real(eltype(A))), max_sweeps = 100,
             check = check_info_scope[]) -> (U, S, Vt, residual, n_sweeps, info)
+    gesvdj!(A, S, U, Vt; abstol = eps(real(eltype(A))), max_sweeps = 100,
+            check = check_info_scope[]) -> (U, S, Vt)
 
 Singular value decomposition of `A` by rocSOLVER's Jacobi method (`rocsolver_Xgesvdj`),
 destroying `A`. `jobu` and `jobvt` select all (`'A'`), the first `min(m, n)` (`'S'`) or no
@@ -759,10 +903,16 @@ singular vectors, as for `gesvd!`. The iteration stops when the off-diagonal par
 implicit `A'A` is below `abstol` relative to its norm (`abstol ≤ 0`: machine precision) or
 after `max_sweeps` sweeps; `residual` and `n_sweeps` report where it stopped.
 
+The second form writes to the arrays that are passed, and chooses the job from their
+shapes: `U` is `m×min(m, n)` (`'S'`), `m×m` (`'A'`) or empty (`'N'`), and `Vt` is
+`min(m, n)×n`, `n×n` or empty. `S` has length `min(m, n)`. It does not return the
+diagnostics.
+
 Throws a `LAPACKException` when `max_sweeps` was exhausted (`info = 1`); `check = false`
-skips reading the status (no synchronization, failures unreported) and returns `residual`,
-`n_sweeps` and `info` as one-element device arrays, see [`check_info`](@ref). `check`
-defaults to `true`, or to the value set by [`check_info!`](@ref).
+skips reading the status (no synchronization, failures unreported) and, in the first form,
+returns `residual`, `n_sweeps` and `info` as one-element device arrays, see
+[`check_info`](@ref). `check` defaults to `true`, or to the value set by
+[`check_info!`](@ref).
 """
 gesvdj!
 
