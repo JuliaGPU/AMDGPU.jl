@@ -72,26 +72,62 @@ using GPUArrays
 
     @testset "finalizers left pending by a collection run during a capture" begin
         z = AMDGPU.zeros(Float32, 1024)
-        for _ in 1:16
-            AMDGPU.zeros(Float32, 1024)
+        # in a function, so that none of the arrays stays rooted in the testset's frame
+        @noinline function garbage()
+            for _ in 1:16
+                AMDGPU.zeros(Float32, 1024)
+            end
         end
+        # free what earlier tests left behind, so that the live bytes only change with
+        # the arrays allocated below
+        GC.gc(true)
         AMDGPU.synchronize()
-        freed = AMDGPU.alloc_stats.free_count
+        stats = AMDGPU.memory_stats()
+        live = stats.live
+        garbage()
+        AMDGPU.synchronize()
         # the collection leaves the arrays' finalizers pending; enabling finalizers again
         # (as leaving the outermost lock does) runs them inside the capture
-        GC.disable_finalizers()
+        GC.enable_finalizers(false)
         GC.gc(true)
         graph = AMDGPU.capture() do
             z .+= 1.0f0
-            GC.enable_finalizers()
+            GC.enable_finalizers(true)
             z .+= 1.0f0
         end
         exec = AMDGPU.instantiate(graph)
         AMDGPU.launch(exec)
         AMDGPU.synchronize()
         @test all(==(2.0f0), Array(z))
-        # the 16 deferred frees succeed once the capture has ended
-        timedwait(() -> AMDGPU.alloc_stats.free_count - freed >= 16, 10.0)
-        @test AMDGPU.alloc_stats.free_count - freed >= 16
+        # the 16 deferred frees happen once the capture has ended. the live bytes only
+        # drop when hipFreeAsync has succeeded
+        timedwait(() -> stats.live <= live, 10.0)
+        @test stats.live <= live
+    end
+
+    @testset "freeing memory allocated by an earlier capture" begin
+        z = AMDGPU.zeros(Float32, 16)
+        AMDGPU.synchronize()
+        x = Ref{Any}()
+        graph = AMDGPU.capture() do
+            x[] = AMDGPU.ones(Float32, 16)
+            z .+= x[]
+        end
+        # the allocation is part of the graph: the memory exists once the graph has run
+        AMDGPU.launch(AMDGPU.instantiate(graph))
+        AMDGPU.synchronize()
+        stats = AMDGPU.memory_stats()
+        live = stats.live
+        graph = AMDGPU.capture() do
+            AMDGPU.unsafe_free!(x[])
+            z .+= 1.0f0
+        end
+        # freed after the capture, not into its graph
+        @test stats.live <= live - 16 * sizeof(Float32)
+        exec = AMDGPU.instantiate(graph)
+        AMDGPU.launch(exec)
+        AMDGPU.launch(exec)
+        AMDGPU.synchronize()
+        @test all(==(3.0f0), Array(z))
     end
 end
