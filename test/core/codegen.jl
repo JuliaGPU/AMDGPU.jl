@@ -382,3 +382,56 @@ end
         end
     end
 end
+
+@testset "Device library target features" begin
+    # an LLVM that doesn't know a target feature prints a warning each time it sees it, so
+    # no feature the device libraries use may reach Julia's LLVM without it knowing it
+    function library_features(drop::Bool)
+        features = Set{String}()
+        GPUCompiler.JuliaContext() do _
+            for file in readdir(AMDGPU.libdevice_libs; join=true)
+                endswith(file, ".bc") || continue
+                mod = parse(LLVM.Module, read(file))
+                for f in LLVM.functions(mod)
+                    drop && AMDGPU.Compiler.drop_unknown_target_features!(f)
+                    attrs = LLVM.function_attributes(f)
+                    haskey(attrs, "target-features") || continue
+                    union!(features, split(LLVM.value(attrs["target-features"]), ','))
+                end
+                LLVM.dispose(mod)
+            end
+        end
+        return features
+    end
+
+    # LLVM writes the warnings to file descriptor 2
+    function llvm_warnings(features)
+        path, io = mktemp()
+        try
+            redirect_stderr(io) do
+                triple = "amdgcn-amd-amdhsa"
+                tm = LLVM.TargetMachine(LLVM.Target(; triple), triple; cpu="gfx942",
+                    features=join(sort!(collect(features)), ','))
+                LLVM.dispose(tm)
+                Libc.flush_cstdio()
+            end
+        finally
+            close(io)
+        end
+        return count("is not a recognized feature", read(path, String))
+    end
+
+    if isempty(AMDGPU.libdevice_libs) || :AMDGPU ∉ LLVM.backends()
+        @test_skip false
+    else
+        unknown = AMDGPU.Compiler.UNKNOWN_TARGET_FEATURES
+        all_features = library_features(false)
+        @test !isempty(all_features)
+        @test llvm_warnings(all_features) == length(intersect(unknown, chopprefix.(all_features, "+")))
+        @test llvm_warnings(library_features(true)) == 0
+    end
+
+    @test isempty(AMDGPU.Compiler.unknown_target_features(v"23.1.6"))
+    @test "dpp-wavefront-shifts" in AMDGPU.Compiler.unknown_target_features(v"20.1.8")
+    @test "gws" ∉ AMDGPU.Compiler.unknown_target_features(v"20.1.8")
+end

@@ -1,6 +1,8 @@
 using Clang.Generators
 using JuliaFormatter
 
+include(joinpath(@__DIR__, "..", "argtypes.jl"))
+
 include_dir = normpath(joinpath(ENV["ROCM_PATH"], "include"))
 rocrand_dir  = joinpath(include_dir, "rocrand")
 options = load_options("rocrand/rocrand-generator.toml")
@@ -9,7 +11,8 @@ args = get_default_args()
 push!(args, "-I$include_dir")
 
 rocrand_h = read(joinpath(rocrand_dir, "rocrand.h"), String)
-open("./rocrand.h", "w") do io
+header = joinpath(mktempdir(), "rocrand.h")
+open(header, "w") do io
     println(io, """
     #include <stddef.h>
 
@@ -18,9 +21,7 @@ open("./rocrand.h", "w") do io
     """)
     print(io, rocrand_h)
 end
-headers = [
-    "./rocrand.h"
-]
+headers = [header]
 
 ctx = create_context(headers, args, options)
 
@@ -51,6 +52,7 @@ function rewrite!(e::Expr)
     map!(stmts, stmts) do ex
         Meta.isexpr(ex, :macrocall) || return ex
         ex.args[1] === Symbol("@ccall") || return ex
+        rewrite_argtypes!(ex.args[end].args[1], options)
         # TODO: should this be `@gcsafe_ccall`?
         # ex.args[1] = Symbol("@gcsafe_ccall")
         Expr(:macrocall, Symbol("@check"), nothing, ex)

@@ -1,0 +1,59 @@
+name: Wrappers
+
+# The wrappers of the ROCm libraries (`src/*/lib*.jl`) are generated from the headers of the
+# ROCm distribution that `ROCm_Runtime` provides. This regenerates them and fails if they differ
+# from what is checked in, e.g. after a new release was added to the artifacts, or after
+# changing a wrapper by hand instead of through its generator.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "ROCm_Runtime/**"
+      - "gen/**"
+      - "src/*/lib*.jl"
+      - ".github/workflows/Wrappers.yml"
+  pull_request:
+    paths:
+      - "ROCm_Runtime/**"
+      - "gen/**"
+      - "src/*/lib*.jl"
+      - ".github/workflows/Wrappers.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    name: Wrappers are up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # the version of LLVM that Clang.jl parses the headers with follows that of Julia
+      - uses: julia-actions/setup-julia@v3
+        with:
+          version: "1.13"
+      # not the artifacts: the ROCm distribution is too large to cache
+      - uses: julia-actions/cache@v3
+        with:
+          cache-artifacts: "false"
+      - name: Instantiate
+        run: julia --project=gen -e 'using Pkg; Pkg.instantiate()'
+      - name: Generate
+        run: julia --project=gen gen/generate.jl
+      - name: Compare with the wrappers that are checked in
+        run: |
+          git add --intent-to-add .
+          if ! git diff --quiet; then
+            git diff --stat
+            git diff --color=always
+            echo "::error::The wrappers are out of date. Run \`julia --project=gen gen/generate.jl\` and commit the result."
+            exit 1
+          fi
