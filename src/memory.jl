@@ -267,6 +267,8 @@ function maybe_collect(; blocking::Bool = false)
     # Call the GC.
     pre_gc_live = stats.live
     gc_time = Base.@elapsed GC.gc(false)
+    # the collection only retired the memory
+    drain_retired()
     post_gc_live = stats.live
 
     # Update stats.
@@ -371,6 +373,7 @@ function reclaim(sz::Int=typemax(Int))
     for hook in reclaim_hooks
         hook()
     end
+    drain_retired()
     HIP.device_synchronize()
     pool = Mem.pool_create(dev)
     before = HIP.reserved_memory(pool)
@@ -440,7 +443,6 @@ function pool_status(io::IO=stdout)
 end
 
 
-# TODO handle stream capturing when we support HIP graphs
 mutable struct Managed{M}
     const mem::M
     const lock::ReentrantLock
@@ -448,12 +450,13 @@ mutable struct Managed{M}
     stream::HIPStream
     generation::Int
     dirty::Bool
-    captured::Bool
+    # id of the graph capture that allocated the memory, if any
+    capture_id::Union{Nothing, Culonglong}
     synchronizing::Bool
 
-    function Managed(mem; stream=AMDGPU.stream(), dirty=true, captured=false)
+    function Managed(mem; stream=AMDGPU.stream(), dirty=true, capture_id=nothing)
         new{typeof(mem)}(mem, ReentrantLock(), stream, HIP.generation(stream),
-                         dirty, captured, true)
+                         dirty, capture_id, true)
     end
 end
 
@@ -546,11 +549,64 @@ function Base.convert(::Type{Mem.AbstractAMDBuffer}, managed::Managed{M}) where 
     end
 end
 
+## retired memory
+#
+# memory can't be freed on a stream that is capturing a graph, unless that capture allocated
+# it: HIP either rejects the free or records it into the graph (#1123). finalizers can't
+# rule out a capture: they run on whichever thread triggers a collection or leaves its
+# outermost lock, also in the middle of a capture, and can't wait for `HIP.capture_lock`.
+# so finalizers, and frees while a capture is active, only push onto a lock-free list, and
+# regular tasks free what is on it while no stream is capturing (see `drain_retired`).
+
+mutable struct Retired
+    const release::Any
+    next::Union{Nothing, Retired}
+end
+
+mutable struct RetiredList
+    Base.@atomic head::Union{Nothing, Retired}
+end
+
+const retired = RetiredList(nothing)
+
+# can be called from a finalizer: takes no lock, doesn't switch tasks or call into HIP.
+# `release()` is called later on, by a regular task, while no stream is capturing.
+function retire!(release)
+    node = Retired(release, nothing)
+    head = Base.@atomic :monotonic retired.head
+    while true
+        node.next = head
+        head, ok = Base.@atomicreplace :release :monotonic retired.head head => node
+        ok && return
+    end
+end
+
+# release what has been retired, unless a capture is active. called when a capture ends,
+# when allocating, and after collecting garbage to free memory.
+function drain_retired()
+    isnothing(Base.@atomic :monotonic retired.head) && return
+    (GC.in_finalizer() || HIP.active_captures[] > 0) && return
+    Base.@lock HIP.capture_lock begin
+        HIP.active_captures[] > 0 && return
+        while true
+            node = Base.@atomic :acquire retired.head
+            isnothing(node) && break
+            # only the holder of the lock removes nodes, so `node.next` is the new head
+            # unless a node was pushed in the meantime
+            _, ok = Base.@atomicreplace :release :monotonic retired.head node => node.next
+            ok && node.release()
+        end
+    end
+    return
+end
+
 function pool_alloc(::Type{B}, bytesize) where B
+    drain_retired()
     maybe_collect()
     time = Base.@elapsed begin
         s = AMDGPU.stream()
-        managed = Managed(B(bytesize; stream=s); stream=s, captured=AMDGPU.is_capturing())
+        managed = Managed(B(bytesize; stream=s); stream=s,
+                          capture_id=HIP.capture_status(s).id)
     end
 
     Base.@atomic alloc_stats.alloc_count += 1
@@ -567,9 +623,37 @@ function pool_alloc(::Type{B}, bytesize) where B
 end
 
 function pool_free(managed::Managed{M}) where M
-    sz = Int(sizeof(managed.mem))
-    sz == 0 && return
+    iszero(sizeof(managed.mem)) && return
 
+    if GC.in_finalizer()
+        retire!(() -> pool_release(managed))
+    elseif allocated_by_current_capture(managed)
+        # freed into the graph, like it was allocated
+        pool_release(managed)
+    else
+        # a capture can't start between the check and the free
+        Base.@lock HIP.capture_lock begin
+            if HIP.active_captures[] > 0
+                retire!(() -> pool_release(managed))
+            else
+                pool_release(managed)
+            end
+        end
+    end
+    return
+end
+
+# whether the current task is capturing its stream, and that capture allocated the memory
+function allocated_by_current_capture(managed::Managed)
+    isnothing(managed.capture_id) && return false
+    HIP.active_captures[] > 0 || return false
+    stream = AMDGPU.stream()
+    return managed.stream === stream && !recycled(managed) &&
+        HIP.capture_status(stream).id == managed.capture_id
+end
+
+function pool_release(managed::Managed)
+    sz = Int(sizeof(managed.mem))
     try
         time = Base.@elapsed Base.@lock managed.lock begin
             _pool_free(managed)
@@ -594,9 +678,8 @@ end
 function free_stream(managed::Managed)
     if !HIP.isvalid(managed.stream)
         return AMDGPU.default_stream()
-    elseif recycled(managed) && !GC.in_finalizer()
-        # the stream now belongs to another task, which may be capturing it.
-        # finalizers can keep using it, because capturing disables the GC.
+    elseif recycled(managed)
+        # the stream now belongs to another task, and its work on the memory has finished
         return AMDGPU.stream()
     else
         return managed.stream

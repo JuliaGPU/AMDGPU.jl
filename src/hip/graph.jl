@@ -13,6 +13,13 @@ If successful, returns a captured graph that needs to be [`instantiate`](@ref)'d
 """
 capture
 
+# number of captures in progress, on any stream. while there are any, memory is only freed
+# if the capture of the current task allocated it, and retired otherwise (see
+# `AMDGPU.retire!`). starting a capture and freeing memory exclude each other with
+# `capture_lock`, so that no capture starts between checking the counter and freeing.
+const active_captures = Threads.Atomic{Int}(0)
+const capture_lock = ReentrantLock()
+
 mutable struct HIPGraph
     handle::hipGraph_t
 
@@ -28,15 +35,19 @@ mutable struct HIPGraph
     end
 
     global function capture(f::Function; flags = hipStreamCaptureModeGlobal, throw_error::Bool = true)::Union{Nothing, HIPGraph}
-        gc_state = GC.enable(false)
         stream = AMDGPU.stream()
+        Base.@lock capture_lock Threads.atomic_add!(active_captures, 1)
+        gc_state = GC.enable(false)
         try
             hipStreamBeginCapture(stream, flags)
             f()
         finally
             handle_ref = Ref{hipGraph_t}()
             st = unchecked_hipStreamEndCapture(stream, handle_ref)
+            Threads.atomic_sub!(active_captures, 1)
             GC.enable(gc_state)
+            # free the memory that was retired during the capture
+            AMDGPU.drain_retired()
 
             if st == hipErrorStreamCaptureInvalidated && !throw_error
                 return nothing

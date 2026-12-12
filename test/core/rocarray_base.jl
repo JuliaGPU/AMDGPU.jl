@@ -371,6 +371,23 @@ end
         AMDGPU.HIP.launch(AMDGPU.HIP.instantiate(graph))
         @test all(==(1f0), Array(y))
 
+        # last used on the stream that is capturing: released once the capture has ended
+        a = zeros(Float32, 1024)
+        xd = unsafe_wrap(ROCArray, a)
+        xd .+= 1f0
+        y = AMDGPU.zeros(Float32, 16)
+        released = true
+        graph = AMDGPU.capture() do
+            AMDGPU.unsafe_free!(xd)
+            released = !AMDGPU.Mem.is_registered(Ptr{Cvoid}(pointer(a)))
+            y .+= 1f0
+        end
+        @test !released
+        @test !AMDGPU.Mem.is_registered(Ptr{Cvoid}(pointer(a)))
+        @test all(==(1f0), a)
+        AMDGPU.HIP.launch(AMDGPU.HIP.instantiate(graph))
+        @test all(==(1f0), Array(y))
+
         # last used on a stream that has since been handed to another task, which is
         # capturing it. that work has finished, so the memory is released right away.
         # (simulated by bumping the stream's generation, as recycling isn't deterministic)

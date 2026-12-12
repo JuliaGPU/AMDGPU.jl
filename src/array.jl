@@ -480,15 +480,10 @@ function release_when_done(managed::Managed, release, cond::Base.AsyncCondition,
             stream = HIP.isvalid(used) ? used : AMDGPU.default_stream()
             if HIP.is_capturing(stream)
                 # a host function launched on a capturing stream would become part of the
-                # graph, so retry after the capture. finalizers can't switch tasks, but
-                # they can schedule them. note that this can't be checked atomically, so a
-                # capture started concurrently by another thread may still record it.
-                @async begin
-                    while AMDGPU.context!(() -> HIP.is_capturing(stream), stream.ctx)
-                        sleep(0.01)
-                    end
-                    release_when_done(managed, release, cond, done)
-                end
+                # graph, so retry once no stream is capturing. note that this can't be
+                # checked atomically from a finalizer, so a capture started concurrently by
+                # another thread may still record it.
+                retire!(() -> release_when_done(managed, release, cond, done))
             elseif !GC.in_finalizer() && HIP.query(stream) == HIP.hipSuccess
                 # freed explicitly after the device is done with the memory: release it now
                 release()
