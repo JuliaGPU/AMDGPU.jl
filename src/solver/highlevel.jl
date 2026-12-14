@@ -551,8 +551,8 @@ function svd_job(A, X, side::Symbol; overwrite::Bool)
     end
 end
 
+# The method signatures already require `S` to have the real element type of `A`.
 function check_svd_values(A, S)
-    eltype(S) == real(eltype(A)) || throw(ArgumentError("S does not have the real element type of A"))
     length(S) == minimum(size(A)) || throw(DimensionMismatch("length mismatch between A and S"))
 end
 
@@ -717,7 +717,8 @@ Eigenvalues `W`, in ascending order, and eigenvectors of the real symmetric matr
 read from the triangle `uplo`, by rocSOLVER's divide-and-conquer method
 (`rocsolver_Xsyevd`). The first form overwrites `A` with the eigenvectors. The second
 writes the eigenvalues to `W`, and the eigenvectors to the `n×n` matrix `V`, unless it is
-empty; `V` can be `A` itself. Without `W` and `V`, they are allocated. [`heevd!`](@ref) is
+empty; `V` can be `A` itself. `A` is overwritten in either case: with the eigenvectors, or,
+when `V` is empty, with intermediate results. Without `W` and `V`, they are allocated. [`heevd!`](@ref) is
 the same for complex Hermitian matrices.
 
 Throws a `LAPACKException` when the eigensolver did not converge; `check = false` skips

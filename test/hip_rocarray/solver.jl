@@ -596,6 +596,33 @@ end
     @test_throws LAPACKException rocSOLVER.gesvdj!(ROCMatrix(randn(elty, 64, 64)), ROCVector{R}(undef, 64),
                                                    ROCMatrix{elty}(undef, 64, 64), ROCMatrix{elty}(undef, 64, 64);
                                                    max_sweeps = 1)
+
+    @testset "$f" for f in (rocSOLVER.gesvd!, rocSOLVER.gesvdj!)
+        # views into larger arrays as outputs: the leading dimensions differ from the sizes
+        pS = ROCVector{R}(undef, k + 3)
+        pU = ROCMatrix{elty}(undef, sz[1] + 2, k + 1)
+        pVt = ROCMatrix{elty}(undef, k + 2, sz[2] + 1)
+        dS, dU, dVt = view(pS, 2:k+1), view(pU, 2:sz[1]+1, 1:k), view(pVt, 1:k, 2:sz[2]+1)
+        U, S, Vt = f(ROCMatrix(A), dS, dU, dVt)
+        @test U === dU && S === dS && Vt === dVt
+        @test Vector(S) ≈ refS
+        @test Array(U) * Diagonal(refS) * Array(Vt) ≈ A
+        # non-unit strides are rejected
+        @test_throws ErrorException f(ROCMatrix(A), view(ROCVector{R}(undef, 2k), 1:2:2k),
+                                      ROCMatrix{elty}(undef, sz[1], k), ROCMatrix{elty}(undef, k, sz[2]))
+
+        # the default of check comes from check_info!
+        U, S, Vt = rocSOLVER.check_info!(false) do
+            f(ROCMatrix(A), ROCVector{R}(undef, k), ROCMatrix{elty}(undef, sz[1], k),
+              ROCMatrix{elty}(undef, k, sz[2]))
+        end
+        @test Array(U) * Diagonal(Vector(S)) * Array(Vt) ≈ A
+
+        # empty A
+        U, S, Vt = f(ROCMatrix{elty}(undef, 0, sz[2]), ROCVector{R}(undef, 0),
+                     ROCMatrix{elty}(undef, 0, 0), ROCMatrix{elty}(undef, 0, sz[2]))
+        @test isempty(S) && size(U) == (0, 0) && size(Vt) == (0, sz[2])
+    end
 end
 
 @testset "syevd!/heevd! with outputs, elty = $elty" for elty in [Float32, Float64, ComplexF32, ComplexF64]
@@ -624,6 +651,29 @@ end
     @test_throws DimensionMismatch evd!(ROCMatrix(H), ROCVector{R}(undef, m), ROCMatrix{elty}(undef, m, m - 1))
     @test_throws LAPACKException evd!(ROCMatrix(fill(elty(NaN), m, m)), ROCVector{R}(undef, m),
                                       ROCMatrix{elty}(undef, m, m))
+
+    # views into larger arrays as outputs
+    dW = view(ROCVector{R}(undef, m + 2), 2:m+1)
+    dV = view(ROCMatrix{elty}(undef, m + 3, m + 1), 2:m+1, 1:m)
+    W, V = evd!(ROCMatrix(H), dW, dV)
+    @test W === dW && V === dV
+    @test Vector(W) ≈ refW
+    @test H * Array(V) ≈ Array(V) * Diagonal(refW)
+    # A itself as a view
+    dA = view(ROCMatrix{elty}(undef, m + 1, m), 1:m, 1:m)
+    copyto!(dA, ROCMatrix(H))
+    W, V = evd!(dA, ROCVector{R}(undef, m), dA)
+    @test H * Array(V) ≈ Array(V) * Diagonal(refW)
+
+    # the default of check comes from check_info!
+    W, V = rocSOLVER.check_info!(false) do
+        evd!(ROCMatrix(H), ROCVector{R}(undef, m), ROCMatrix{elty}(undef, m, m))
+    end
+    @test Vector(W) ≈ refW
+
+    # empty A
+    W, V = evd!(ROCMatrix{elty}(undef, 0, 0))
+    @test isempty(W) && size(V) == (0, 0)
 end
 
 @testset "svd / svdvals" begin

@@ -74,6 +74,8 @@ AMDGPU.rocSOLVER.check_info!
 AMDGPU.rocSOLVER.check_info
 AMDGPU.rocSOLVER.gesvd!
 AMDGPU.rocSOLVER.gesvdj!
+AMDGPU.rocSOLVER.syevd!
+AMDGPU.rocSOLVER.heevd!
 ```
 
 ### Device-side scalars
