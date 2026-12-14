@@ -383,6 +383,8 @@ end
             y .+= 1f0
         end
         @test !released
+        # released when the device has passed the work queued before the capture
+        timedwait(() -> !AMDGPU.Mem.is_registered(Ptr{Cvoid}(pointer(a))), 10.0)
         @test !AMDGPU.Mem.is_registered(Ptr{Cvoid}(pointer(a)))
         @test all(==(1f0), a)
         AMDGPU.HIP.launch(AMDGPU.HIP.instantiate(graph))

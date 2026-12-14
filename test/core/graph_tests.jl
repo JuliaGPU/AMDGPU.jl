@@ -130,4 +130,16 @@ using GPUArrays
         AMDGPU.synchronize()
         @test all(==(3.0f0), Array(z))
     end
+
+    @testset "draining leaves what a release retires again" begin
+        calls = Ref(0)
+        again() = (calls[] += 1; calls[] < 100 && AMDGPU.retire!(again); nothing)
+        AMDGPU.retire!(again)
+        AMDGPU.drain_retired()
+        @test calls[] == 1
+        for _ in 1:100
+            AMDGPU.drain_retired()
+        end
+        @test calls[] == 100
+    end
 end

@@ -588,13 +588,11 @@ function drain_retired()
     (GC.in_finalizer() || HIP.active_captures[] > 0) && return
     Base.@lock HIP.capture_lock begin
         HIP.active_captures[] > 0 && return
-        while true
-            node = Base.@atomic :acquire retired.head
-            isnothing(node) && break
-            # only the holder of the lock removes nodes, so `node.next` is the new head
-            # unless a node was pushed in the meantime
-            _, ok = Base.@atomicreplace :release :monotonic retired.head node => node.next
-            ok && node.release()
+        # detach the list: what a release retires again is left for the next drain
+        node = Base.@atomicswap :acquire_release retired.head = nothing
+        while !isnothing(node)
+            node.release()
+            node = node.next
         end
     end
     return
