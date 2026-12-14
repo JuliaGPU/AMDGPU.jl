@@ -141,7 +141,7 @@ function GPUCompiler.finish_module!(
     # causing huge scratch memory usage.
     # And GPUCompiler fails to inline all functions without forcing
     # always-inline attributes on them. Add them here.
-    target_fns = ("signal_exception", "malloc", "__throw_", "throw_boundserror")
+    target_fns = ("signal_exception", "__throw_", "throw_boundserror")
 
     for fn in mod.functions
         do_inline = any(occursin.(target_fns, fn.name))

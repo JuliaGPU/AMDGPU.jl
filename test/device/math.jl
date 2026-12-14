@@ -69,21 +69,6 @@ end
 end
 
 @testset "Degree trigonometry" begin
-    # `sind`/`cosd` are overridden in `device/quirks.jl` so that their
-    # `DomainError` does not box its argument into a malloc hostcall.
-    function kernel_ir(f, T)
-        kernel(out, x) = (@inbounds out[1] = sum(f(x[1])); nothing)
-        io = IOBuffer()
-        AMDGPU.code_llvm(io, kernel,
-            Tuple{AMDGPU.Device.ROCDeviceVector{T, 1}, AMDGPU.Device.ROCDeviceVector{T, 1}};
-            kernel=true, dump_module=true)
-        return String(take!(io))
-    end
-
-    for T in (Float32, Float64), f in (sind, cosd, tand, sincosd, cotd, secd, cscd)
-        @test !occursin("__malloc_hostcall", kernel_ir(f, T))
-    end
-
     angles = [0, 1, 30, 44.9, 45, 90, 135, 179.9, 180, 225,
               270, 315, 359.9, 360, 720, -45, -90, -180, -270, 12345.678]
     for T in (Float16, Float32, Float64)
