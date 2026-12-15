@@ -6,7 +6,7 @@ import ScopedValues
 
 using LinearAlgebra
 using LinearAlgebra: Factorization, AbstractQ, QRCompactWY, QRCompactWYQ, QRPackedQ
-using LinearAlgebra: BlasInt, BlasReal, BlasComplex, checksquare
+using LinearAlgebra: BlasInt, BlasReal, BlasComplex, checksquare, chkstride1
 using LinearAlgebra.LAPACK: chkargsok, chklapackerror, chkposdef, chktrans, chkside, chkdiag, chkuplo
 
 using ..AMDGPU
