@@ -615,11 +615,13 @@ for (fname, elty, relty) in ((:rocsolver_sgesvd, :Float32, :Float32),
                          S::StridedROCVector{$relty}, U, Vt, check::Bool)
             m, n = size(A)
             k = min(m, n)
+            # rocSOLVER returns at once for an empty matrix, without setting `info`
+            k == 0 && return S
             lda = max(1, stride(A, 2))
             ldu = U == C_NULL ? 1 : max(1, stride(U, 2))
             ldvt = Vt == C_NULL ? 1 : max(1, stride(Vt, 2))
 
-            E = ROCVector{$relty}(undef, max(k-1, 0))
+            E = ROCVector{$relty}(undef, k-1)
             devinfo = ROCArray{Cint}(undef, 1)
             $fname(rocBLAS.handle(), jobu, jobvt, m, n, A, lda, S, U, ldu, Vt, ldvt, E, 'I', devinfo)
             AMDGPU.unsafe_free!(E)
