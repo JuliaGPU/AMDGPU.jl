@@ -29,7 +29,7 @@ julia> Pkg.test("AMDGPU"; test_args=`--list`)
 Although tests can be run in a custom fashion upon exploring the output of listing (using the `--list` test argument), tests are organised such that grouping by relevant categories is possible:
 
 ```
-core device hip external gpuarrays kernelabstractions wmma enzyme
+core device hip external gpuarrays kernelabstractions wmma mfma enzyme
 ```
 
 which allows to, e.g., run all `gpuarrays` related tests as:

@@ -286,6 +286,58 @@ tiles_m, tiles_n = M ÷ WMMA_RDNA4.M, N ÷ WMMA_RDNA4.N
 @assert maximum(abs.(Float32.(C) .- (Float32.(A) * Float32.(B)))) < 0.1
 ```
 
+## Matrix Fused Multiply-Add (MFMA)
+
+On CDNA (gfx908, gfx90a, gfx942 and gfx950), a wavefront of 64 lanes can compute
+`D = A * B + C` on a 16×16×16 tile using `AMDGPU.Device.MFMA_CDNA`.
+The inputs `A` and `B` are `Float16`. Accumulation uses `Float32`, and the memory
+buffers for `C` and `D` can hold either `Float32` or `Float16`.
+
+All 64 lanes must execute every load, store and `mma`. For each load or store, every
+lane passes the same tile base pointer, leading dimension (in elements) and layout
+(`MFMA_CDNA.ColMajor` or `MFMA_CDNA.RowMajor`). The whole tile must be accessible.
+Each lane passes its own fragments to `mma`.
+
+Each lane holds 4 elements of every fragment. With zero-based lanes and coordinates,
+lane `l` holds row `l % 16` of `A` and column `l % 16` of `B` for
+`k = 4 * (l ÷ 16) .+ (0:3)`, and column `l % 16` of `C` and `D` for rows
+`4 * (l ÷ 16) .+ (0:3)`. This is the layout of `v_mfma_f32_16x16x16f16` in AMD's
+[Matrix Instruction Calculator](https://github.com/ROCm/amd_matrix_instruction_calculator/blob/94b1f16bf3a2c7089f0f3ec0b3eb303396a18776/matrix_calculator.py#L5401-L5530).
+
+```@docs
+AMDGPU.Device.MFMA_CDNA.Fragment
+AMDGPU.Device.MFMA_CDNA.fill_c
+AMDGPU.Device.MFMA_CDNA.load_a
+AMDGPU.Device.MFMA_CDNA.load_b
+AMDGPU.Device.MFMA_CDNA.load_c
+AMDGPU.Device.MFMA_CDNA.store_d
+AMDGPU.Device.MFMA_CDNA.mma
+```
+
+For example, the following kernel multiplies two 16×16 column-major matrices,
+adding a seed matrix `C`. Launch it with one group of 64 work-items.
+
+```julia
+using AMDGPU
+using AMDGPU.Device: MFMA_CDNA
+
+function mfma_kernel!(D, A, B, C)
+    layout = MFMA_CDNA.ColMajor
+    a = MFMA_CDNA.load_a(pointer(A), Int32(16), layout)
+    b = MFMA_CDNA.load_b(pointer(B), Int32(16), layout)
+    c = MFMA_CDNA.load_c(pointer(C), Int32(16), layout)
+    MFMA_CDNA.store_d(pointer(D), MFMA_CDNA.mma(a, b, c), Int32(16), layout)
+    return
+end
+
+A, B = ROCArray(rand(Float16, 16, 16)), ROCArray(rand(Float16, 16, 16))
+C = ROCArray(rand(Float32, 16, 16))
+D = similar(C)
+@roc groupsize=64 mfma_kernel!(D, A, B, C)
+```
+
+For a tiled GEMM with multiple workgroups and both layouts, see `test/mfma_cdna_tests.jl`.
+
 ## Device Intrinsics
 
 ### Wavefront-Level Primitives
