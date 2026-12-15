@@ -873,6 +873,23 @@ end
     end
     check_svd(U, S, Vt)
 
+    # empty matrices, and an empty strided batch
+    for (szA, nb) in (((0, sz[2]), b), ((sz[1], 0), b), (sz, 0))
+        kA = minimum(szA)
+        for (f, g) in ((rocSOLVER.gesvd_batched!, rocSOLVER.gesvd_strided_batched!),
+                       (rocSOLVER.gesdd_batched!, rocSOLVER.gesdd_strided_batched!),
+                       (rocSOLVER.gesvdj_batched!, rocSOLVER.gesvdj_strided_batched!))
+            outs = () -> (ROCMatrix{R}(undef, kA, nb), ROCArray{elty}(undef, szA[1], kA, nb),
+                          ROCArray{elty}(undef, kA, szA[2], nb))
+            U, S, Vt = g(ROCArray{elty}(undef, szA..., nb), outs()...)
+            @test size(S) == (kA, nb)
+            nb > 0 && (U, S, Vt = f([ROCMatrix{elty}(undef, szA...) for _ in 1:nb], outs()...))
+            @test size(S) == (kA, nb)
+        end
+        U, S, Vt, residual, n_sweeps, info = rocSOLVER.gesvdj_strided_batched!(ROCArray{elty}(undef, szA..., nb))
+        @test info == zeros(Cint, nb) && n_sweeps == zeros(Cint, nb)
+    end
+
     # the matrices of a pointer batch must agree
     @test_throws DimensionMismatch rocSOLVER.gesvd_batched!([ROCMatrix(A[:, :, 1]), ROCMatrix(A[1:end-1, :, 2])])
     @test_throws ArgumentError rocSOLVER.gesvd_batched!(ROCMatrix{elty}[])

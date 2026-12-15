@@ -1385,6 +1385,8 @@ for (elty, relty, t) in ((:Float32, :Float32, :s), (:Float64, :Float64, :d),
                              U, Vt, check::Bool)
                 m, n, b, lda = batch_size(A)
                 k = min(m, n)
+                # rocSOLVER returns at once for empty matrices, without setting `info`
+                (k == 0 || b == 0) && return S
                 ldu, strideU = batch_ld(U)
                 ldvt, strideVt = batch_ld(Vt)
                 strideE = max(k - 1, 1)
@@ -1429,6 +1431,8 @@ for (elty, relty, t) in ((:Float32, :Float32, :s), (:Float64, :Float64, :d),
             function $_gesdd(jobu::Char, jobvt::Char, A::$AT, S::StridedROCMatrix{$relty},
                              U, Vt, check::Bool)
                 m, n, b, lda = batch_size(A)
+                # rocSOLVER returns at once for empty matrices, without setting `info`
+                (min(m, n) == 0 || b == 0) && return S
                 ldu, strideU = batch_ld(U)
                 ldvt, strideVt = batch_ld(Vt)
                 devinfo = ROCVector{Cint}(undef, b)
@@ -1496,6 +1500,13 @@ for (elty, relty, t) in ((:Float32, :Float32, :s), (:Float64, :Float64, :d),
                 dev_residual = ROCVector{$relty}(undef, b)
                 dev_n_sweeps = ROCVector{Cint}(undef, b)
                 dev_info = ROCVector{Cint}(undef, b)
+                # rocSOLVER returns at once for empty matrices, without setting its outputs
+                if min(m, n) == 0 || b == 0
+                    fill!(dev_residual, zero($relty))
+                    fill!(dev_n_sweeps, zero(Cint))
+                    fill!(dev_info, zero(Cint))
+                    return dev_residual, dev_n_sweeps, dev_info
+                end
                 args = batch_args(A, lda)
                 $fgesvdj(rocBLAS.handle(), jobu, jobvt, m, n, args..., $relty(abstol),
                          dev_residual, Cint(max_sweeps), dev_n_sweeps, S, stride(S, 2),
