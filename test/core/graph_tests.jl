@@ -143,6 +143,46 @@ using GPUArrays
         @test calls[] == 100
     end
 
+    @testset "exception thrown while capturing" begin
+        z = AMDGPU.zeros(Float32, 16)
+        z .+= 1.0f0    # compile the kernel outside of the capture
+        AMDGPU.synchronize()
+        # also with `throw_error=false`, which is about captures that were invalidated
+        for throw_error in (true, false)
+            @test_throws "thrown while capturing" AMDGPU.capture(; throw_error) do
+                z .+= 1.0f0
+                error("thrown while capturing")
+            end
+            # the capture has ended
+            @test !AMDGPU.is_capturing()
+            @test AMDGPU.HIP.active_captures[] == 0
+        end
+        @test all(==(1.0f0), Array(z))
+    end
+
+    @testset "capture inside a capture" begin
+        z = AMDGPU.zeros(Float32, 16)
+        z .+= 1.0f0    # compile the kernel outside of the capture
+        AMDGPU.synchronize()
+        inner = Ref{Any}(nothing)
+        graph = AMDGPU.capture() do
+            z .+= 1.0f0
+            # the stream is capturing already. this fails, and leaves the outer capture alone
+            inner[] = try
+                AMDGPU.capture(() -> z .+= 1.0f0)
+            catch err
+                err
+            end
+            z .+= 1.0f0
+        end
+        @test inner[] isa AMDGPU.HIP.HIPError
+        @test inner[].code == AMDGPU.HIP.hipErrorIllegalState
+        @test !AMDGPU.is_capturing()
+        @test AMDGPU.HIP.active_captures[] == 0
+        AMDGPU.launch(AMDGPU.instantiate(graph))
+        @test all(==(3.0f0), Array(z))
+    end
+
     @testset "capture in a task that changes thread when it yields" begin
         # the test workers have a single thread, so the captures run in a process with two
         code = raw"""
