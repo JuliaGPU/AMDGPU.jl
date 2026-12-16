@@ -8,8 +8,11 @@ instantiate
 """
     capture(f::Function; flags = hipStreamCaptureModeGlobal, throw_error::Bool = true)::Union{Nothing, HIPGraph}
 
-Capture fiven function `f` to a graph.
+Capture given function `f` to a graph.
 If successful, returns a captured graph that needs to be [`instantiate`](@ref)'d to obtain executable graph.
+
+Unless `flags` is `hipStreamCaptureModeRelaxed`, a capture has to end on the thread it began on:
+the task is kept on its thread while `f` runs.
 """
 capture
 
@@ -36,6 +39,12 @@ mutable struct HIPGraph
 
     global function capture(f::Function; flags = hipStreamCaptureModeGlobal, throw_error::Bool = true)::Union{Nothing, HIPGraph}
         stream = AMDGPU.stream()
+        # every mode but the relaxed one ties the capture to the thread it begins on:
+        # `hipStreamEndCapture` fails on another thread and leaves the stream capturing.
+        # tasks change thread when they yield, so keep this one on its thread.
+        task = current_task()
+        sticky = task.sticky
+        flags == hipStreamCaptureModeRelaxed || (task.sticky = true)
         Base.@lock capture_lock Threads.atomic_add!(active_captures, 1)
         gc_state = GC.enable(false)
         try
@@ -44,6 +53,7 @@ mutable struct HIPGraph
         finally
             handle_ref = Ref{hipGraph_t}()
             st = unchecked_hipStreamEndCapture(stream, handle_ref)
+            task.sticky = sticky
             Threads.atomic_sub!(active_captures, 1)
             GC.enable(gc_state)
             # free the memory that was retired during the capture

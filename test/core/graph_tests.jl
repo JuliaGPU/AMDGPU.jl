@@ -142,4 +142,67 @@ using GPUArrays
         end
         @test calls[] == 100
     end
+
+    @testset "capture in a task that changes thread when it yields" begin
+        # the test workers have a single thread, so the captures run in a process with two
+        code = raw"""
+        using AMDGPU
+
+        # keep thread `tid` busy, so that a task that yields on it continues on another one
+        function keep_busy(tid, seconds)
+            t = Task(() -> (t0 = time(); while time() - t0 < seconds; end))
+            t.sticky = true
+            ccall(:jl_set_task_tid, Cint, (Any, Cint), t, tid - 1)
+            return schedule(t)
+        end
+
+        # whether the task could be made to continue on another thread
+        function changes_thread()
+            tid = Threads.threadid()
+            for _ in 1:10
+                busy = keep_busy(tid, 0.02)
+                yield()
+                moved = Threads.threadid() != tid
+                wait(busy)
+                moved && return true
+            end
+            return false
+        end
+
+        function capture_yielding(flags)
+            z = AMDGPU.zeros(Float32, 16)
+            z .+= 1f0    # compile the kernel outside of the capture
+            AMDGPU.synchronize()
+            moved = false
+            graph = AMDGPU.capture(; flags) do
+                z .+= 1f0
+                moved = changes_thread()
+                z .+= 1f0
+            end
+            pinned = current_task().sticky
+            capturing = AMDGPU.is_capturing()
+            AMDGPU.launch(AMDGPU.instantiate(graph))
+            return "moved=$moved pinned=$pinned capturing=$capturing z=$(sum(Array(z)) / 16)"
+        end
+
+        for mode in (:Global, :ThreadLocal, :Relaxed)
+            flags = getfield(AMDGPU.HIP, Symbol(:hipStreamCaptureMode, mode))
+            result = fetch(Threads.@spawn try
+                capture_yielding(flags)
+            catch err
+                sprint(showerror, err)
+            end)
+            println(mode, ": ", result)
+        end
+        """
+        cmd = `$(Base.julia_cmd()) --threads=2 --project=$(Base.active_project()) -e $code`
+        @test readlines(cmd) == [
+            # these captures have to end on the thread they began on: the task stays on it,
+            # and is free to change thread again afterwards
+            "Global: moved=false pinned=false capturing=false z=3.0",
+            "ThreadLocal: moved=false pinned=false capturing=false z=3.0",
+            # the control: a relaxed capture doesn't keep its task from changing thread
+            "Relaxed: moved=true pinned=false capturing=false z=3.0",
+        ]
+    end
 end
