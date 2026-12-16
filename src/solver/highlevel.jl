@@ -7,10 +7,11 @@ const check_info_scope = ScopedValues.ScopedValue(true)
 Run `f` with the wrappers' check of the rocSOLVER status (LAPACK's `info`) enabled or
 disabled.
 
-After a call, [`gesvd!`](@ref), [`gesvdj!`](@ref), `syevd!`/`heevd!`, `sygvd!`/`hegvd!` and
-`geblttrf!` copy the status that rocSOLVER wrote to device memory back to the host, and
-throw if it reports an invalid argument or a failure to converge. That copy waits for all
-work queued on the stream. Code that queues many solver calls can skip it with
+After a call, [`gesvd!`](@ref), [`gesdd!`](@ref), [`gesvdj!`](@ref), `syev!`/`heev!`,
+`syevd!`/`heevd!`, `syevj!`/`heevj!`, `syevx!`/`heevx!`, `sygvd!`/`hegvd!` and `geblttrf!`
+copy the status that rocSOLVER wrote to device memory back to the host, and throw if it
+reports an invalid argument or a failure to converge. That copy waits for all work queued on
+the stream. Code that queues many solver calls can skip it with
 `check_info!(false) do ... end`, which sets the default of these wrappers' `check` keyword,
 so it also covers `LinearAlgebra` functions like `svd` and `eigen` that call them. A call
 that passes `check` explicitly is not affected.
@@ -1021,7 +1022,8 @@ function evx_range(n::Integer, irange, vl, vu)
     if irange !== nothing
         vl === vu === nothing || throw(ArgumentError("pass either irange, or vl and vu"))
         il, iu = first(irange), last(irange)
-        1 ≤ il ≤ iu ≤ n ||
+        # LAPACK's empty range for an empty matrix is 1:0
+        (n == 0 && isempty(irange)) || 1 ≤ il ≤ iu ≤ n ||
             throw(ArgumentError("irange = $irange must satisfy 1 ≤ first(irange) ≤ last(irange) ≤ n = $n"))
         return rocblas_erange_index, 0, 0, il, iu
     elseif vl !== nothing || vu !== nothing
@@ -1145,7 +1147,8 @@ for (ev, evj, evx, fev, fevj, fevx, elty, relty) in (
             n = checksquare(A)
             jobz in ('N', 'V') || throw(ArgumentError("jobz must be 'N' or 'V'"))
             W = ROCVector{$relty}(undef, n)
-            Z = ROCMatrix{$elty}(undef, jobz == 'V' ? (n, n) : (0, 0))
+            nvec = range == 'I' ? min(n, length(il:iu)) : n
+            Z = ROCMatrix{$elty}(undef, jobz == 'V' ? (n, nvec) : (0, 0))
             kw = if range == 'A'
                 (;)
             elseif range == 'V'
@@ -1214,13 +1217,11 @@ heev!
            check = check_info_scope[]) -> (W, V)
 
 Like [`syevd!`](@ref), but with rocSOLVER's Jacobi method (`rocsolver_Xsyevj`). The
-iteration stops when the Frobenius norm of the off-diagonal part is below `abstol`
-(`abstol ≤ 0`: machine precision) or after `max_sweeps` sweeps; `residual` and `n_sweeps`
-report where it stopped. With `sort = false`, the eigenvalues are not sorted.
 iteration stops when the Frobenius norm of the off-diagonal part is below `abstol` times the
 norm of `A` (`abstol ≤ 0`: machine precision) or after `max_sweeps` sweeps; `residual` (the
 norm of the off-diagonal part, not divided by that of `A`) and `n_sweeps` report where it
 stopped. With `sort = false`, the eigenvalues are not sorted.
+
 Throws a `LAPACKException` when `max_sweeps` was exhausted (`info = 1`); `check = false`
 skips reading the status (no synchronization, failures unreported) and, in the first form,
 returns `residual`, `n_sweeps` and `info` as one-element device arrays, see
@@ -1245,15 +1246,16 @@ heevj!
 Some of the eigenvalues, and with `jobz = 'V'` the eigenvectors, of the real symmetric
 matrix `A`, read from the triangle `uplo`, by bisection and inverse iteration
 (`rocsolver_Xsyevx`): all of them (`range = 'A'`), those in the interval `(vl, vu]`
-(`range = 'V'`), or the `il`-th through `iu`-th in ascending order (`range = 'I'`). The
-first `m` entries of `W`, and columns of `Z`, hold the result. `A` is destroyed; `Z` is
-`C_NULL` without eigenvectors. `vl` and `vu` must be finite. `abstol` is the absolute
-tolerance of the eigenvalues: negative for machine precision times the 1-norm of the
-tridiagonal form of `A`, and `0` for twice the underflow threshold.
+(`range = 'V'`), or the `il`-th through `iu`-th (`range = 'I'`). The first `m` entries of
+`W`, and columns of `Z`, hold the result, in ascending order. `A` is destroyed; `Z` is
+`C_NULL` without eigenvectors, and has `iu - il + 1` columns for `range = 'I'`. `vl` and `vu`
+must be finite. `abstol` is the absolute tolerance of the eigenvalues: negative for machine
+precision times the 1-norm of the tridiagonal form of `A`, and `0` for twice the underflow
+threshold.
 
 The second form writes to `W`, and to the `n×n` matrix `Z` unless it is empty; it selects
-the eigenvalues with an index in `irange`, or those in `(vl, vu]`, or all of them. Reading
-`m` always synchronizes.
+the eigenvalues with an index in `irange`, or those in `(vl, vu]`, or all of them. With
+`irange`, `Z` needs only `length(irange)` columns. Reading `m` always synchronizes.
 
 Throws a `LAPACKException` when eigenvectors did not converge; `check = false` skips
 reading the status, see [`check_info`](@ref). [`heevx!`](@ref) is the same for complex

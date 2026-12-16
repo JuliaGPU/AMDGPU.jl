@@ -786,6 +786,21 @@ end
                            uplo, irange = 1:2)
             @test k == 2 && sort(Vector(W)[1:k]) ≈ refW[1:2]
         end
+        # an index range needs only as many columns in Z
+        dZ = ROCMatrix{elty}(undef, m, 4)
+        W, Z, k = evx!(ROCMatrix(H), ROCVector{R}(undef, m), dZ; irange = 3:6)
+        @test Z === dZ && k == 4 && Vector(W)[1:k] ≈ refW[3:6]
+        @test H * Array(Z) ≈ Array(Z) * Diagonal(Vector(W)[1:k])
+        W, Z, k = evx!('V', 'I', 'U', ROCMatrix(H); il = 3, iu = 6)
+        @test size(Z) == (m, 4) && k == 4 && Vector(W)[1:k] ≈ refW[3:6]
+        @test H * Array(Z) ≈ Array(Z) * Diagonal(Vector(W)[1:k])
+        @test_throws DimensionMismatch evx!(ROCMatrix(H), ROCVector{R}(undef, m),
+                                            ROCMatrix{elty}(undef, m, 3); irange = 3:6)
+        @test_throws DimensionMismatch evx!(ROCMatrix(H), ROCVector{R}(undef, m), dZ;
+                                            vl = refW[1] - 1, vu = refW[2])
+        W, Z, k = evx!('V', 'I', 'U', ROCMatrix{elty}(undef, 0, 0))
+        @test isempty(W) && size(Z) == (0, 0) && k == 0
+        @test_throws TypeError evx!(ROCMatrix(H); irange = 1:2:5)
         @test_throws ArgumentError evx!(ROCMatrix(H); irange = 0:2)
         @test_throws ArgumentError evx!(ROCMatrix(H); vl = -Inf, vu = 1)
         @test_throws ArgumentError evx!(ROCMatrix(H); vl = 1)
