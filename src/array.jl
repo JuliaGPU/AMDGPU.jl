@@ -451,9 +451,13 @@ end
 # the release. That task keeps `owner` alive, so if the condition can't be signalled, the
 # memory is leaked rather than released while it may still be in use. The task is not
 # affected by cancellation of the scope that wrapped the memory.
+#
+# An explicit free can wait for the device, and performs the release itself once the device
+# is done, whether that task has run or not (see `wait_for_release`).
 function release_after_use(release, owner)
     released = Threads.Atomic{Bool}(false)
-    release_once() = Threads.atomic_xchg!(released, true) || release()
+    # whether this call released the memory, instead of an earlier or a concurrent one
+    release_once() = !Threads.atomic_xchg!(released, true) && (release(); true)
     done = Threads.Atomic{Bool}(false)
     # Julia binds the task that runs the callback to the current thread, and makes the
     # current task sticky to keep both together (JuliaLang/julia#41324). the release
@@ -502,7 +506,7 @@ function release_when_done(managed::Managed, release, cond::Base.AsyncCondition,
                 end
                 # when freed explicitly, wait for the release, so that the memory can be
                 # wrapped again right away
-                wait && wait_for_release(done, stream)
+                wait && wait_for_release(release, done, stream)
             end
         end
     catch ex
@@ -513,12 +517,22 @@ function release_when_done(managed::Managed, release, cond::Base.AsyncCondition,
     return
 end
 
-function wait_for_release(done::Threads.Atomic{Bool}, stream::HIPStream)
+# Wait until the memory is released, after a host function that signals the release was
+# launched on `stream`. `done` is set by the task that runs on that signal.
+function wait_for_release(release, done::Threads.Atomic{Bool}, stream::HIPStream)
     while !done[]
         # if the device fails, the host function never runs
         HIP.isvalid(stream) || return
         status = HIP.query(stream)
-        (status == HIP.hipSuccess || status == HIP.hipErrorNotReady) || return
+        if status == HIP.hipSuccess
+            # the device is done with the memory, so release it from here: the task that
+            # runs on the signal is bound to the thread the memory was wrapped on, which
+            # may be busy for long. if that task is releasing the memory at this very
+            # moment, keep waiting until it has finished.
+            release() && return
+        elseif status != HIP.hipErrorNotReady
+            return
+        end
         sleep(0.001)
     end
     return

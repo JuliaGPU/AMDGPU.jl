@@ -366,6 +366,28 @@ end
         AMDGPU.unsafe_free!(xd)
     end
 
+    @testset "Freeing doesn't wait for the thread that wrapped" begin
+        # the task that releases wrapped memory when the device signals runs on the thread
+        # the memory was wrapped on, which may be busy. an explicit free then releases the
+        # memory itself once the device is done. (called directly, with a task that never
+        # runs, as the test workers have a single thread)
+        stream = AMDGPU.stream()
+        AMDGPU.synchronize()
+        done = Threads.Atomic{Bool}(false)
+        released = Ref(0)
+        t = @async AMDGPU.wait_for_release(() -> (released[] += 1; true), done, stream)
+        @test timedwait(() -> istaskdone(t), 10.0) == :ok
+        @test released[] == 1
+
+        # unless that task is releasing the memory at that moment: then wait for it
+        t2 = @async AMDGPU.wait_for_release(() -> false, done, stream)
+        sleep(0.05)
+        @test !istaskdone(t2)
+        done[] = true
+        @test timedwait(() -> istaskdone(t2), 10.0) == :ok
+        @test !istaskfailed(t) && !istaskfailed(t2)
+    end
+
     @testset "Freeing while capturing" begin
         # last used on the stream of another task, which is still alive
         a = zeros(Float32, 1024)
