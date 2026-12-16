@@ -20,6 +20,19 @@ import LinearAlgebra
     @test Int(pointer(xd)) == Int(pointer(x))
 end
 
+@testset "ROCDeviceArray constructors" begin
+    ptr = reinterpret(Core.LLVMPtr{Float32,AMDGPU.AS.Global}, C_NULL)
+    # dimensions of different integer types
+    for dims in ((2, 3), (UInt8(2), UInt8(3)), (Int32(2), UInt8(3)))
+        @test size(ROCDeviceArray(dims, ptr)) === (2, 3)
+        @test size(ROCDeviceArray{Float32}(dims, ptr)) === (2, 3)
+        @test size(ROCDeviceArray{Float32,2}(dims, ptr)) === (2, 3)
+        @test size(ROCDeviceArray{Float32,2,AMDGPU.AS.Global}(dims, ptr)) === (2, 3)
+        @test ROCDeviceArray(dims, ptr, Int16(64)).maxsize === 64
+        @test ROCDeviceArray{Float32,2,AMDGPU.AS.Global}(dims, ptr, UInt8(64)).maxsize === 64
+    end
+end
+
 @testset "ROCDeviceArray" begin
     RA = ROCArray(rand(4,4))
     RD = rocconvert(RA)
