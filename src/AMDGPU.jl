@@ -303,6 +303,11 @@ function __init__()
     for (name, symbol) in hiplibs
         functional(symbol) || @warn "$name is unavailable, functionality will be disabled."
     end
+
+    # Run the compiler in this world from now on (see `Compiler.initialization_world`).
+    if functional()
+        GPUCompiler.freeze!(Compiler.initialization_world)
+    end
 end
 
 end
