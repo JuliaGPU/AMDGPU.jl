@@ -993,11 +993,14 @@ end
     gesdd!(jobu, jobvt, A; check = check_info_scope[]) -> (U, S, Vt)
     gesdd!(A, S, U, Vt; check = check_info_scope[]) -> (U, S, Vt)
 
-Singular value decomposition of `A` by rocSOLVER's divide-and-conquer method
-(`rocsolver_Xgesdd`), destroying `A`. `jobu` and `jobvt` select all (`'A'`), the first
-`min(m, n)` (`'S'`) or no (`'N'`, returned as `C_NULL`) singular vectors; `Vt` holds the
-adjoint of the right singular vectors, as for [`gesvd!`](@ref). Unlike `gesvd!`, it cannot
-overwrite `A` with them.
+Singular value decomposition of `A` by `rocsolver_Xgesdd` (ROCm 6.4.2 or newer), destroying
+`A`. `jobu` and `jobvt` select all (`'A'`), the first `min(m, n)` (`'S'`) or no (`'N'`,
+returned as `C_NULL`) singular vectors; `Vt` holds the adjoint of the right singular vectors,
+as for [`gesvd!`](@ref). Unlike `gesvd!`, it cannot overwrite `A` with them.
+
+Unlike LAPACK's `gesdd`, rocSOLVER applies the divide-and-conquer method to `A'A` (`AA'` if
+`m < n`). Singular values near or below `sqrt(eps(real(eltype(A))))` times the largest one are
+inaccurate and can be out of order, without an error. Use `gesvd!` when they matter.
 
 The second form writes to the arrays that are passed, and chooses the job from their
 shapes: `U` is `m×min(m, n)` (`'S'`), `m×m` (`'A'`) or empty (`'N'`), and `Vt` is
