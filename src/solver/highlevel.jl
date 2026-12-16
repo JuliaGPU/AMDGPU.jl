@@ -1213,7 +1213,10 @@ Like [`syevd!`](@ref), but with rocSOLVER's Jacobi method (`rocsolver_Xsyevj`). 
 iteration stops when the Frobenius norm of the off-diagonal part is below `abstol`
 (`abstol ≤ 0`: machine precision) or after `max_sweeps` sweeps; `residual` and `n_sweeps`
 report where it stopped. With `sort = false`, the eigenvalues are not sorted.
-
+iteration stops when the Frobenius norm of the off-diagonal part is below `abstol` times the
+norm of `A` (`abstol ≤ 0`: machine precision) or after `max_sweeps` sweeps; `residual` (the
+norm of the off-diagonal part, not divided by that of `A`) and `n_sweeps` report where it
+stopped. With `sort = false`, the eigenvalues are not sorted.
 Throws a `LAPACKException` when `max_sweeps` was exhausted (`info = 1`); `check = false`
 skips reading the status (no synchronization, failures unreported) and, in the first form,
 returns `residual`, `n_sweeps` and `info` as one-element device arrays, see
