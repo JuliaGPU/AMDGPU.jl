@@ -329,6 +329,26 @@ end
         @test_throws ArgumentError unsafe_wrap(Array, AMDGPU.zeros(Float32, 3))
     end
 
+    @testset "Wrapping doesn't pin the task to its thread" begin
+        # whether the task is sticky: at first, once it wrapped memory, once it freed it
+        function wrap_and_free(a)
+            sticky = [current_task().sticky]
+            xd = unsafe_wrap(ROCArray, a)
+            push!(sticky, current_task().sticky)
+            xd .+= 1f0
+            AMDGPU.unsafe_free!(xd)
+            push!(sticky, current_task().sticky)
+            return sticky
+        end
+        a = zeros(Float32, 16)
+        @test fetch(Threads.@spawn wrap_and_free(a)) == [false, false, false]
+        @test !AMDGPU.Mem.is_registered(Ptr{Cvoid}(pointer(a)))
+        @test all(==(1f0), a)
+        # a task that is sticky stays so
+        @test fetch(@async wrap_and_free(a)) == [true, true, true]
+        @test all(==(2f0), a)
+    end
+
     @testset "Re-wrapping after freeing" begin
         # an explicit free waits for the release, so that the memory can be wrapped again
         x = zeros(Float32, 1 << 20)

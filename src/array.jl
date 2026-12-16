@@ -455,11 +455,17 @@ function release_after_use(release, owner)
     released = Threads.Atomic{Bool}(false)
     release_once() = Threads.atomic_xchg!(released, true) || release()
     done = Threads.Atomic{Bool}(false)
+    # Julia binds the task that runs the callback to the current thread, and makes the
+    # current task sticky to keep both together (JuliaLang/julia#41324). the release
+    # doesn't rely on that, and wrapping memory shouldn't pin the caller to its thread.
+    task = current_task()
+    sticky = task.sticky
     cond = Base.AsyncCondition() do cond
         close(cond)
         GC.@preserve owner release_once()
         done[] = true
     end
+    task.sticky = sticky
     return managed -> release_when_done(managed, release_once, cond, done)
 end
 
