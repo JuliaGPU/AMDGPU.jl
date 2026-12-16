@@ -464,7 +464,7 @@ function release_after_use(release, owner)
 end
 
 function release_when_done(managed::Managed, release, cond::Base.AsyncCondition,
-                           done::Threads.Atomic{Bool})
+                           done::Threads.Atomic{Bool}; wait::Bool = !GC.in_finalizer())
     # if the stream has been handed to another task since it last used the memory, that
     # work has finished, and the stream may now be used (or captured) by the other task
     if !managed.dirty || recycled(managed)
@@ -480,15 +480,11 @@ function release_when_done(managed::Managed, release, cond::Base.AsyncCondition,
             stream = HIP.isvalid(used) ? used : AMDGPU.default_stream()
             if HIP.is_capturing(stream)
                 # a host function launched on a capturing stream would become part of the
-                # graph, so retry after the capture. finalizers can't switch tasks, but
-                # they can schedule them. note that this can't be checked atomically, so a
-                # capture started concurrently by another thread may still record it.
-                @async begin
-                    while AMDGPU.context!(() -> HIP.is_capturing(stream), stream.ctx)
-                        sleep(0.01)
-                    end
-                    release_when_done(managed, release, cond, done)
-                end
+                # graph, so retry once no stream is capturing. note that this can't be
+                # checked atomically from a finalizer, so a capture started concurrently by
+                # another thread may still record it. the retry doesn't wait for the
+                # device: it runs while draining, which holds `HIP.capture_lock`.
+                retire!(() -> release_when_done(managed, release, cond, done; wait=false))
             elseif !GC.in_finalizer() && HIP.query(stream) == HIP.hipSuccess
                 # freed explicitly after the device is done with the memory: release it now
                 release()
@@ -500,7 +496,7 @@ function release_when_done(managed::Managed, release, cond::Base.AsyncCondition,
                 end
                 # when freed explicitly, wait for the release, so that the memory can be
                 # wrapped again right away
-                GC.in_finalizer() || wait_for_release(done, stream)
+                wait && wait_for_release(done, stream)
             end
         end
     catch ex

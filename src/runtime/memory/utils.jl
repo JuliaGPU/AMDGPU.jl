@@ -10,9 +10,11 @@ function alloc_or_retry!(f, isfailed; stream::HIP.HIPStream)
             HIP.device_synchronize()
         elseif phase == 3
             GC.gc(false)
+            AMDGPU.drain_retired()
             HIP.device_synchronize()
         elseif phase == 4
             GC.gc(true)
+            AMDGPU.drain_retired()
             HIP.device_synchronize()
         elseif phase == 5
             HIP.trim(HIP.memory_pool(stream.device))
