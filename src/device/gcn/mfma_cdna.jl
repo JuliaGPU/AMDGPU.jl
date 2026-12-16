@@ -1,25 +1,24 @@
 # MFMA (Matrix Fused Multiply-Add) intrinsics for CDNA (gfx908, gfx90a, gfx942, gfx950)
 # https://github.com/llvm/llvm-project/blob/main/llvm/test/CodeGen/AMDGPU/llvm.amdgcn.mfma.ll
-# Register layouts: AMD Matrix Instruction Calculator, `v_mfma_f32_16x16x16f16`.
+# Register layouts: AMD Matrix Instruction Calculator.
 
 export MFMA_CDNA
 
 """
 MFMA module for AMD CDNA GPUs (gfx908, gfx90a, gfx942, gfx950), which execute in wave64.
-It computes `D = A ⋅ B + C` on a 16×16×16 tile with FP16 `A` and `B` and an FP32
-accumulator; `C` and `D` can be stored in memory as `Float32` or `Float16`.
+A wavefront computes `D = A ⋅ B + C` with a 16×16 FP32 accumulator. The reduction
+dimension `K(T)` is 16 for `Float16` and `BFloat16` inputs and 4 for `Float32` inputs.
+The BF16 instruction requires gfx90a or later among these targets.
+`C` and `D` can be stored in memory as `Float32` or `Float16`.
 
 All 64 lanes of the wavefront must execute every load, store and `mma`. Each load and store
 must get the same tile base pointer, leading dimension and layout on every lane, and memory
 that is valid for the whole tile; `mma` only takes the lane's own fragments.
 
-Every lane holds 4 elements of `A`, 4 of `B` and 4 of the accumulator, without
-duplication. With zero-based lanes and coordinates, lane `l` holds row `l % 16` of `A` and
-column `l % 16` of `B` at `k = 4 * (l ÷ 16) .+ (0:3)`, and column `l % 16` of `C` and `D`
-at rows `4 * (l ÷ 16) .+ (0:3)`, following AMD's [Matrix Instruction
-Calculator](https://github.com/ROCm/amd_matrix_instruction_calculator/blob/94b1f16bf3a2c7089f0f3ec0b3eb303396a18776/matrix_calculator.py#L5401-L5530).
-
-Tile dimensions: M = N = K = 16.
+With zero-based lanes and coordinates, lane `l` holds row `l % 16` of `A` and column
+`l % 16` of `B` at `k = n * (l ÷ 16) .+ (0:n-1)`, where `n = K(T) ÷ 4`. It holds
+column `l % 16` of `C` and `D` at rows `4 * (l ÷ 16) .+ (0:3)`, following AMD's [Matrix
+Instruction Calculator](https://github.com/ROCm/amd_matrix_instruction_calculator/blob/94b1f16bf3a2c7089f0f3ec0b3eb303396a18776/matrix_calculator.py#L5401-L5530).
 """
 module MFMA_CDNA
 
@@ -30,9 +29,25 @@ export load_a, load_b, load_c, store_d, mma, fill_c
 import Core: LLVMPtr, VecElement
 import ..Device: @device_function
 import ..activelane
+import ...BFloat16s: BFloat16
 
-const M, N, K = 16, 16, 16
+const M, N = 16, 16
+const Input = Union{Float16, BFloat16, Float32}
 
+"""
+    K(T)
+
+Reduction dimension of one MFMA instruction for input type `T`.
+"""
+K(::Type{Float16}) = 16
+K(::Type{BFloat16}) = 16
+K(::Type{Float32}) = 4
+
+# LLVM takes BF16 operands as <4 x i16>, as in WMMA_RDNA3.
+_register_type(::Type{T}) where T = T
+_register_type(::Type{BFloat16}) = Int16
+
+const LLVMVec4I16 = NTuple{4, VecElement{Int16}}
 const LLVMVec4F16 = NTuple{4, VecElement{Float16}}
 const LLVMVec4F32 = NTuple{4, VecElement{Float32}}
 
@@ -41,19 +56,21 @@ const LLVMVec4F32 = NTuple{4, VecElement{Float32}}
 
 A fragment of a matrix for MFMA operations.
 - `M`, `N`: logical matrix dimensions this fragment represents a piece of
-- `T`: element type
+- `T`: register element type (`Int16` for the bits of a `BFloat16`)
 - `L`: number of elements stored per thread
 
-For wave64 on CDNA, every fragment holds 4 elements per thread:
-- A fragment (16xK) and B fragment (Kx16): 4 FP16 values (2 VGPRs)
+Each thread holds:
+- A fragment (16xK) and B fragment (Kx16): 4 FP16 or BF16 values, or 1 FP32 value
 - C/D fragment (16x16): 4 FP32 values (4 VGPRs or AGPRs)
 """
 struct Fragment{M, N, T, L}
     data::NTuple{L, VecElement{T}}
 end
 
-const FragmentA{T} = Fragment{M, K, T, 4}
-const FragmentB{T} = Fragment{K, N, T, 4}
+const FragmentA{T} = Fragment{M, 16, T, 4}
+const FragmentB{T} = Fragment{16, N, T, 4}
+const FragmentA_F32 = Fragment{M, 4, Float32, 1}
+const FragmentB_F32 = Fragment{4, N, Float32, 1}
 const FragmentC_F32 = Fragment{M, N, Float32, 4}
 
 """
@@ -80,10 +97,9 @@ Create and return fragment for `C` filled with given value `x`.
 fill_c(::Type{Float32}, x::Float32) = FragmentC_F32(ntuple(_ -> VecElement(x), Val(4)))
 
 # The 0-based (row, column) of element `e` (1-based) held by `lane` (0-based).
-@inline a_index(lane, e) = (lane & Int32(15), (lane >> 4) * Int32(4) + Int32(e - 1))
-@inline b_index(lane, e) = reverse(a_index(lane, e))
-# for this instruction, B and C/D share the logical coordinates
-@inline accumulator_index(lane, e) = b_index(lane, e)
+@inline a_index(lane, e, n) = (lane & Int32(15), (lane >> 4) * Int32(n) + Int32(e - 1))
+@inline b_index(lane, e, n) = reverse(a_index(lane, e, n))
+@inline accumulator_index(lane, e) = b_index(lane, e, 4)
 
 # in bytes, widened first: a large stride overflows Int32
 @inline _offset(::Type{ColMajor}, row, col, stride, ::Type{T}) where T =
@@ -97,41 +113,47 @@ fill_c(::Type{Float32}, x::Float32) = FragmentC_F32(ntuple(_ -> VecElement(x), V
 @inline _lane() = unsafe_trunc(Int32, activelane())
 
 """
-    load_a(ptr::LLVMPtr{Float16}, stride::Int32, layout)
+    load_a(ptr::LLVMPtr{T}, stride::Int32, layout) where T
 
 Load matrix `A` (M×K) from memory and return the resulting fragment.
+`T` can be `Float16`, `BFloat16` (except on gfx908) or `Float32`.
 `stride` is the leading dimension in number of elements.
 
 - `ColMajor`: column-major storage, `ptr[col * stride + row]`
 - `RowMajor`: row-major storage, `ptr[row * stride + col]`
 """
-load_a(ptr::LLVMPtr{Float16}, stride::Int32, layout::Type{L}) where L =
+load_a(ptr::LLVMPtr{T}, stride::Int32, layout::Type{L}) where {T <: Input, L} =
     _load_a(ptr, stride, layout, _lane())
-function _load_a(ptr, stride, layout, lane)
-    data = ntuple(Val(4)) do e
-        row, col = a_index(lane, e)
-        VecElement(unsafe_load(ptr + _offset(layout, row, col, stride, Float16)))
+function _load_a(ptr::LLVMPtr{T}, stride, layout, lane) where T
+    n = K(T) ÷ 4
+    data = ntuple(Val(n)) do e
+        row, col = a_index(lane, e, n)
+        val = unsafe_load(ptr + _offset(layout, row, col, stride, T))
+        VecElement(reinterpret(_register_type(T), val))
     end
-    return FragmentA{Float16}(data)
+    return Fragment{M, K(T), _register_type(T), n}(data)
 end
 
 """
-    load_b(ptr::LLVMPtr{Float16}, stride::Int32, layout)
+    load_b(ptr::LLVMPtr{T}, stride::Int32, layout) where T
 
 Load matrix `B` (K×N) from memory and return the resulting fragment.
+`T` can be `Float16`, `BFloat16` (except on gfx908) or `Float32`.
 `stride` is the leading dimension in number of elements.
 
 - `ColMajor`: column-major storage, `ptr[col * stride + row]`
 - `RowMajor`: row-major storage, `ptr[row * stride + col]`
 """
-load_b(ptr::LLVMPtr{Float16}, stride::Int32, layout::Type{L}) where L =
+load_b(ptr::LLVMPtr{T}, stride::Int32, layout::Type{L}) where {T <: Input, L} =
     _load_b(ptr, stride, layout, _lane())
-function _load_b(ptr, stride, layout, lane)
-    data = ntuple(Val(4)) do e
-        row, col = b_index(lane, e)
-        VecElement(unsafe_load(ptr + _offset(layout, row, col, stride, Float16)))
+function _load_b(ptr::LLVMPtr{T}, stride, layout, lane) where T
+    n = K(T) ÷ 4
+    data = ntuple(Val(n)) do e
+        row, col = b_index(lane, e, n)
+        val = unsafe_load(ptr + _offset(layout, row, col, stride, T))
+        VecElement(reinterpret(_register_type(T), val))
     end
-    return FragmentB{Float16}(data)
+    return Fragment{K(T), N, _register_type(T), n}(data)
 end
 
 """
@@ -173,17 +195,28 @@ end
 
 # The three trailing immediates (cbsz, abid, blgp) control broadcasting between blocks
 # and lanes. Zero is the plain product that the layouts above describe.
-@device_function _f32_16x16x16_f16(a::LLVMVec4F16, b::LLVMVec4F16, c::LLVMVec4F32) = ccall(
-    "llvm.amdgcn.mfma.f32.16x16x16f16", llvmcall, LLVMVec4F32,
-    (LLVMVec4F16, LLVMVec4F16, LLVMVec4F32, Int32, Int32, Int32), a, b, c, 0, 0, 0)
+for (fname, intrinsic, arg_T) in (
+    (:_f32_16x16x16_f16, "llvm.amdgcn.mfma.f32.16x16x16f16", LLVMVec4F16),
+    (:_f32_16x16x16_bf16, "llvm.amdgcn.mfma.f32.16x16x16bf16.1k", LLVMVec4I16),
+    (:_f32_16x16x4_f32, "llvm.amdgcn.mfma.f32.16x16x4f32", Float32),
+)
+    @eval @device_function $fname(a::$arg_T, b::$arg_T, c::LLVMVec4F32) = ccall(
+        $intrinsic, llvmcall, LLVMVec4F32,
+        ($arg_T, $arg_T, LLVMVec4F32, Int32, Int32, Int32), a, b, c, 0, 0, 0)
+end
 
 """
-    mma(a::FragmentA{Float16}, b::FragmentB{Float16}, c::FragmentC_F32)
+    mma(a, b, c::FragmentC_F32)
 
-Perform matrix multiply-accumulate operation `D = A ⋅ B + C` with loaded fragments.
-All 64 lanes of the wavefront must execute it.
+Perform `D = A ⋅ B + C` with matching fragments from `load_a` and `load_b`.
+All 64 lanes of the wavefront must execute it. For BF16 inputs the caller must
+target gfx90a, gfx942 or gfx950.
 """
 mma(a::FragmentA{Float16}, b::FragmentB{Float16}, c::FragmentC_F32) =
     FragmentC_F32(_f32_16x16x16_f16(a.data, b.data, c.data))
+mma(a::FragmentA{Int16}, b::FragmentB{Int16}, c::FragmentC_F32) =
+    FragmentC_F32(_f32_16x16x16_bf16(a.data, b.data, c.data))
+mma(a::FragmentA_F32, b::FragmentB_F32, c::FragmentC_F32) =
+    FragmentC_F32(_f32_16x16x4_f32(a.data[1].value, b.data[1].value, c.data))
 
 end # module MFMA_CDNA

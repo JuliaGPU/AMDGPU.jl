@@ -1,6 +1,6 @@
 using Test
 using AMDGPU
-using AMDGPU: ROCArray, @roc
+using AMDGPU: BFloat16, ROCArray, @roc
 using AMDGPU.Device: MFMA_CDNA, workgroupIdx
 
 AMDGPU.allowscalar(false)
@@ -9,15 +9,20 @@ AMDGPU.allowscalar(false)
     # the (lane, element) holding each coordinate, the inverse direction of the lane maps in
     # AMD's Matrix Instruction Calculator:
     # https://github.com/ROCm/amd_matrix_instruction_calculator/blob/94b1f16bf3a2c7089f0f3ec0b3eb303396a18776/matrix_calculator.py#L5401-L5530
-    calc_a(i, k) = (i + 16 * (k ÷ 4), k % 4 + 1)    # A[i, k]
-    calc_b(k, j) = (j + 16 * (k ÷ 4), k % 4 + 1)    # B[k, j]
+    calc_a(i, k, n) = (i + 16 * (k ÷ n), k % n + 1)    # A[i, k]
+    calc_b(k, j, n) = (j + 16 * (k ÷ n), k % n + 1)    # B[k, j]
     calc_d(i, j) = (j + 16 * (i ÷ 4), i % 4 + 1)    # C[i, j] and D[i, j]
 
     @testset "lane maps" begin
+        for n in (1, 4), x in 0:15, k in 0:4n-1
+            lane, e = calc_a(x, k, n)
+            @test MFMA_CDNA.a_index(Int32(lane), e, n) == (x, k)
+            lane, e = calc_b(k, x, n)
+            @test MFMA_CDNA.b_index(Int32(lane), e, n) == (k, x)
+        end
         for x in 0:15, y in 0:15
-            @test MFMA_CDNA.a_index(Int32(calc_a(x, y)[1]), calc_a(x, y)[2]) == (x, y)
-            @test MFMA_CDNA.b_index(Int32(calc_b(x, y)[1]), calc_b(x, y)[2]) == (x, y)
-            @test MFMA_CDNA.accumulator_index(Int32(calc_d(x, y)[1]), calc_d(x, y)[2]) == (x, y)
+            lane, e = calc_d(x, y)
+            @test MFMA_CDNA.accumulator_index(Int32(lane), e) == (x, y)
         end
     end
 
@@ -27,25 +32,34 @@ AMDGPU.allowscalar(false)
     memindex(::Type{MFMA_CDNA.ColMajor}, row, col) = col * ld + row + 1
     memindex(::Type{MFMA_CDNA.RowMajor}, row, col) = row * ld + col + 1
     hostptr(x) = reinterpret(Core.LLVMPtr{eltype(x), 0}, pointer(x))
-    function load_all(load, buf, layout, calc)
+    function load_all(load, buf, layout, calc, m, n, T)
         frags = GC.@preserve buf [load(hostptr(buf), ld, layout, Int32(lane)) for lane in 0:63]
-        got = [Float32(frags[lane + 1].data[e].value) for e in 1:4, lane in 0:63]
-        expected = fill(NaN32, 4, 64)
-        for row in 0:15, col in 0:15
+        count = m * n ÷ 64
+        @test first(frags) isa MFMA_CDNA.Fragment{m, n, T, count}
+        got = [frags[lane + 1].data[e].value for e in 1:count, lane in 0:63]
+        expected = similar(got)
+        for row in 0:m-1, col in 0:n-1
             lane, e = calc(row, col)
-            expected[e, lane + 1] = buf[memindex(layout, row, col)]
+            val = buf[memindex(layout, row, col)]
+            expected[e, lane + 1] = T == Int16 ? reinterpret(Int16, val) : T(val)
         end
         return got, expected
     end
 
     @testset "$layout" for layout in (MFMA_CDNA.ColMajor, MFMA_CDNA.RowMajor)
-        buf = Float16.(1:16ld)
-        @test ==(load_all(MFMA_CDNA._load_a, buf, layout, calc_a)...)
-        @test ==(load_all(MFMA_CDNA._load_b, buf, layout, calc_b)...)
+        @testset "$T" for (T, bits, k) in ((Float16, Float16, 16), (BFloat16, Int16, 16),
+                                          (Float32, Float32, 4))
+            @test MFMA_CDNA.K(T) == k
+            buf = T.((1:16ld) .- 151)
+            @test ==(load_all(MFMA_CDNA._load_a, buf, layout,
+                              (i, j) -> calc_a(i, j, k ÷ 4), 16, k, bits)...)
+            @test ==(load_all(MFMA_CDNA._load_b, buf, layout,
+                              (i, j) -> calc_b(i, j, k ÷ 4), k, 16, bits)...)
+        end
 
         @testset "$R" for R in (Float16, Float32)
             buf = R.(1:16ld)
-            @test ==(load_all(MFMA_CDNA._load_c, buf, layout, calc_d)...)
+            @test ==(load_all(MFMA_CDNA._load_c, buf, layout, calc_d, 16, 16, Float32)...)
 
             # each lane stores a fragment encoding (lane, e) into a NaN-filled buffer
             buf = fill(R(NaN), 16ld)
@@ -84,8 +98,8 @@ else
         ptr + (r * C + c) * Int32(sizeof(T)), C
 
     # D = A * B + C, one wavefront per 16×16 tile of D
-    function mfma_kernel!(D::AbstractArray{R}, A, B, C,
-                          M::Int32, N::Int32, K::Int32, layout) where R
+    function mfma_kernel!(D::AbstractArray{R}, A::AbstractArray{T}, B, C,
+                          M::Int32, N::Int32, K::Int32, layout) where {T, R}
         tile_row = (workgroupIdx().x - Int32(1)) * Int32(MFMA_CDNA.M)
         tile_col = (workgroupIdx().y - Int32(1)) * Int32(MFMA_CDNA.N)
 
@@ -93,12 +107,12 @@ else
         c_frag = MFMA_CDNA.load_c(c_ptr, c_stride, layout)
         k = Int32(0)
         while k < K
-            a_ptr, a_stride = _tile(pointer(A), layout, tile_row, k, M, K, Float16)
-            b_ptr, b_stride = _tile(pointer(B), layout, k, tile_col, K, N, Float16)
+            a_ptr, a_stride = _tile(pointer(A), layout, tile_row, k, M, K, T)
+            b_ptr, b_stride = _tile(pointer(B), layout, k, tile_col, K, N, T)
             a_frag = MFMA_CDNA.load_a(a_ptr, a_stride, layout)
             b_frag = MFMA_CDNA.load_b(b_ptr, b_stride, layout)
             c_frag = MFMA_CDNA.mma(a_frag, b_frag, c_frag)
-            k += Int32(MFMA_CDNA.K)
+            k += Int32(MFMA_CDNA.K(T))
         end
 
         d_ptr, d_stride = _tile(pointer(D), layout, tile_row, tile_col, M, N, R)
@@ -112,14 +126,22 @@ else
 
     @info "Running MFMA_CDNA device tests on $_arch_str"
     @testset "MFMA_CDNA" begin
-        @testset "$layout $M×$N×$K -> $R" for (M, N, K) in (
-            (16, 16, 16), (32, 48, 80),
-        ), layout in (MFMA_CDNA.ColMajor, MFMA_CDNA.RowMajor), R in (Float32, Float16)
+        inputs = _arch_str == "gfx908" ? (Float16, Float32) : (Float16, BFloat16, Float32)
+        @testset "$layout $M×$N×$K $T -> $R" for T in inputs,
+            (M, N, K) in ((16, 16, MFMA_CDNA.K(T)), (32, 48, 80)),
+            layout in (MFMA_CDNA.ColMajor, MFMA_CDNA.RowMajor), R in (Float32, Float16)
             # small integers keep the products, sums and Float16 results exact, and a
             # nonzero C exposes a wrong accumulator mapping
-            a = Float16.(rand(-2:2, M, K))
-            b = Float16.(rand(-2:2, K, N))
+            a = T.(rand(-2:2, M, K))
+            b = T.(rand(-2:2, K, N))
             c = R.(rand(-8:8, M, N))
+            if T == Float32 && R == Float32
+                # A nonzero low bit that narrowing either operand to FP16 would lose.
+                a[1:2, :] .= 0
+                a[1, 1], a[2, 2] = 1 + 2f0^-12, 1
+                b[:, 1:2] .= 0
+                b[1, 1], b[2, 2] = 1, 1 + 2f0^-12
+            end
             A, B, C = ROCArray.(_store.(layout, (a, b, c)))
             D = ROCArray(_store(layout, fill(R(NaN), M, N)))
 

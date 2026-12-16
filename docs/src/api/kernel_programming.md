@@ -288,23 +288,33 @@ tiles_m, tiles_n = M ÷ WMMA_RDNA4.M, N ÷ WMMA_RDNA4.N
 
 ## Matrix Fused Multiply-Add (MFMA)
 
-On CDNA (gfx908, gfx90a, gfx942 and gfx950), a wavefront of 64 lanes can compute
-`D = A * B + C` on a 16×16×16 tile using `AMDGPU.Device.MFMA_CDNA`.
-The inputs `A` and `B` are `Float16`. Accumulation uses `Float32`, and the memory
-buffers for `C` and `D` can hold either `Float32` or `Float16`.
+On CDNA, a wavefront of 64 lanes computes `D = A * B + C` with
+`AMDGPU.Device.MFMA_CDNA`. The inputs have dimensions 16×K and K×16.
+Use `MFMA_CDNA.K(T)` for the step along the reduction dimension for input type `T`.
+
+| Input type | K | Elements of each input per lane | Targets |
+|:-----------|--:|--------------------------------:|:--------|
+| `Float16` | 16 | 4 | gfx908, gfx90a, gfx942, gfx950 |
+| `BFloat16` | 16 | 4 | gfx90a, gfx942, gfx950 |
+| `Float32` | 4 | 1 | gfx908, gfx90a, gfx942, gfx950 |
+
+Accumulation uses `Float32`, and the 16×16 memory buffers for `C` and `D` can hold
+either `Float32` or `Float16`. The caller must select an instruction supported by
+the target. In particular, the BF16 variant uses the 1K instruction unavailable on gfx908.
 
 All 64 lanes must execute every load, store and `mma`. For each load or store, every
 lane passes the same tile base pointer, leading dimension (in elements) and layout
 (`MFMA_CDNA.ColMajor` or `MFMA_CDNA.RowMajor`). The whole tile must be accessible.
 Each lane passes its own fragments to `mma`.
 
-Each lane holds 4 elements of every fragment. With zero-based lanes and coordinates,
-lane `l` holds row `l % 16` of `A` and column `l % 16` of `B` for
-`k = 4 * (l ÷ 16) .+ (0:3)`, and column `l % 16` of `C` and `D` for rows
-`4 * (l ÷ 16) .+ (0:3)`. This is the layout of `v_mfma_f32_16x16x16f16` in AMD's
+With zero-based lanes and coordinates, lane `l` holds row `l % 16` of `A` and column
+`l % 16` of `B` for `k = n * (l ÷ 16) .+ (0:n-1)`, where `n = K ÷ 4`. For all three
+instructions it holds column `l % 16` of `C` and `D` at rows `4 * (l ÷ 16) .+ (0:3)`.
+See the register layouts in AMD's
 [Matrix Instruction Calculator](https://github.com/ROCm/amd_matrix_instruction_calculator/blob/94b1f16bf3a2c7089f0f3ec0b3eb303396a18776/matrix_calculator.py#L5401-L5530).
 
 ```@docs
+AMDGPU.Device.MFMA_CDNA.K
 AMDGPU.Device.MFMA_CDNA.Fragment
 AMDGPU.Device.MFMA_CDNA.fill_c
 AMDGPU.Device.MFMA_CDNA.load_a
