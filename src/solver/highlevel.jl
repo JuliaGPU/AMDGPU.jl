@@ -655,13 +655,15 @@ reading the status (no synchronization, failures unreported), see [`check_info`]
 gesvd!
 
 # The job of a Hermitian eigendecomposition from the shapes of the outputs: the eigenvectors
-# are computed when `V` is not empty, which then is `n×n`.
-function eigh_job(A, W, V)
+# are computed when `V` is not empty, which then is `n×n`, or has at least `nvec` columns
+# when only `nvec` eigenvectors are computed.
+function eigh_job(A, W, V; nvec::Integer = size(A, 2))
     chkstride1(A, W, V)
     n = checksquare(A)
     length(W) == n || throw(DimensionMismatch("length mismatch between A and W"))
     isempty(V) && return rocblas_evect_none
-    size(V) == (n, n) || throw(DimensionMismatch("size mismatch between A and V"))
+    size(V, 1) == n && nvec ≤ size(V, 2) ≤ n ||
+        throw(DimensionMismatch("size mismatch between A and V"))
     return rocblas_evect_original
 end
 
@@ -1160,13 +1162,15 @@ for (ev, evj, evx, fev, fevj, fevx, elty, relty) in (
         function $evx(A::StridedROCMatrix{$elty},
                       W::StridedROCVector{$relty} = similar(A, $relty, checksquare(A)),
                       Z::StridedROCMatrix{$elty} = similar(A, $elty, size(A));
-                      uplo::Char = 'U', irange = nothing, vl = nothing, vu = nothing,
+                      uplo::Char = 'U', irange::Union{Nothing, AbstractUnitRange{<:Integer}} = nothing,
+                      vl = nothing, vu = nothing,
                       abstol::Real = -1, check::Bool = check_info_scope[])
             chkuplo(uplo)
-            jobz = eigh_job(A, W, Z)
-            Z === A && throw(ArgumentError("Z cannot be A itself"))
-            n = size(A, 1)
+            n = checksquare(A)
             erange, vl′, vu′, il, iu = evx_range(n, irange, vl, vu)
+            # rocSOLVER can use all `n` columns of `Z`, except for an index range
+            jobz = eigh_job(A, W, Z; nvec = irange === nothing ? n : length(irange))
+            Z === A && throw(ArgumentError("Z cannot be A itself"))
             n == 0 && return W, Z, 0
             lda = max(1, stride(A, 2))
             Z′ = jobz == rocblas_evect_none ? C_NULL : Z
