@@ -107,7 +107,18 @@ init_code = quote
     end
 end
 
-runtests(AMDGPU, args; testsuite, init_code)
+# Processes copying between host and device through SDMA can hang when they share a GPU
+# with many others (ROCm/TheRock#9259; on an RX 9070 XT once more than 8 SDMA queues are
+# in use). With more workers than CI's 4, have ROCm copy with kernels instead.
+env = Pair{String, String}[]
+jobs = @something args.jobs tryparse(Int, get(ENV, "PTR_NUM_JOBS", "")) ParallelTestRunner.default_njobs()
+jobs = min(jobs, length(testsuite))
+if jobs > 4 && !haskey(ENV, "HSA_ENABLE_SDMA")
+    @info "Disabling SDMA in the $jobs test workers (set HSA_ENABLE_SDMA to override)"
+    push!(env, "HSA_ENABLE_SDMA" => "0")
+end
+
+runtests(AMDGPU, args; testsuite, init_code, env)
 
 # Hostcall tests must run on main thread (not in parallel workers). To be addressed by https://github.com/JuliaTesting/ParallelTestRunner.jl/issues/77
 if any(name -> startswith(name, "core"), keys(testsuite))
