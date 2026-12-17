@@ -167,8 +167,9 @@ Below is a matrix multiplication kernel using WMMA with column-major inputs.
 Pass `WMMA_RDNA3.RowMajor` instead to load from row-major (C-style) buffers.
 
 !!! note "Hardware Requirements"
-    WMMA instructions require RDNA 3 (gfx11) or newer GPUs. This code will only execute
-    successfully on compatible hardware with appropriate ROCm/LLVM support.
+    `WMMA_RDNA3` only works on RDNA 3 (gfx11) GPUs; on RDNA 4 (gfx12), compiling it fails
+    with an LLVM instruction selection error. On RDNA 4, use `WMMA_RDNA4` instead, which
+    has the same API: replace `WMMA_RDNA3` with `WMMA_RDNA4` in the code below.
 
 ```@example
 using AMDGPU
