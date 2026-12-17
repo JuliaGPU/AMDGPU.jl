@@ -47,11 +47,14 @@ struct Philox2x32{R} <: RandomNumbers.AbstractRNG{UInt64}
         if rng.key == 0
             # initialize the key. this happens when first accessing
             # the (0-initialized) shared memory key from each block.
-            @static if VERSION >= v"1.11-"
-                Random.seed!(rng, nothing)
-            else
-                rng.key = Random.make_seed()
-            end
+            # the host draws a seed for every launch, because the device's cycle counter
+            # alone is a poor source: on gfx12 it often reads only a few thousand
+            # cycles, so launches regularly got the same seed. the cycle counter is
+            # still mixed in, so that the key can vary across replays of a HIP graph,
+            # which reuse the seed captured with the kernel arguments.
+            seed = kernel_state().random_seed
+            key = seed ⊻ Base.unsafe_trunc(UInt32, readcyclecounter())
+            rng.key = ifelse(key == 0, seed, key)
         end
         return rng
     end

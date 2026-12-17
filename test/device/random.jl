@@ -18,7 +18,7 @@ function apply_seed(seed)
         Random.seed!(seed)
     elseif seed === nothing
         # should result in different numbers across launches,
-        # as determined by the seed set during module loading.
+        # as determined by the seed the host passes at every launch.
     end
 end
 
@@ -47,6 +47,25 @@ wavefrontsize64 = AMDGPU.HIP.wavefrontsize(AMDGPU.device()) == 32 ? [false, true
         else
             @test Array(a) == Array(b)
         end
+    end
+
+    # unseeded launches should not repeat each other's numbers
+    seed === nothing && T in (UInt32, UInt64) && @testset "across many launches" begin
+        function kernel(A::AbstractArray{T}, i) where {T}
+            if workitemIdx().x == 1
+                A[i] = rand(T)
+            end
+            return nothing
+        end
+
+        nlaunches = 100
+        a = AMDGPU.zeros(T, nlaunches)
+        for i in 1:nlaunches
+            @roc groupsize=n wavefrontsize64=wavefrontsize64 kernel(a, i)
+            AMDGPU.synchronize()
+        end
+
+        @test allunique(Array(a))
     end
 
     # multiple calls to rand should get different numbers

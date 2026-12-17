@@ -18,6 +18,7 @@ import Atomix: @atomic, @atomicswap, @atomicreplace
 import Core: LLVMPtr
 import LinearAlgebra
 import PrettyTables
+import Random
 
 
 # Julia has several notions of `sizeof`
@@ -91,6 +92,8 @@ struct KernelState
     free_hc::Ptr{Cvoid}
     output_context::Ptr{Cvoid}
     printf_output_context::Ptr{Cvoid}
+    # seeds the device-side default RNG, so that each launch gets different numbers
+    random_seed::UInt32
 end
 
 # Device sources must load _before_ the compiler infrastructure,
