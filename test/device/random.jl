@@ -39,8 +39,8 @@ wavefrontsize64 = AMDGPU.HIP.wavefrontsize(AMDGPU.device()) == 32 ? [false, true
         a = AMDGPU.zeros(T, n)
         b = AMDGPU.zeros(T, n)
 
-        @roc groupsize=n kernel(a, seed)
-        @roc groupsize=n kernel(b, seed)
+        @roc groupsize=n wavefrontsize64=wavefrontsize64 kernel(a, seed)
+        @roc groupsize=n wavefrontsize64=wavefrontsize64 kernel(b, seed)
 
         if seed === nothing || seed === missing
             @test Array(a) != Array(b)
@@ -62,7 +62,7 @@ wavefrontsize64 = AMDGPU.HIP.wavefrontsize(AMDGPU.device()) == 32 ? [false, true
         a = AMDGPU.zeros(T, n)
         b = AMDGPU.zeros(T, n)
 
-        @roc groupsize=n kernel(a, b, seed)
+        @roc groupsize=n wavefrontsize64=wavefrontsize64 kernel(a, b, seed)
 
         @test Array(a) != Array(b)
     end
@@ -82,7 +82,7 @@ wavefrontsize64 = AMDGPU.HIP.wavefrontsize(AMDGPU.device()) == 32 ? [false, true
         gx, gy, gz = tx*bx, ty*by, tz*bz
         a = AMDGPU.zeros(T, 3)
 
-        @roc groupsize=(tx, ty, tz) gridsize=(gx, gy, gz) kernel(a, seed)
+        @roc groupsize=(tx, ty, tz) gridsize=(gx, gy, gz) wavefrontsize64=wavefrontsize64 kernel(a, seed)
 
         # NOTE: we don't just generate two numbers and compare them, instead generating a
         #       couple more and checking they're not all the same, in order to avoid
@@ -104,8 +104,8 @@ end
     a = AMDGPU.zeros(T, n)
     b = AMDGPU.zeros(T, n)
 
-    @roc groupsize=n kernel(a, seed)
-    @roc groupsize=n kernel(b, seed)
+    @roc groupsize=n wavefrontsize64=wavefrontsize64 kernel(a, seed)
+    @roc groupsize=n wavefrontsize64=wavefrontsize64 kernel(b, seed)
 
     if seed === nothing || seed === missing
         @test Array(a) != Array(b)
@@ -127,8 +127,8 @@ end
     a = AMDGPU.zeros(T, n)
     b = AMDGPU.zeros(T, n)
 
-    @roc groupsize=n kernel(a, seed)
-    @roc groupsize=n kernel(b, seed)
+    @roc groupsize=n wavefrontsize64=wavefrontsize64 kernel(a, seed)
+    @roc groupsize=n wavefrontsize64=wavefrontsize64 kernel(b, seed)
 
     if seed === nothing || seed === missing
         @test Array(a) != Array(b)
