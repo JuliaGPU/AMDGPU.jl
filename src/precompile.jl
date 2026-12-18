@@ -38,8 +38,10 @@ if :AMDGPU in LLVM.backends() && AMDGPU_LLVM_Backend_jll.is_available()
             source = GPUCompiler.methodinstance(typeof(_precompile_kernel), tt)
             job = GPUCompiler.CompilerJob(source, config)
 
-            # `AMDGPULink` deadlocks in a precompilation worker on Windows (#1083)
-            linkable = !Sys.iswindows()
+            # Before build 23.1.6+2, linking hung the exit of the precompilation worker on
+            # Windows (#1083). Compat bounds cannot exclude a build, so check it here.
+            linkable = !Sys.iswindows() ||
+                pkgversion(AMDGPU_LLVM_Backend_jll) >= v"23.1.6+2"
 
             # On Julia < 1.12, GPU compilation during precompilation leaks foreign
             # MIs into native compilation, causing LLVM errors. Guard like CUDA.jl.
