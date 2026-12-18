@@ -319,10 +319,11 @@ has_rocm_gpu() = functional(:hip) && length(devices()) > 0
 function print_build_diagnostics()
     println("Diagnostics:")
     println("-- permissions")
-    run(`ls -lah /dev/kfd`)
-    run(`ls -lah /dev/dri`)
-    for file in readdir("/dev/dri")
-        run(`ls -lah $(joinpath("/dev/dri", file))`)
+    # /dev/kfd and /dev/dri/renderD* on native Linux, /dev/dxg on WSL2
+    for path in ("/dev/kfd", "/dev/dxg", "/dev/dri")
+        ispath(path) || continue
+        run(`ls -lah $path`)
+        isdir(path) && foreach(file -> run(`ls -lah $(joinpath(path, file))`), readdir(path))
     end
     run(`id`)
 end

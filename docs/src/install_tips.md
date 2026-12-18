@@ -30,6 +30,10 @@ Markdown.parse(join(links, "\n"))
 
 Other driver versions may work, but AMD does not support the combination.
 
+### WSL2
+
+AMDGPU.jl also works in a Linux distribution under WSL2, where ROCm reaches the GPU through the Windows driver (`/dev/dxg`) instead of the `amdgpu` kernel driver. Install a recent AMD Software: Adrenalin Edition driver on Windows (AMD lists the supported GPUs and drivers in its [WSL support matrices](https://rocm.docs.amd.com/projects/radeon-ryzen/en/latest/docs/compatibility/compatibilityrad/wsl/wsl_compatibility.html)); nothing has to be installed inside the distribution, as the downloaded ROCm libraries include the WSL2 support. Profiling and debugging tools (rocprof, rocgdb) are not available under WSL2.
+
 ### Selecting the provider before installing
 
 Pkg reads the `local` preference when it installs the artifacts, so in CI or a fresh depot set it before `Pkg.instantiate()` to avoid downloading a bundle that will not be used. `AMDGPU.set_rocm_version!` needs AMDGPU.jl to be installed, so write the preference by hand instead, under `[ROCm_Runtime]` in the project's `LocalPreferences.toml` (see [Preferences](@ref)):
