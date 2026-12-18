@@ -6,6 +6,11 @@ using AMDGPU: Device, ROCArray, @roc, UnsafeAtomics
 using AMDGPU.Device: sync_workgroup, workitemIdx, workgroupIdx, workgroupDim
 using KernelAbstractions: @atomic
 
+# Only the default toolchain supports generating code with Julia's LLVM.
+has_inprocess_backend() = :AMDGPU in LLVM.backends() &&
+    (!isdefined(GPUCompiler, :toolchain_library) ||
+     GPUCompiler.toolchain_library() === LLVM.Library(:julia))
+
 # compile for a GPU other than the local one
 function compile_offline(f, tt, format; dev_isa="gfx90a", backend=:external,
                          unsafe_fp_atomics=true, atomic_memory_assumptions=true,
@@ -18,17 +23,8 @@ function compile_offline(f, tt, format; dev_isa="gfx90a", backend=:external,
     config = GPUCompiler.CompilerConfig(target, params; kernel=true, always_inline=true,
                                         validate)
     job = GPUCompiler.CompilerJob(GPUCompiler.methodinstance(typeof(f), tt), config)
-    GPUCompiler.JuliaContext() do _
-        if format === :llvm
-            mod, _ = GPUCompiler.compile(:llvm, job)
-            ir = string(mod)
-            LLVM.dispose(mod)
-            ir
-        else
-            asm, meta = GPUCompiler.compile(:asm, job)
-            LLVM.dispose(meta.ir)
-            asm
-        end
+    GPUCompiler.compile(format, job) do result, _
+        format === :llvm ? string(result) : result
     end
 end
 
@@ -113,18 +109,6 @@ end
     end
 end
 
-@testset "Unsafe FP atomics attribute" begin
-    kern() = nothing
-    function kernel_ir(; kwargs...)
-        config = AMDGPU.Compiler.compiler_config(AMDGPU.device(); kernel=true, kwargs...)
-        job = GPUCompiler.CompilerJob(GPUCompiler.methodinstance(typeof(kern), Tuple{}), config)
-        sprint(io -> GPUCompiler.code_llvm(io, job; dump_module=true))
-    end
-    # like the denormal metadata, but for all FP atomics in the kernel
-    @test occursin("\"amdgpu-unsafe-fp-atomics\"=\"true\"", kernel_ir())
-    @test !occursin("amdgpu-unsafe-fp-atomics", kernel_ir(; unsafe_fp_atomics=false))
-end
-
 @testset "Launch bounds" begin
     bound_kern() = nothing
     k = @roc launch=false maxthreads=256 bound_kern()
@@ -181,11 +165,8 @@ end
         kernel=true, name=nothing, always_inline=true)
     tt = Tuple{AMDGPU.Device.ROCDeviceVector{Float32, AMDGPU.Device.AS.Global}}
     job = GPUCompiler.CompilerJob(GPUCompiler.methodinstance(typeof(oob_kern!), tt), config)
-    asm = GPUCompiler.JuliaContext() do _
-        asm, meta = GPUCompiler.compile(:asm, job)
-        # the IR belongs to us: dispose of it, or it leaks along with the context
-        LLVM.dispose(meta.ir)
-        asm
+    asm = GPUCompiler.compile(:asm, job) do code, _
+        code
     end
     # the exception path signals through an atomic compare-and-swap
     @test occursin("cmpswap", asm)
@@ -286,10 +267,22 @@ end
         end
     end
 
-    @testset "native FP atomics with the in-process back-end" begin
-        if :AMDGPU in LLVM.backends()
-            asm = compile_offline(rmw_kernel, rmw_tt(Float32, +, UnsafeAtomics.device), :asm;
-                                  backend=:inprocess)
+    @testset "unsafe FP atomics" begin
+        tt = rmw_tt(Float32, +, UnsafeAtomics.device)
+        ir = compile_offline(rmw_kernel, tt, :llvm)
+        @test !occursin("amdgpu-unsafe-fp-atomics", ir)
+        if external
+            @test occursin("global_atomic_add_f32", compile_offline(rmw_kernel, tt, :asm))
+            for kw in ((; unsafe_fp_atomics=false), (; atomic_memory_assumptions=false))
+                @test occursin("global_atomic_cmpswap", compile_offline(rmw_kernel, tt, :asm; kw...))
+            end
+        end
+        if has_inprocess_backend()
+            ir = compile_offline(rmw_kernel, tt, :llvm; backend=:inprocess)
+            @test occursin("amdgpu-unsafe-fp-atomics", ir) == (Base.libllvm_version < v"20")
+            ir = compile_offline(rmw_kernel, tt, :llvm; backend=:inprocess, unsafe_fp_atomics=false)
+            @test !occursin("amdgpu-unsafe-fp-atomics", ir)
+            asm = compile_offline(rmw_kernel, tt, :asm; backend=:inprocess)
             @test occursin("global_atomic_add_f32", asm)
             @test !occursin("cmpswap", asm)
         end
@@ -353,7 +346,7 @@ end
     if AMDGPU.Compiler.AMDGPU_LLVM_Backend_jll.is_available()
         append!(configs, (:external, isa) for isa in ("gfx908", "gfx90a", "gfx942", "gfx950"))
     end
-    if :AMDGPU in LLVM.backends()
+    if has_inprocess_backend()
         push!(configs, (:inprocess, "gfx90a"))
     end
     for (backend, dev_isa) in configs, (T, op, renamed) in variants
@@ -407,7 +400,7 @@ end
     if AMDGPU.Compiler.AMDGPU_LLVM_Backend_jll.is_available()
         append!(configs, (:external, isa) for isa in ("gfx90a", "gfx942", "gfx1200"))
     end
-    if :AMDGPU in LLVM.backends()
+    if has_inprocess_backend()
         push!(configs, (:inprocess, "gfx90a"))
         LLVM.version() >= v"17" && push!(configs, (:inprocess, "gfx942"))
         LLVM.version() >= v"18" && push!(configs, (:inprocess, "gfx1200"))
