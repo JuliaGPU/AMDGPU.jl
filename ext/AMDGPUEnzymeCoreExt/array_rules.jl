@@ -8,7 +8,7 @@
 
 using GPUArrays: DataRef
 
-function EnzymeRules.forward(config, ofn::Const{Type{CT}},
+function EnzymeRules.forward(config, ofn::Const{<:Type{CT}},
         ::Type{RT}, uval::EnzymeCore.Annotation{UndefInitializer}, args...) where {CT <: ROCArray, RT}
     primargs = ntuple(Val(length(args))) do i
         Base.@_inline_meta
@@ -50,7 +50,7 @@ function EnzymeRules.forward(config, ofn::Const{Type{CT}},
     end
 end
 
-function EnzymeRules.forward(config, ofn::Const{Type{CT}},
+function EnzymeRules.forward(config, ofn::Const{<:Type{CT}},
         ::Type{RT}, uval::EnzymeCore.Annotation{DR}, args...; kwargs...) where {CT <: ROCArray, DR <: DataRef, RT}
     primargs = ntuple(Val(length(args))) do i
         Base.@_inline_meta
@@ -84,7 +84,7 @@ function EnzymeRules.forward(config, ofn::Const{Type{CT}},
     end
 end
 
-function EnzymeRules.augmented_primal(config, ofn::Const{Type{CT}}, ::Type{RT},
+function EnzymeRules.augmented_primal(config, ofn::Const{<:Type{CT}}, ::Type{RT},
         uval::EnzymeCore.Annotation{UndefInitializer}, args...) where {CT <: ROCArray, RT}
     primargs = ntuple(Val(length(args))) do i
         Base.@_inline_meta
@@ -116,7 +116,7 @@ function EnzymeRules.augmented_primal(config, ofn::Const{Type{CT}}, ::Type{RT},
     return EnzymeRules.AugmentedReturn{EnzymeRules.primal_type(config, RT), EnzymeRules.shadow_type(config, RT), Nothing}(primal, shadow, nothing)
 end
 
-function EnzymeRules.reverse(config, ofn::Const{Type{CT}}, ::Type{RT}, tape,
+function EnzymeRules.reverse(config, ofn::Const{<:Type{CT}}, ::Type{RT}, tape,
         A::EnzymeCore.Annotation{UndefInitializer}, args::Vararg{EnzymeCore.Annotation, N}) where {CT <: ROCArray, RT, N}
     ntuple(Val(N+1)) do i
         Base.@_inline_meta
@@ -124,7 +124,7 @@ function EnzymeRules.reverse(config, ofn::Const{Type{CT}}, ::Type{RT}, tape,
     end
 end
 
-function EnzymeRules.augmented_primal(config, ofn::Const{Type{CT}}, ::Type{RT},
+function EnzymeRules.augmented_primal(config, ofn::Const{<:Type{CT}}, ::Type{RT},
         uval::EnzymeCore.Annotation{DR}, args...; kwargs...) where {CT <: ROCArray, DR <: DataRef, RT}
     primargs = ntuple(Val(length(args))) do i
         Base.@_inline_meta
@@ -152,7 +152,7 @@ function EnzymeRules.augmented_primal(config, ofn::Const{Type{CT}}, ::Type{RT},
     return EnzymeRules.AugmentedReturn{EnzymeRules.primal_type(config, RT), EnzymeRules.shadow_type(config, RT), Nothing}(primal, shadow, nothing)
 end
 
-function EnzymeRules.reverse(config, ofn::Const{Type{CT}}, ::Type{RT}, tape,
+function EnzymeRules.reverse(config, ofn::Const{<:Type{CT}}, ::Type{RT}, tape,
         A::EnzymeCore.Annotation{DR}, args::Vararg{EnzymeCore.Annotation, N}; kwargs...) where {CT <: ROCArray, DR <: DataRef, RT, N}
     ntuple(Val(N+1)) do i
         Base.@_inline_meta
