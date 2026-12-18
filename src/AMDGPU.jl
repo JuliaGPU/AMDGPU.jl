@@ -193,7 +193,7 @@ function init_hip!(enumerate_devices = HIP.devices)
     else
         msg *= " Check that the GPUs are visible to this process (ROCR_VISIBLE_DEVICES, " *
             "HIP_VISIBLE_DEVICES" *
-            (Sys.islinux() ? ", access to /dev/kfd and /dev/dri/renderD*" : "") * ")."
+            (Sys.islinux() ? ", access to /dev/kfd and /dev/dri/renderD*, or /dev/dxg under WSL2" : "") * ")."
     end
     msg *= " Start Julia with AMD_LOG_LEVEL=3 for HIP's own log."
     @warn msg exception=failure
@@ -238,10 +238,14 @@ function __init__()
         return
     end
 
+    # On Linux, an AMD GPU is reached through the KFD, or under WSL2 through /dev/dxg
+    # (librocdxg), which WSL2 provides for the GPUs of every vendor.
+    amd_gpu_node = Sys.islinux() && (ispath("/dev/kfd") || (ispath("/dev/dxg") &&
+        any(adapter -> adapter.vendor_id == 0x1002, ROCm_Runtime.dxcore_adapters())))
+
     # Only worth reporting where a GPU is actually present: without GPU, not
     # resolving an artifact is the expected outcome rather than a problem.
-    if !local_rocm && !ROCm_Runtime.is_available() &&
-            (!Sys.islinux() || ispath("/dev/kfd"))
+    if !local_rocm && !ROCm_Runtime.is_available() && (!Sys.islinux() || amd_gpu_node)
         warn_unresolved_rocm_artifact()
     end
 
@@ -249,8 +253,8 @@ function __init__()
     global libdevice_libs = find_device_libs()
 
     if Sys.islinux()
-        if !ispath("/dev/kfd")
-            @debug "/dev/kfd not available (no AMD GPU), skipping initialization"
+        if !amd_gpu_node
+            @debug "No AMD GPU behind /dev/kfd or /dev/dxg, skipping initialization"
             return
         end
 
