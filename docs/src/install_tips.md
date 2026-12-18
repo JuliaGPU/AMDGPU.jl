@@ -50,7 +50,7 @@ ROCm_Runtime = "3129f4d2-de71-4ff3-9833-76037e3ea355"
 
 ### When no artifact matches
 
-The bundle is chosen from the GPU architectures detected on the host, which on Linux are read from `/sys/class/kfd/kfd/topology`. If none is detected (in a container without `/dev/kfd`, on a login node, or when the `amdgpu` driver is not loaded), or no bundle supports it, nothing is downloaded, and AMDGPU.jl warns and reports its ROCm components as unavailable. It does not fall back to a ROCm installed on the system; that one is only used with the `local` preference.
+The bundle is chosen from the GPU architectures detected on the host, which on Linux are read from `/sys/class/kfd/kfd/topology`. On Windows and under WSL2, they are derived from the PCI device IDs and names of the AMD GPUs the display driver reports; when it reports both a recognized discrete GPU and an integrated one, the discrete GPU decides. If none is detected (in a container without `/dev/kfd`, on a login node, or when the `amdgpu` driver is not loaded), or no bundle supports it, nothing is downloaded, and AMDGPU.jl warns and reports its ROCm components as unavailable. It does not fall back to a ROCm installed on the system; that one is only used with the `local` preference.
 
 The bundles currently shipped are:
 
@@ -70,7 +70,7 @@ end
 Markdown.parse(join(vcat("| Bundle | Platforms | ROCm |", "|:--|:--|:--|", rows), "\n"))
 ```
 
-When the architecture cannot be detected, for example when preparing a depot on a machine without a GPU, select the bundle with the `arch` preference, a `gfx` target or a collection of them:
+When the architecture cannot be detected, for example when preparing a depot on a machine without a GPU, or when the detected one is not the GPU you want to use (an integrated GPU next to a discrete one, or GPUs of several families), select the bundle with the `arch` preference, a `gfx` target or a collection of them:
 
 ```julia
 AMDGPU.set_rocm_version!(arch="gfx942")
