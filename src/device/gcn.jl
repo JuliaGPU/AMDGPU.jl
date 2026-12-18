@@ -15,3 +15,4 @@ include(joinpath("gcn", "wmma_rdna3.jl"))
 const WMMA = WMMA_RDNA3
 export WMMA
 include(joinpath("gcn", "wmma_rdna4.jl"))
+include(joinpath("gcn", "mfma_cdna.jl"))
