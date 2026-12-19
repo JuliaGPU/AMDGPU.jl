@@ -11,11 +11,11 @@ After a call, [`gesvd!`](@ref), [`gesdd!`](@ref), [`gesvdj!`](@ref), `syev!`/`he
 `syevd!`/`heevd!`, `syevj!`/`heevj!`, `syevx!`/`heevx!`, `sygvd!`/`hegvd!`, `geblttrf!`, and
 the batched [`gesvd_batched!`](@ref), [`gesdd_batched!`](@ref) and [`gesvdj_batched!`](@ref)
 and their `_strided_batched!` forms copy the status that rocSOLVER wrote to device memory
-back to the host, and throw if it reports an invalid argument or a failure to converge. That copy waits for all work queued on
-the stream. Code that queues many solver calls can skip it with
-`check_info!(false) do ... end`, which sets the default of these wrappers' `check` keyword,
-so it also covers `LinearAlgebra` functions like `svd` and `eigen` that call them. A call
-that passes `check` explicitly is not affected.
+back to the host, and throw if it reports an invalid argument or a failure to converge.
+That copy waits for all work queued on the stream. Code that queues many solver calls can
+skip it with `check_info!(false) do ... end`, which sets the default of these wrappers'
+`check` keyword, so it also covers `LinearAlgebra` functions like `svd` and `eigen` that
+call them. A call that passes `check` explicitly is not affected.
 
 Without the check, a failure that rocSOLVER reports through the status goes unreported, and
 the outputs may be invalid. Arguments are still validated before the call. Wrappers that
@@ -1302,16 +1302,20 @@ batch_args(A::StridedROCArray{<:Any, 3}, lda) = (A, lda, stride(A, 3))
 free_batch_args(A::Vector{<:StridedROCMatrix}, args) = AMDGPU.unsafe_free!(args[1])
 free_batch_args(A::StridedROCArray{<:Any, 3}, args) = nothing
 
-# outputs of a batched SVD, allocated with the smaller sizes
-function batch_svd_outputs(A, T)
+# outputs of a batched SVD, allocated with the smaller sizes, each on its own: they are the
+# defaults of separate arguments
+function batch_svd_S(A, T)
     m, n, b, _ = batch_size(A)
-    k = min(m, n)
-    A1 = A isa AbstractVector ? first(A) : A
-    return similar(A1, real(T), k, b), similar(A1, T, m, k, b), similar(A1, T, k, n, b)
+    return similar(A isa AbstractVector ? first(A) : A, real(T), min(m, n), b)
 end
-batch_svd_S(A, T) = batch_svd_outputs(A, T)[1]
-batch_svd_U(A, T) = batch_svd_outputs(A, T)[2]
-batch_svd_Vt(A, T) = batch_svd_outputs(A, T)[3]
+function batch_svd_U(A, T)
+    m, n, b, _ = batch_size(A)
+    return similar(A isa AbstractVector ? first(A) : A, T, m, min(m, n), b)
+end
+function batch_svd_Vt(A, T)
+    m, n, b, _ = batch_size(A)
+    return similar(A isa AbstractVector ? first(A) : A, T, min(m, n), n, b)
+end
 
 # The job for `U` or `Vt` of a batched SVD, as for `svd_job`, also checking the batch size.
 # Only a 3-D `A` can be overwritten with `U` or `Vt`.
