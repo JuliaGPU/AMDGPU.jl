@@ -18,7 +18,7 @@ function apply_seed(seed)
         Random.seed!(seed)
     elseif seed === nothing
         # should result in different numbers across launches,
-        # as determined by the seed set during module loading.
+        # as determined by the seed the host passes at every launch.
     end
 end
 
@@ -39,14 +39,33 @@ wavefrontsize64 = AMDGPU.HIP.wavefrontsize(AMDGPU.device()) == 32 ? [false, true
         a = AMDGPU.zeros(T, n)
         b = AMDGPU.zeros(T, n)
 
-        @roc groupsize=n kernel(a, seed)
-        @roc groupsize=n kernel(b, seed)
+        @roc groupsize=n wavefrontsize64=wavefrontsize64 kernel(a, seed)
+        @roc groupsize=n wavefrontsize64=wavefrontsize64 kernel(b, seed)
 
         if seed === nothing || seed === missing
             @test Array(a) != Array(b)
         else
             @test Array(a) == Array(b)
         end
+    end
+
+    # unseeded launches should not repeat each other's numbers
+    seed === nothing && T in (UInt32, UInt64) && @testset "across many launches" begin
+        function kernel(A::AbstractArray{T}, i) where {T}
+            if workitemIdx().x == 1
+                A[i] = rand(T)
+            end
+            return nothing
+        end
+
+        nlaunches = 100
+        a = AMDGPU.zeros(T, nlaunches)
+        for i in 1:nlaunches
+            @roc groupsize=n wavefrontsize64=wavefrontsize64 kernel(a, i)
+            AMDGPU.synchronize()
+        end
+
+        @test allunique(Array(a))
     end
 
     # multiple calls to rand should get different numbers
@@ -62,7 +81,7 @@ wavefrontsize64 = AMDGPU.HIP.wavefrontsize(AMDGPU.device()) == 32 ? [false, true
         a = AMDGPU.zeros(T, n)
         b = AMDGPU.zeros(T, n)
 
-        @roc groupsize=n kernel(a, b, seed)
+        @roc groupsize=n wavefrontsize64=wavefrontsize64 kernel(a, b, seed)
 
         @test Array(a) != Array(b)
     end
@@ -82,7 +101,7 @@ wavefrontsize64 = AMDGPU.HIP.wavefrontsize(AMDGPU.device()) == 32 ? [false, true
         gx, gy, gz = tx*bx, ty*by, tz*bz
         a = AMDGPU.zeros(T, 3)
 
-        @roc groupsize=(tx, ty, tz) gridsize=(gx, gy, gz) kernel(a, seed)
+        @roc groupsize=(tx, ty, tz) gridsize=(gx, gy, gz) wavefrontsize64=wavefrontsize64 kernel(a, seed)
 
         # NOTE: we don't just generate two numbers and compare them, instead generating a
         #       couple more and checking they're not all the same, in order to avoid
@@ -104,8 +123,8 @@ end
     a = AMDGPU.zeros(T, n)
     b = AMDGPU.zeros(T, n)
 
-    @roc groupsize=n kernel(a, seed)
-    @roc groupsize=n kernel(b, seed)
+    @roc groupsize=n wavefrontsize64=wavefrontsize64 kernel(a, seed)
+    @roc groupsize=n wavefrontsize64=wavefrontsize64 kernel(b, seed)
 
     if seed === nothing || seed === missing
         @test Array(a) != Array(b)
@@ -127,8 +146,8 @@ end
     a = AMDGPU.zeros(T, n)
     b = AMDGPU.zeros(T, n)
 
-    @roc groupsize=n kernel(a, seed)
-    @roc groupsize=n kernel(b, seed)
+    @roc groupsize=n wavefrontsize64=wavefrontsize64 kernel(a, seed)
+    @roc groupsize=n wavefrontsize64=wavefrontsize64 kernel(b, seed)
 
     if seed === nothing || seed === missing
         @test Array(a) != Array(b)
