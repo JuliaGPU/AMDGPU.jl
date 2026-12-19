@@ -45,7 +45,7 @@ for (lib, pred) in [
     :rocblas   => name -> startswith(name, "hip_rocarray/blas"),
     :rocfft    => name -> name == "hip_rocarray/fft",
     :rocrand   => name -> name == "hip_rocarray/random",
-    :rocsolver => name -> name == "hip_rocarray/solver",
+    :rocsolver => name -> startswith(name, "hip_rocarray/solver/"),
     :hiptensor => name -> startswith(name, "hiptensor/"),
 ]
     if !AMDGPU.functional(lib)
