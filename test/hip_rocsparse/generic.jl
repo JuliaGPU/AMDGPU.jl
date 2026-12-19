@@ -123,7 +123,7 @@ end
     m, n = 300, 200
     # one row far longer than the others
     A = sprand(T, m, n, 0.02)
-    A[7, :] .= rand(T, n)
+    A[7, :] = rand(T, n)
     dA = SparseMatrixType(A)
     plans = dA.analysis_cache.plans
     @test isempty(plans)
@@ -164,7 +164,7 @@ end
         @test length(plans) == 1
     end
     B = sprand(T, m, n, 0.02)
-    B[11, :] .= rand(T, n)
+    B[11, :] = rand(T, n)
     dB = SparseMatrixType(B)
     for name in fieldnames(SparseMatrixType)
         name == :analysis_cache && continue
@@ -188,8 +188,8 @@ end
     m, n = 20_000, 20_000
     # a row and a column long enough for rocSPARSE to split their sums over several threads
     A = sprand(T, m, n, 1e-3)
-    A[7, :] .= rand(T, n)
-    A[:, 11] .= rand(T, m)
+    A[7, :] = rand(T, n)
+    A[:, 11] = rand(T, m)
     dA = SparseMatrixType(A)
     x = transa == 'N' ? rand(T, n) : rand(T, m)
     expected = opa(A) * x
@@ -225,7 +225,7 @@ end
     m, n = 300, 200
     # one row far longer than the others
     A = sprand(T, m, n, 0.02)
-    A[7, :] .= rand(T, n)
+    A[7, :] = rand(T, n)
     dA = SparseMatrixType(A)
     plans = dA.analysis_cache.plans
 
@@ -300,7 +300,7 @@ end
     m, n = 2_000, 200_000
     # a row long enough for rocSPARSE to split its sum over several threads
     A = sprand(T, m, n, 1e-4)
-    A[7, :] .= rand(T, n)
+    A[7, :] = rand(T, n)
     dA = SparseMatrixType(A)
     B = transa == 'N' ? rand(T, n, 3) : rand(T, m, 3)
     expected = opa(A) * B
