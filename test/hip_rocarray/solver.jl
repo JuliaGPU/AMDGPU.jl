@@ -870,10 +870,12 @@ end
         @testset "failures" begin
             nanA = fill(elty(NaN), sz..., b)
             @test_throws LAPACKException gesvd('S', 'S', batch(nanA))
-            J = randn(elty, 32, 32, b)
-            @test_throws LAPACKException gesvdj(batch(J), ROCMatrix{R}(undef, 32, b),
-                                                ROCArray{elty}(undef, 32, 32, b),
-                                                ROCArray{elty}(undef, 32, 32, b); max_sweeps = 1)
+            # 64×64 as in the gesvdj! test: up to 58×58, rocSOLVER's Jacobi method runs
+            # in a single kernel and reports no failure with `max_sweeps = 1`
+            J = randn(elty, 64, 64, b)
+            @test_throws LAPACKException gesvdj(batch(J), ROCMatrix{R}(undef, 64, b),
+                                                ROCArray{elty}(undef, 64, 64, b),
+                                                ROCArray{elty}(undef, 64, 64, b); max_sweeps = 1)
         end
     end
 
