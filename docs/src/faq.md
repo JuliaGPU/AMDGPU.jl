@@ -67,6 +67,12 @@ Change it with `AMDGPU.system_scope_fences!(true)` (or `false`, `"auto"`) and re
 
 If you also have a dedicated AMD GPU, see [Installation](@ref) on selecting a device with `HIP_VISIBLE_DEVICES`.
 
+## Processes sharing a GPU hang in copies
+
+When many processes use one GPU (for example `Distributed` workers, MPI ranks or test workers), copies between host and device can stop making progress in all of them, with the CPU busy waiting. Starting or stopping another GPU process often gets them going again, for a while. This is a ROCm problem with the GPU's copy engines (SDMA), tracked in [ROCm/TheRock#9259](https://github.com/ROCm/TheRock/issues/9259). On an RX 9070 XT it happens once more than 8 copy-engine queues are in use on the GPU. A process that has copied can keep its queue while idle.
+
+The workaround is to set `HSA_ENABLE_SDMA=0` in the environment of each of these processes before ROCm initializes (in Julia, before loading AMDGPU.jl), so that ROCm copies with GPU kernels instead. For a single process on an RX 9070 XT, this leaves transfers of 16 MiB and more equally fast and makes transfers between 64 KiB and 1 MiB 10-17 µs slower. AMDGPU.jl's test suite sets it for its workers when it runs more than 4 of them, unless `HSA_ENABLE_SDMA` is already set.
+
 ## I'm on Arch Linux and ROCm isn't working
 
 This applies to a local ROCm installation. For the last few ROCm releases, users have reported problems with the distro-provided ROCm builds and associated tools ([#770](https://github.com/JuliaGPU/AMDGPU.jl/issues/770), [#696](https://github.com/JuliaGPU/AMDGPU.jl/issues/696), [#767](https://github.com/JuliaGPU/AMDGPU.jl/issues/767)). Some have had success with the [`opencl-amd-dev`](https://aur.archlinux.org/packages/opencl-amd-dev) AUR package instead.

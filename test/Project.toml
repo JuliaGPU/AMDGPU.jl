@@ -32,4 +32,4 @@ AMDGPU = {path = ".."}
 ROCm_Runtime_Discovery = {path = "../ROCm_Runtime_Discovery"}
 
 [compat]
-ParallelTestRunner = "2.2"
+ParallelTestRunner = "2.9"
