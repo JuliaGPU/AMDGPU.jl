@@ -52,6 +52,11 @@ mutable struct HIPResults
         GPUCompiler.ExceptionSite[], Tuple{HIP.HIPDevice,HIP.HIPFunction}[])
 end
 
+# The world at the end of `__init__`, which the compiler runs in, so that the compiler code
+# AMDGPU precompiled stays usable when packages loaded later add methods it depends on.
+const initialization_world = GPUCompiler.FrozenWorld()
+GPUCompiler.compiler_world(@nospecialize(::HIPCompilerJob)) = initialization_world
+
 GPUCompiler.runtime_module(@nospecialize(::HIPCompilerJob)) = AMDGPU
 
 GPUCompiler.uses_exception_sites(@nospecialize(::HIPCompilerJob)) = true
@@ -429,7 +434,40 @@ function find_global_hostcalls(mod::LLVM.Module)
     return global_hostcalls
 end
 
+const CompiledObject = @NamedTuple{
+    obj::Vector{UInt8}, entry::String, global_hostcalls::Vector{Symbol},
+    extinit_globals::Vector{String}, relocations::GPUCompiler.Relocations,
+    exception_sites::Vector{GPUCompiler.ExceptionSite}}
+
 function hipcompile(@nospecialize(job::CompilerJob))
+    # The compiler runs in its own world, and only returns data. Report about the result
+    # here, in the caller's world, where the logger and the types to print are defined.
+    compiled = GPUCompiler.invoke_compiler(compile_object, job)::CompiledObject
+    (; obj, entry, global_hostcalls, extinit_globals, relocations, exception_sites) = compiled
+
+    if !isempty(global_hostcalls)
+        @info """Global hostcalls detected!
+        - Source: $(job.source)
+        - Hostcalls: $(global_hostcalls)
+
+        Use `AMDGPU.synchronize(; stop_hostcalls=true)` to synchronize and stop them.
+        Otherwise, performance might degrade if they keep running in the background.
+        """
+    end
+
+    if !isempty(extinit_globals)
+        @warn """
+        HIP backend does not support setting extinit globals.
+        But kernel `$entry` has following:
+        $extinit_globals
+
+        Compilation will likely fail.
+        """
+    end
+    (; obj, entry, global_hostcalls, relocations, exception_sites)
+end
+
+function compile_object(@nospecialize(job::CompilerJob))
     # check the arguments before GPUCompiler infers the kernel (slow with unconverted ones)
     job.config.validate && GPUCompiler.check_invocation(job)
 
@@ -453,27 +491,8 @@ function hipcompile(@nospecialize(job::CompilerJob))
     # Late global hostcalls detection.
     append!(global_hostcalls, late_hostcalls)
 
-    if !isempty(global_hostcalls)
-        @info """Global hostcalls detected!
-        - Source: $(job.source)
-        - Hostcalls: $(global_hostcalls)
-
-        Use `AMDGPU.synchronize(; stop_hostcalls=true)` to synchronize and stop them.
-        Otherwise, performance might degrade if they keep running in the background.
-        """
-    end
-
-    if !isempty(extinit_globals)
-        @warn """
-        HIP backend does not support setting extinit globals.
-        But kernel `$entry` has following:
-        $extinit_globals
-
-        Compilation will likely fail.
-        """
-    end
-    (; obj=create_executable(codeunits(obj)), entry, global_hostcalls, relocations,
-       exception_sites)
+    (; obj=create_executable(codeunits(obj)), entry, global_hostcalls, extinit_globals,
+       relocations, exception_sites)
 end
 
 # Fill in the host addresses the loaded object was left waiting for:

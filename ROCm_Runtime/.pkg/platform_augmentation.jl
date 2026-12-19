@@ -66,17 +66,21 @@ function rocm_arch_override(node::AbstractString, target::Integer, env = ENV)
     return nothing
 end
 
-# marketing-name substrings => gfx architecture family, for hosts where we cannot
-# query the driver for the real architecture (i.e. Windows)
+# marketing-name substrings => gfx architecture family, for adapters whose PCI device ID
+# is not in `device_id_archs` below
 const device_name_archs = [
     # CDNA2: Instinct MI210 / MI250 / MI250X
     ["mi210", "mi250"] => "gfx90a",
     # CDNA: Instinct MI100
     ["mi100"] => "gfx908",
     # STX Halo iGPUs: Radeon 8050S / 8060S Graphics
-    ["8050s", "8060s", "device 1586"] => "gfx1151",
+    ["8050s", "8060s"] => "gfx1151",
     # STX Point iGPUs: Radeon 880M / 890M Graphics
     ["880m", "890m"] => "gfx1150",
+    # Krackan Point iGPUs: Radeon 860M (gfx1152), 820M (gfx1153). The 840M is either, so
+    # its name decides nothing.
+    ["860m"] => "gfx1152",
+    ["820m"] => "gfx1153",
     # RDNA4: Radeon AI PRO R9700, RX 9070 XT/GRE, RX 9070, RX 9060 XT
     ["r9700", "9060", "9070"] => "gfx120X",
     # RDNA3: Radeon PRO V710/W7900/W7800/W7700, RX 7900 XTX/XT/GRE, RX 7800 XT, RX 7700 XT
@@ -116,39 +120,172 @@ function rocm_arch_linux(topology_root = "/sys/class/kfd/kfd/topology/nodes/", e
     return arch
 end
 
-# XXX: Windows is vibe-coded and only tested at a surface level on wine
-# Testers wanted!
-function windows_video_device_names()
-    # DISPLAY_DEVICEW layout: DWORD cb; WCHAR DeviceName[32]; WCHAR DeviceString[128];
-    #                         DWORD StateFlags; WCHAR DeviceID[128]; WCHAR DeviceKey[128]
-    sz = 4 + 2*32 + 2*128 + 4 + 2*128 + 2*128
-    dd = Vector{UInt8}(undef, sz)
-    names = String[]
-    dev = 0
-    while true
-        fill!(dd, 0)
-        dd[1:4] .= reinterpret(UInt8, UInt32[sz])  # cb = sizeof(DISPLAY_DEVICEW)
-        ok = ccall((:EnumDisplayDevicesW, "user32"), stdcall, Cint,
-                   (Ptr{Cvoid}, Culong, Ptr{UInt8}, Culong), C_NULL, dev, dd, 0)
-        ok == 0 && break
-        state_flags = reinterpret(UInt32, dd[325:328])[1]
-        if state_flags & 0x00000008 == 0  # skip DISPLAY_DEVICE_MIRRORING_DRIVER pseudo-devices
-            device_string = reinterpret(UInt16, dd[69:324])
-            len = something(findfirst(iszero, device_string), length(device_string) + 1) - 1
-            push!(names, transcode(String, device_string[1:len]))
+# PCI device IDs of AMD GPUs (vendor 0x1002) whose gfx target is unambiguous, for hosts
+# where we only see the adapter through the display driver (Windows and WSL2). Seeded from
+# rocm-cli's table (ROCm/rocm-cli, crates/rocm-core/src/gfx_target.rs) and the PCI ID
+# Repository. IDs shared by parts with different targets (e.g. 0x1902, the Radeon 820M
+# gfx1153 and 840M gfx1152) are left out, so that the name table below decides.
+const device_id_archs = Dict{UInt32,String}(
+    id => arch for (arch, ids) in [
+        "gfx908"  => [0x738c, 0x738e],                                  # Instinct MI100
+        "gfx90a"  => [0x7408, 0x740c, 0x740f],                          # Instinct MI210/MI250(X)
+        "gfx1010" => [0x7310, 0x7312, 0x7319, 0x731b, 0x731f],          # Navi 10
+        "gfx1011" => [0x7360, 0x7362],                                  # Navi 12
+        "gfx1012" => [0x7340, 0x7341, 0x7347, 0x734f],                  # Navi 14
+        "gfx1030" => [0x73a0, 0x73a1, 0x73a2, 0x73a3, 0x73a5, 0x73a8,   # Navi 21
+                      0x73a9, 0x73ab, 0x73ac, 0x73ad, 0x73ae, 0x73af, 0x73bf],
+        "gfx1031" => [0x73c0, 0x73c1, 0x73c3, 0x73df],                  # Navi 22
+        "gfx1032" => [0x73e0, 0x73e1, 0x73e2, 0x73e3, 0x73e8, 0x73e9,   # Navi 23
+                      0x73ea, 0x73eb, 0x73ec, 0x73ed, 0x73ef, 0x73ff],
+        "gfx1033" => [0x163f],                                          # Van Gogh
+        "gfx1034" => [0x7420, 0x7421, 0x7422, 0x7423, 0x7424, 0x743f],  # Navi 24
+        "gfx1035" => [0x164d, 0x1681],                                  # Rembrandt
+        "gfx1036" => [0x164e, 0x13c0],                                  # Raphael, Granite Ridge
+        "gfx1037" => [0x1506],                                          # Mendocino
+        "gfx1100" => [0x7448, 0x7449, 0x744a, 0x744b, 0x744c, 0x745e],  # Navi 31
+        "gfx1101" => [0x7460, 0x7461, 0x7470, 0x747e],                  # Navi 32
+        "gfx1102" => [0x73f0, 0x7480, 0x7483, 0x7489, 0x7499, 0x749f],  # Navi 33
+        "gfx1103" => [0x15bf, 0x15c8, 0x164f, 0x1900, 0x1901],          # Phoenix, Hawk Point
+        "gfx1150" => [0x150e],                                          # Strix Point
+        "gfx1151" => [0x1586],                                          # Strix Halo
+        "gfx1152" => [0x1114],                                          # Krackan Point
+        "gfx1200" => [0x7590],                                          # Navi 44
+        "gfx1201" => [0x7550, 0x7551],                                  # Navi 48
+    ] for id in ids)
+
+# A GPU as the display driver describes it, i.e. without knowing its gfx target.
+struct DisplayAdapter
+    vendor_id::UInt32
+    device_id::UInt32
+    description::String
+    integrated::Bool
+end
+
+function rocm_arch_from_adapters(adapters::AbstractVector{DisplayAdapter})
+    found = Pair{Bool,String}[]
+    for adapter in adapters
+        adapter.vendor_id == 0x1002 || continue
+        arch = get(device_id_archs, adapter.device_id) do
+            rocm_arch_from_device_name(adapter.description)
         end
-        dev += 1
+        isempty(arch) || push!(found, adapter.integrated => arch)
     end
-    return names
+    # several architectures select an arbitrary one of their artifacts, so a supported
+    # discrete GPU has to win over the iGPU of the same machine
+    any(!first, found) && filter!(!first, found)
+    return map(last, found)
+end
+
+# DXCore (dxcore.dll on Windows 10 2004+; libdxcore.so on WSL2, where it forwards to the
+# Windows driver) lists the GPUs without an interactive session and without loading a GPU
+# runtime, which would conflict with the HIP libraries loaded from the artifact later on.
+struct DXCoreGUID
+    d1::UInt32
+    d2::UInt16
+    d3::UInt16
+    d4::NTuple{8,UInt8}
+end
+const IID_IDXCoreAdapterFactory =
+    DXCoreGUID(0x78ee5945, 0xc36e, 0x4b13, (0xa6, 0x69, 0x00, 0x5d, 0xd1, 0x1c, 0x0f, 0x06))
+const IID_IDXCoreAdapterList =
+    DXCoreGUID(0x526c7776, 0x40e9, 0x459b, (0xb7, 0x11, 0xf3, 0x2a, 0xd7, 0x6d, 0xfc, 0x28))
+const IID_IDXCoreAdapter =
+    DXCoreGUID(0xf0db4c7f, 0xfe5a, 0x42a2, (0xbd, 0x62, 0xf2, 0xa6, 0xcf, 0x6f, 0xc8, 0x3e))
+const DXCORE_ADAPTER_ATTRIBUTE_D3D12_CORE_COMPUTE =
+    DXCoreGUID(0x248e2800, 0xa793, 0x4724, (0xab, 0xaa, 0x23, 0xa6, 0xde, 0x1b, 0xe0, 0x90))
+
+# DXCoreAdapterProperty
+const DXCORE_DRIVER_DESCRIPTION = UInt32(2)
+const DXCORE_HARDWARE_ID = UInt32(3)
+const DXCORE_IS_HARDWARE = UInt32(11)
+const DXCORE_IS_INTEGRATED = UInt32(12)
+
+# the `index`th method (0-based, IUnknown's included) of a COM object's vtable
+com_method(obj::Ptr{Cvoid}, index) =
+    unsafe_load(unsafe_load(Ptr{Ptr{Ptr{Cvoid}}}(obj)), index + 1)
+com_release(obj::Ptr{Cvoid}) =
+    obj == C_NULL || ccall(com_method(obj, 2), UInt32, (Ptr{Cvoid},), obj)
+
+# IDXCoreAdapter::GetProperty, or `nothing` if the driver does not report it
+function dxcore_property(adapter::Ptr{Cvoid}, property::UInt32, buf::Union{Ref,Array})
+    status = ccall(com_method(adapter, 6), Int32, (Ptr{Cvoid}, UInt32, Csize_t, Ptr{Cvoid}),
+                   adapter, property, sizeof(buf), buf)
+    return status == 0 ? buf : nothing
+end
+
+function dxcore_adapter(adapter::Ptr{Cvoid})
+    hardware = dxcore_property(adapter, DXCORE_IS_HARDWARE, Ref{UInt8}(0))
+    (hardware === nothing || hardware[] == 0) && return nothing  # e.g. Basic Render Driver
+    ids = dxcore_property(adapter, DXCORE_HARDWARE_ID, zeros(UInt32, 4))
+    ids === nothing && return nothing
+
+    # IDXCoreAdapter::GetPropertySize
+    len = Ref{Csize_t}(0)
+    status = ccall(com_method(adapter, 7), Int32, (Ptr{Cvoid}, UInt32, Ptr{Csize_t}),
+                   adapter, DXCORE_DRIVER_DESCRIPTION, len)
+    description = status == 0 ?
+        dxcore_property(adapter, DXCORE_DRIVER_DESCRIPTION, zeros(UInt8, len[])) : nothing
+    description = description === nothing ? "" :
+        String(description[1:something(findfirst(iszero, description), length(description) + 1) - 1])
+
+    integrated = dxcore_property(adapter, DXCORE_IS_INTEGRATED, Ref{UInt8}(0))
+    return DisplayAdapter(ids[1], ids[2], description,
+                          integrated !== nothing && integrated[] != 0)
+end
+
+function dxcore_adapters()
+    adapters = DisplayAdapter[]
+    # COM calls below assume the x64/aarch64 calling convention (no stdcall on 32-bit)
+    Sys.WORD_SIZE == 64 || return adapters
+    lib = Libdl.dlopen(Sys.iswindows() ? "dxcore" : "/usr/lib/wsl/lib/libdxcore.so";
+                       throw_error = false)
+    # stays loaded: unloading a system library that may have started threads is riskier
+    # than the reference each call leaves
+    lib === nothing && return adapters
+    create = Libdl.dlsym(lib, :DXCoreCreateAdapterFactory; throw_error = false)
+    create === nothing && return adapters
+
+    factory = Ref{Ptr{Cvoid}}(C_NULL)
+    list = Ref{Ptr{Cvoid}}(C_NULL)
+    try
+        ccall(create, Int32, (Ref{DXCoreGUID}, Ptr{Ptr{Cvoid}}),
+              IID_IDXCoreAdapterFactory, factory) == 0 || return adapters
+        # IDXCoreAdapterFactory::CreateAdapterList
+        ccall(com_method(factory[], 3), Int32,
+              (Ptr{Cvoid}, UInt32, Ref{DXCoreGUID}, Ref{DXCoreGUID}, Ptr{Ptr{Cvoid}}),
+              factory[], 1, DXCORE_ADAPTER_ATTRIBUTE_D3D12_CORE_COMPUTE,
+              IID_IDXCoreAdapterList, list) == 0 || return adapters
+        # IDXCoreAdapterList::GetAdapterCount
+        count = ccall(com_method(list[], 4), UInt32, (Ptr{Cvoid},), list[])
+        for i in 0:Int(count)-1
+            adapter = Ref{Ptr{Cvoid}}(C_NULL)
+            # IDXCoreAdapterList::GetAdapter
+            ccall(com_method(list[], 3), Int32,
+                  (Ptr{Cvoid}, UInt32, Ref{DXCoreGUID}, Ptr{Ptr{Cvoid}}),
+                  list[], i, IID_IDXCoreAdapter, adapter) == 0 || continue
+            try
+                info = dxcore_adapter(adapter[])
+                info === nothing || push!(adapters, info)
+            finally
+                com_release(adapter[])
+            end
+        end
+    finally
+        com_release(list[])
+        com_release(factory[])
+    end
+    return adapters
 end
 
 function rocm_arch()
     arch_preference !== missing && return split(arch_preference, ',')
 
     arch = if Sys.islinux()
-        rocm_arch_linux()
+        arch = rocm_arch_linux()
+        # WSL2 has no KFD: ROCr reaches the GPU through /dev/dxg (librocdxg)
+        isempty(arch) && ispath("/dev/dxg") ? rocm_arch_from_adapters(dxcore_adapters()) : arch
     elseif Sys.iswindows()
-        map(rocm_arch_from_device_name, windows_video_device_names())
+        rocm_arch_from_adapters(dxcore_adapters())
     else
         String[]
     end

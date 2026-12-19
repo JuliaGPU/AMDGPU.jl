@@ -54,7 +54,7 @@ Lower-level routines are available in the `AMDGPU.rocBLAS` and `AMDGPU.rocSOLVER
 
 ### Checking solver results
 
-rocSOLVER writes the status of a routine (LAPACK's `info`) to device memory. `gesvd!`, `gesvdj!`, `syevd!`/`heevd!`, `sygvd!`/`hegvd!` and `geblttrf!` read it after the call, which synchronizes the stream, and throw as LinearAlgebra's LAPACK wrappers do: an `ArgumentError` for an invalid argument, a `LAPACKException` when the routine did not converge, a `PosDefException` when the `B` of a generalized eigenproblem is not positive definite.
+rocSOLVER writes the status of a routine (LAPACK's `info`) to device memory. `gesvd!`, `gesdd!`, `gesvdj!`, `syev!`/`heev!`, `syevd!`/`heevd!`, `syevj!`/`heevj!`, `syevx!`/`heevx!`, `sygvd!`/`hegvd!` and `geblttrf!` read it after the call, which synchronizes the stream, and throw as LinearAlgebra's LAPACK wrappers do: an `ArgumentError` for an invalid argument, a `LAPACKException` when the routine did not converge, a `PosDefException` when the `B` of a generalized eigenproblem is not positive definite.
 
 With `check = false` the status is not read: the wrapper does not synchronize, a failure goes unreported, and the results are then garbage (`gesvdj!` returns `residual`, `n_sweeps` and `info` as device arrays). rocSOLVER routines also synchronize internally (in ROCm 7.2.3 `gesvd` and `syevd` always, `gesvdj` beyond a few dozen rows), so only small Jacobi SVDs actually run ahead of the host. The wrappers that return `info` (`potrf!`, `getrf!`, `sytrf!`, the batched factorizations) always read it.
 
@@ -73,9 +73,16 @@ end
 AMDGPU.rocSOLVER.check_info!
 AMDGPU.rocSOLVER.check_info
 AMDGPU.rocSOLVER.gesvd!
+AMDGPU.rocSOLVER.gesdd!
 AMDGPU.rocSOLVER.gesvdj!
+AMDGPU.rocSOLVER.syev!
+AMDGPU.rocSOLVER.heev!
 AMDGPU.rocSOLVER.syevd!
 AMDGPU.rocSOLVER.heevd!
+AMDGPU.rocSOLVER.syevj!
+AMDGPU.rocSOLVER.heevj!
+AMDGPU.rocSOLVER.syevx!
+AMDGPU.rocSOLVER.heevx!
 ```
 
 ### Device-side scalars

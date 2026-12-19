@@ -7,10 +7,11 @@ const check_info_scope = ScopedValues.ScopedValue(true)
 Run `f` with the wrappers' check of the rocSOLVER status (LAPACK's `info`) enabled or
 disabled.
 
-After a call, [`gesvd!`](@ref), [`gesvdj!`](@ref), `syevd!`/`heevd!`, `sygvd!`/`hegvd!` and
-`geblttrf!` copy the status that rocSOLVER wrote to device memory back to the host, and
-throw if it reports an invalid argument or a failure to converge. That copy waits for all
-work queued on the stream. Code that queues many solver calls can skip it with
+After a call, [`gesvd!`](@ref), [`gesdd!`](@ref), [`gesvdj!`](@ref), `syev!`/`heev!`,
+`syevd!`/`heevd!`, `syevj!`/`heevj!`, `syevx!`/`heevx!`, `sygvd!`/`hegvd!` and `geblttrf!`
+copy the status that rocSOLVER wrote to device memory back to the host, and throw if it
+reports an invalid argument or a failure to converge. That copy waits for all work queued on
+the stream. Code that queues many solver calls can skip it with
 `check_info!(false) do ... end`, which sets the default of these wrappers' `check` keyword,
 so it also covers `LinearAlgebra` functions like `svd` and `eigen` that call them. A call
 that passes `check` explicitly is not affected.
@@ -654,6 +655,19 @@ reading the status (no synchronization, failures unreported), see [`check_info`]
 """
 gesvd!
 
+# The job of a Hermitian eigendecomposition from the shapes of the outputs: the eigenvectors
+# are computed when `V` is not empty, which then is `n×n`, or has at least `nvec` columns
+# when only `nvec` eigenvectors are computed.
+function eigh_job(A, W, V; nvec::Integer = size(A, 2))
+    chkstride1(A, W, V)
+    n = checksquare(A)
+    length(W) == n || throw(DimensionMismatch("length mismatch between A and W"))
+    isempty(V) && return rocblas_evect_none
+    size(V, 1) == n && nvec ≤ size(V, 2) ≤ n ||
+        throw(DimensionMismatch("size mismatch between A and V"))
+    return rocblas_evect_original
+end
+
 for (jname, fname, elty, relty) in (
     (:syevd!, :rocsolver_dsyevd, :Float64   , :Float64),
     (:syevd!, :rocsolver_ssyevd, :Float32   , :Float32),
@@ -671,11 +685,7 @@ for (jname, fname, elty, relty) in (
                         W::StridedROCVector{$relty} = similar(A, $relty, checksquare(A)),
                         V::StridedROCMatrix{$elty} = similar(A, $elty, size(A));
                         uplo::Char = 'U', check::Bool = check_info_scope[])
-            chkstride1(A, W, V)
-            n = checksquare(A)
-            length(W) == n || throw(DimensionMismatch("length mismatch between A and W"))
-            isempty(V) || size(V) == (n, n) || throw(DimensionMismatch("size mismatch between A and V"))
-            jobz = isempty(V) ? rocblas_evect_none : rocblas_evect_original
+            jobz = eigh_job(A, W, V)
             _syevd!(jobz, uplo, A, W, check)
             isempty(V) || V === A || copyto!(V, A)
             W, V
@@ -918,6 +928,349 @@ returns `residual`, `n_sweeps` and `info` as one-element device arrays, see
 [`check_info!`](@ref).
 """
 gesvdj!
+
+for (fname, elty, relty) in ((:rocsolver_sgesdd, :Float32, :Float32),
+                             (:rocsolver_dgesdd, :Float64, :Float64),
+                             (:rocsolver_cgesdd, :ComplexF32, :Float32),
+                             (:rocsolver_zgesdd, :ComplexF64, :Float64))
+    @eval begin
+        function gesdd!(jobu::Char, jobvt::Char, A::StridedROCMatrix{$elty};
+                        check::Bool = check_info_scope[])
+            m, n = size(A)
+            k = min(m, n)
+            U = if jobu === 'A'
+                ROCMatrix{$elty}(undef, m, m)
+            elseif jobu === 'S'
+                ROCMatrix{$elty}(undef, m, k)
+            elseif jobu === 'N'
+                C_NULL
+            else
+                throw(ArgumentError("jobu must be one of 'A', 'S' or 'N'"))
+            end
+            S = ROCVector{$relty}(undef, k)
+            Vt = if jobvt === 'A'
+                ROCMatrix{$elty}(undef, n, n)
+            elseif jobvt === 'S'
+                ROCMatrix{$elty}(undef, k, n)
+            elseif jobvt === 'N'
+                C_NULL
+            else
+                throw(ArgumentError("jobvt must be one of 'A', 'S' or 'N'"))
+            end
+            _gesdd!(jobu, jobvt, A, S, U, Vt, check)
+            return U, S, Vt
+        end
+
+        function gesdd!(A::StridedROCMatrix{$elty},
+                        S::StridedROCVector{$relty} = similar(A, $relty, min(size(A)...)),
+                        U::StridedROCMatrix{$elty} = similar(A, $elty, size(A, 1), min(size(A)...)),
+                        Vt::StridedROCMatrix{$elty} = similar(A, $elty, min(size(A)...), size(A, 2));
+                        check::Bool = check_info_scope[])
+            chkstride1(A, S, U, Vt)
+            check_svd_values(A, S)
+            jobu = svd_job(A, U, :U; overwrite = false)
+            jobvt = svd_job(A, Vt, :Vt; overwrite = false)
+            _gesdd!(jobu, jobvt, A, S, jobu == 'N' ? C_NULL : U, jobvt == 'N' ? C_NULL : Vt, check)
+            return U, S, Vt
+        end
+
+        # `U` and `Vt` are `C_NULL` when they are not referenced
+        function _gesdd!(jobu::Char, jobvt::Char, A::StridedROCMatrix{$elty},
+                         S::StridedROCVector{$relty}, U, Vt, check::Bool)
+            m, n = size(A)
+            # rocSOLVER returns at once for an empty matrix, without setting `info`
+            min(m, n) == 0 && return S
+            lda = max(1, stride(A, 2))
+            ldu = U == C_NULL ? 1 : max(1, stride(U, 2))
+            ldvt = Vt == C_NULL ? 1 : max(1, stride(Vt, 2))
+            devinfo = ROCVector{Cint}(undef, 1)
+            $fname(rocBLAS.handle(), jobu, jobvt, m, n, A, lda, S, U, ldu, Vt, ldvt, devinfo)
+            # `info = 1`: the algorithm did not converge.
+            check_info(devinfo, chklapackerror; check)
+            return S
+        end
+    end
+end
+
+"""
+    gesdd!(jobu, jobvt, A; check = check_info_scope[]) -> (U, S, Vt)
+    gesdd!(A, S, U, Vt; check = check_info_scope[]) -> (U, S, Vt)
+
+Singular value decomposition of `A` by `rocsolver_Xgesdd` (ROCm 6.4.2 or newer), destroying
+`A`. `jobu` and `jobvt` select all (`'A'`), the first `min(m, n)` (`'S'`) or no (`'N'`,
+returned as `C_NULL`) singular vectors; `Vt` holds the adjoint of the right singular vectors,
+as for [`gesvd!`](@ref). Unlike `gesvd!`, it cannot overwrite `A` with them.
+
+Unlike LAPACK's `gesdd`, rocSOLVER applies the divide-and-conquer method to `A'A` (`AA'` if
+`m < n`). Singular values near or below `sqrt(eps(real(eltype(A))))` times the largest one are
+inaccurate and can be out of order, without an error. Use `gesvd!` when they matter.
+
+The second form writes to the arrays that are passed, and chooses the job from their
+shapes: `U` is `m×min(m, n)` (`'S'`), `m×m` (`'A'`) or empty (`'N'`), and `Vt` is
+`min(m, n)×n`, `n×n` or empty. `S` has length `min(m, n)`. Without `S`, `U` and `Vt`, they
+are allocated with the smaller sizes.
+
+Throws a `LAPACKException` when the algorithm did not converge; `check = false` skips
+reading the status (no synchronization, failures unreported), see [`check_info`](@ref).
+`check` defaults to `true`, or to the value set by [`check_info!`](@ref).
+"""
+gesdd!
+
+# The range of the eigenvalues that `syevx!` computes, and its bounds `vl`, `vu`, `il`, `iu`:
+# those with an index in `irange`, those in the interval `(vl, vu]`, or all of them.
+function evx_range(n::Integer, irange, vl, vu)
+    if irange !== nothing
+        vl === vu === nothing || throw(ArgumentError("pass either irange, or vl and vu"))
+        il, iu = first(irange), last(irange)
+        # LAPACK's empty range for an empty matrix is 1:0
+        (n == 0 && isempty(irange)) || 1 ≤ il ≤ iu ≤ n ||
+            throw(ArgumentError("irange = $irange must satisfy 1 ≤ first(irange) ≤ last(irange) ≤ n = $n"))
+        return rocblas_erange_index, 0, 0, il, iu
+    elseif vl !== nothing || vu !== nothing
+        vl !== nothing && vu !== nothing || throw(ArgumentError("pass both vl and vu"))
+        isfinite(vl) && isfinite(vu) && vl < vu ||
+            throw(ArgumentError("vl = $vl and vu = $vu must be finite, with vl < vu"))
+        return rocblas_erange_value, vl, vu, 0, 0
+    else
+        return rocblas_erange_all, 0, 0, 0, 0
+    end
+end
+
+for (ev, evj, evx, fev, fevj, fevx, elty, relty) in (
+    (:syev!, :syevj!, :syevx!, :rocsolver_ssyev, :rocsolver_ssyevj, :rocsolver_ssyevx, :Float32, :Float32),
+    (:syev!, :syevj!, :syevx!, :rocsolver_dsyev, :rocsolver_dsyevj, :rocsolver_dsyevx, :Float64, :Float64),
+    (:heev!, :heevj!, :heevx!, :rocsolver_cheev, :rocsolver_cheevj, :rocsolver_cheevx, :ComplexF32, :Float32),
+    (:heev!, :heevj!, :heevx!, :rocsolver_zheev, :rocsolver_zheevj, :rocsolver_zheevx, :ComplexF64, :Float64),
+)
+    @eval begin
+        ## QR iteration
+
+        function $ev(uplo::Char, A::StridedROCMatrix{$elty}; check::Bool = check_info_scope[])
+            D = ROCVector{$relty}(undef, checksquare(A))
+            _syev!(rocblas_evect_original, uplo, A, D, check)
+            D, A
+        end
+
+        function $ev(A::StridedROCMatrix{$elty},
+                     W::StridedROCVector{$relty} = similar(A, $relty, checksquare(A)),
+                     V::StridedROCMatrix{$elty} = similar(A, $elty, size(A));
+                     uplo::Char = 'U', check::Bool = check_info_scope[])
+            jobz = eigh_job(A, W, V)
+            _syev!(jobz, uplo, A, W, check)
+            isempty(V) || V === A || copyto!(V, A)
+            W, V
+        end
+
+        function _syev!(jobz::rocblas_evect, uplo::Char, A::StridedROCMatrix{$elty},
+                        D::StridedROCVector{$relty}, check::Bool)
+            chkuplo(uplo)
+            n = size(A, 2)
+            # rocSOLVER returns at once for an empty matrix, without setting `info`
+            n == 0 && return D
+            lda = max(1, stride(A, 2))
+            E = ROCVector{$relty}(undef, n)
+            dev_info = ROCVector{Cint}(undef, 1)
+            $fev(rocBLAS.handle(), jobz, uplo, n, A, lda, D, E, dev_info)
+            AMDGPU.unsafe_free!(E)
+            # `info = i > 0`: the QR iteration did not converge.
+            check_info(dev_info, chklapackerror; check)
+            D
+        end
+
+        ## Jacobi
+
+        function $evj(uplo::Char, A::StridedROCMatrix{$elty};
+                      abstol::Real = 0, max_sweeps::Integer = 100, sort::Bool = true,
+                      check::Bool = check_info_scope[])
+            D = ROCVector{$relty}(undef, checksquare(A))
+            dev_residual, dev_n_sweeps, dev_info =
+                _syevj!(rocblas_evect_original, uplo, A, D, abstol, max_sweeps, sort)
+
+            # Without `check`, the diagnostics stay on the device: reading them would synchronize.
+            check || return D, A, dev_residual, dev_n_sweeps, dev_info
+
+            residual = AMDGPU.@allowscalar dev_residual[1]
+            AMDGPU.unsafe_free!(dev_residual)
+            n_sweeps = AMDGPU.@allowscalar dev_n_sweeps[1]
+            AMDGPU.unsafe_free!(dev_n_sweeps)
+            info = AMDGPU.@allowscalar dev_info[1]
+            AMDGPU.unsafe_free!(dev_info)
+            # `info = 1`: not converged within `max_sweeps`.
+            chklapackerror(BlasInt(info))
+            return D, A, residual, n_sweeps, info
+        end
+
+        function $evj(A::StridedROCMatrix{$elty},
+                      W::StridedROCVector{$relty} = similar(A, $relty, checksquare(A)),
+                      V::StridedROCMatrix{$elty} = similar(A, $elty, size(A));
+                      uplo::Char = 'U', abstol::Real = 0, max_sweeps::Integer = 100,
+                      sort::Bool = true, check::Bool = check_info_scope[])
+            jobz = eigh_job(A, W, V)
+            dev_residual, dev_n_sweeps, dev_info =
+                _syevj!(jobz, uplo, A, W, abstol, max_sweeps, sort)
+            AMDGPU.unsafe_free!(dev_residual)
+            AMDGPU.unsafe_free!(dev_n_sweeps)
+            # `info = 1`: not converged within `max_sweeps`.
+            check_info(dev_info, chklapackerror; check)
+            isempty(V) || V === A || copyto!(V, A)
+            W, V
+        end
+
+        # Returns the device arrays that hold the residual, the number of sweeps and the status.
+        function _syevj!(jobz::rocblas_evect, uplo::Char, A::StridedROCMatrix{$elty},
+                         W::StridedROCVector{$relty}, abstol::Real, max_sweeps::Integer,
+                         sort::Bool)
+            chkuplo(uplo)
+            n = size(A, 2)
+            dev_residual = ROCVector{$relty}(undef, 1)
+            dev_n_sweeps = ROCVector{Cint}(undef, 1)
+            dev_info = ROCVector{Cint}(undef, 1)
+            # rocSOLVER returns at once for an empty matrix, without setting its outputs
+            if n == 0
+                fill!(dev_residual, zero($relty))
+                fill!(dev_n_sweeps, zero(Cint))
+                fill!(dev_info, zero(Cint))
+                return dev_residual, dev_n_sweeps, dev_info
+            end
+            lda = max(1, stride(A, 2))
+            esort = sort ? rocblas_esort_ascending : rocblas_esort_none
+            $fevj(rocBLAS.handle(), esort, jobz, uplo, n, A, lda, $relty(abstol),
+                  dev_residual, Cint(max_sweeps), dev_n_sweeps, W, dev_info)
+            return dev_residual, dev_n_sweeps, dev_info
+        end
+
+        ## bisection, for some of the eigenvalues
+
+        function $evx(jobz::Char, range::Char, uplo::Char, A::StridedROCMatrix{$elty};
+                      vl::Real = 0, vu::Real = 0, il::Integer = 1, iu::Integer = size(A, 1),
+                      abstol::Real = -1, check::Bool = check_info_scope[])
+            n = checksquare(A)
+            jobz in ('N', 'V') || throw(ArgumentError("jobz must be 'N' or 'V'"))
+            W = ROCVector{$relty}(undef, n)
+            nvec = range == 'I' ? min(n, length(il:iu)) : n
+            Z = ROCMatrix{$elty}(undef, jobz == 'V' ? (n, nvec) : (0, 0))
+            kw = if range == 'A'
+                (;)
+            elseif range == 'V'
+                (; vl, vu)
+            elseif range == 'I'
+                (; irange = il:iu)
+            else
+                throw(ArgumentError("range must be one of 'A', 'V' or 'I'"))
+            end
+            W, Z, m = $evx(A, W, Z; uplo, abstol, check, kw...)
+            return W, jobz == 'V' ? Z : C_NULL, m
+        end
+
+        function $evx(A::StridedROCMatrix{$elty},
+                      W::StridedROCVector{$relty} = similar(A, $relty, checksquare(A)),
+                      Z::StridedROCMatrix{$elty} = similar(A, $elty, size(A));
+                      uplo::Char = 'U', irange::Union{Nothing, AbstractUnitRange{<:Integer}} = nothing,
+                      vl = nothing, vu = nothing,
+                      abstol::Real = -1, check::Bool = check_info_scope[])
+            chkuplo(uplo)
+            n = checksquare(A)
+            erange, vl′, vu′, il, iu = evx_range(n, irange, vl, vu)
+            # rocSOLVER can use all `n` columns of `Z`, except for an index range
+            jobz = eigh_job(A, W, Z; nvec = irange === nothing ? n : length(irange))
+            Z === A && throw(ArgumentError("Z cannot be A itself"))
+            n == 0 && return W, Z, 0
+            lda = max(1, stride(A, 2))
+            Z′ = jobz == rocblas_evect_none ? C_NULL : Z
+            ldz = Z′ == C_NULL ? n : max(1, stride(Z, 2))
+            dev_nev = ROCVector{Cint}(undef, 1)
+            ifail = ROCVector{Cint}(undef, n)
+            dev_info = ROCVector{Cint}(undef, 1)
+            $fevx(rocBLAS.handle(), jobz, erange, uplo, n, A, lda, $relty(vl′), $relty(vu′),
+                  il, iu, $relty(abstol), dev_nev, W, Z′, ldz, ifail, dev_info)
+            AMDGPU.unsafe_free!(ifail)
+            # `info = i > 0`: `i` eigenvectors did not converge.
+            check_info(dev_info, chklapackerror; check)
+            m = Int(AMDGPU.@allowscalar dev_nev[1])
+            AMDGPU.unsafe_free!(dev_nev)
+            W, Z, m
+        end
+    end
+end
+
+"""
+    syev!(uplo, A; check = check_info_scope[]) -> (W, A)
+    syev!(A, W, V; uplo = 'U', check = check_info_scope[]) -> (W, V)
+
+Like [`syevd!`](@ref), but with the QR iteration (`rocsolver_Xsyev`). [`heev!`](@ref) is
+the same for complex Hermitian matrices.
+"""
+syev!
+
+"""
+    heev!(uplo, A; check = check_info_scope[]) -> (W, A)
+    heev!(A, W, V; uplo = 'U', check = check_info_scope[]) -> (W, V)
+
+[`syev!`](@ref) for complex Hermitian matrices (`rocsolver_Xheev`).
+"""
+heev!
+
+"""
+    syevj!(uplo, A; abstol = 0, max_sweeps = 100, sort = true,
+           check = check_info_scope[]) -> (W, A, residual, n_sweeps, info)
+    syevj!(A, W, V; uplo = 'U', abstol = 0, max_sweeps = 100, sort = true,
+           check = check_info_scope[]) -> (W, V)
+
+Like [`syevd!`](@ref), but with rocSOLVER's Jacobi method (`rocsolver_Xsyevj`). The
+iteration stops when the Frobenius norm of the off-diagonal part is below `abstol` times the
+norm of `A` (`abstol ≤ 0`: machine precision) or after `max_sweeps` sweeps; `residual` (the
+norm of the off-diagonal part, not divided by that of `A`) and `n_sweeps` report where it
+stopped. With `sort = false`, the eigenvalues are not sorted.
+
+Throws a `LAPACKException` when `max_sweeps` was exhausted (`info = 1`); `check = false`
+skips reading the status (no synchronization, failures unreported) and, in the first form,
+returns `residual`, `n_sweeps` and `info` as one-element device arrays, see
+[`check_info`](@ref). [`heevj!`](@ref) is the same for complex Hermitian matrices.
+"""
+syevj!
+
+"""
+    heevj!(uplo, A; abstol = 0, max_sweeps = 100, sort = true, check = check_info_scope[])
+    heevj!(A, W, V; uplo = 'U', abstol = 0, max_sweeps = 100, sort = true, check = check_info_scope[])
+
+[`syevj!`](@ref) for complex Hermitian matrices (`rocsolver_Xheevj`).
+"""
+heevj!
+
+"""
+    syevx!(jobz, range, uplo, A; vl, vu, il = 1, iu = n, abstol = -1,
+           check = check_info_scope[]) -> (W, Z, m)
+    syevx!(A, W, Z; uplo = 'U', irange = nothing, vl = nothing, vu = nothing, abstol = -1,
+           check = check_info_scope[]) -> (W, Z, m)
+
+Some of the eigenvalues, and with `jobz = 'V'` the eigenvectors, of the real symmetric
+matrix `A`, read from the triangle `uplo`, by bisection and inverse iteration
+(`rocsolver_Xsyevx`): all of them (`range = 'A'`), those in the interval `(vl, vu]`
+(`range = 'V'`), or the `il`-th through `iu`-th (`range = 'I'`). The first `m` entries of
+`W`, and columns of `Z`, hold the result, in ascending order. `A` is destroyed; `Z` is
+`C_NULL` without eigenvectors, and has `iu - il + 1` columns for `range = 'I'`. `vl` and `vu`
+must be finite. `abstol` is the absolute tolerance of the eigenvalues: negative for machine
+precision times the 1-norm of the tridiagonal form of `A`, and `0` for twice the underflow
+threshold.
+
+The second form writes to `W`, and to the `n×n` matrix `Z` unless it is empty; it selects
+the eigenvalues with an index in `irange`, or those in `(vl, vu]`, or all of them. With
+`irange`, `Z` needs only `length(irange)` columns. Reading `m` always synchronizes.
+
+Throws a `LAPACKException` when eigenvectors did not converge; `check = false` skips
+reading the status, see [`check_info`](@ref). [`heevx!`](@ref) is the same for complex
+Hermitian matrices.
+"""
+syevx!
+
+"""
+    heevx!(jobz, range, uplo, A; vl, vu, il = 1, iu = n, abstol = -1, check = check_info_scope[])
+    heevx!(A, W, Z; uplo = 'U', irange = nothing, vl = nothing, vu = nothing, abstol = -1,
+           check = check_info_scope[])
+
+[`syevx!`](@ref) for complex Hermitian matrices (`rocsolver_Xheevx`).
+"""
+heevx!
 
 for (fname, elty) in
         ((:rocsolver_dgetrf_batched,:Float64),

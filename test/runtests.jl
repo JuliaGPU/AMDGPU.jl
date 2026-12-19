@@ -29,12 +29,11 @@ AMDGPU.versioninfo()
 # Autodiscovered tests
 testsuite = find_tests(@__DIR__)
 
+include("setup.jl")
+delete!(testsuite, "setup")
+delete!(testsuite, "helpers")
+
 ## GPUArrays test suite
-import GPUArrays
-gpuarrays = pathof(GPUArrays)
-gpuarrays_root = dirname(dirname(gpuarrays))
-gpuarrays_testsuite = joinpath(gpuarrays_root, "test", "testsuite.jl")
-include(gpuarrays_testsuite)
 for name in keys(TestSuite.tests)
     testsuite["gpuarrays/$name"] = :(TestSuite.tests[$name](AMDGPU.ROCArray))
 end
@@ -73,41 +72,16 @@ end
 delete!(testsuite, "device/hostcall")
 delete!(testsuite, "device/output")
 
-# Code to run in each test's sandbox module before running the test
-init_code = quote
-    import GPUArrays
-    using AMDGPU
-    include($gpuarrays_testsuite)
-    testf(f, xs...; kwargs...) = TestSuite.compare(f, AMDGPU.ROCArray, xs...; kwargs...)
-
-    const eltypes = [Int16, Int32, Int64, Int128,
-                     Float16, Float32, Float64,
-                     ComplexF16, ComplexF32, ComplexF64,
-                     Complex{Int16}, Complex{Int32}, Complex{Int64}]
-    TestSuite.supported_eltypes(::Type{<:AMDGPU.ROCArray}) = eltypes
-
-    macro grab_output(ex, io=stdout)
-        quote
-            mktemp() do fname, fout
-                ret = nothing
-                open(fname, "w") do fout
-                    if $io == stdout
-                        redirect_stdout(fout) do
-                            ret = $(esc(ex))
-                        end
-                    elseif $io == stderr
-                        redirect_stderr(fout) do
-                            ret = $(esc(ex))
-                        end
-                    end
-                end
-                ret, read(fname, String)
-            end
-        end
-    end
+const init_worker_code = quote
+    include($(joinpath(@__DIR__, "setup.jl")))
 end
 
-runtests(AMDGPU, args; testsuite, init_code)
+# Code to run in each test's sandbox module before running the test
+const init_code = quote
+    include($(joinpath(@__DIR__, "helpers.jl")))
+end
+
+runtests(AMDGPU, args; testsuite, init_code, init_worker_code)
 
 # Hostcall tests must run on main thread (not in parallel workers). To be addressed by https://github.com/JuliaTesting/ParallelTestRunner.jl/issues/77
 if any(name -> startswith(name, "core"), keys(testsuite))

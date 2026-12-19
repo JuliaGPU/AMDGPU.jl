@@ -85,7 +85,7 @@ end
     refS = svdvals(A)
     shapes = (((sz[1], k), (k, sz[2])), ((sz[1], sz[1]), (sz[2], sz[2])),
               ((sz[1], k), (sz[2], sz[2])), ((sz[1], 0), (0, sz[2])), ((sz[1], k), (0, sz[2])))
-    @testset "$f" for f in (rocSOLVER.gesvd!, rocSOLVER.gesvdj!)
+    @testset "$f" for f in (rocSOLVER.gesvd!, rocSOLVER.gesvdj!, rocSOLVER.gesdd!)
         for (szU, szVt) in shapes
             dS, dU, dVt = ROCVector{R}(undef, k), ROCMatrix{elty}(undef, szU), ROCMatrix{elty}(undef, szVt)
             U, S, Vt = f(ROCMatrix(A), dS, dU, dVt)
@@ -111,11 +111,23 @@ end
         @test Vt === dA
     end
     @test Array(U) * Diagonal(Vector(S)) * Array(Vt) ≈ A
-    # gesvdj! cannot overwrite A with the singular vectors
-    dA = ROCMatrix(A)
-    @test_throws ArgumentError rocSOLVER.gesvdj!(dA, ROCVector{R}(undef, k),
-                                                 sz[1] >= sz[2] ? dA : ROCMatrix{elty}(undef, sz[1], k),
-                                                 sz[1] >= sz[2] ? ROCMatrix{elty}(undef, k, sz[2]) : dA)
+    # gesvdj! and gesdd! cannot overwrite A with the singular vectors
+    for f in (rocSOLVER.gesvdj!, rocSOLVER.gesdd!)
+        dA = ROCMatrix(A)
+        @test_throws ArgumentError f(dA, ROCVector{R}(undef, k),
+                                     sz[1] >= sz[2] ? dA : ROCMatrix{elty}(undef, sz[1], k),
+                                     sz[1] >= sz[2] ? ROCMatrix{elty}(undef, k, sz[2]) : dA)
+    end
+
+    # gesdd! with LAPACK's job characters
+    U, S, Vt = rocSOLVER.gesdd!('S', 'S', ROCMatrix(A))
+    @test Array(U) * Diagonal(Vector(S)) * Array(Vt) ≈ A
+    U, S, Vt = rocSOLVER.gesdd!('A', 'A', ROCMatrix(A))
+    @test size(U) == (sz[1], sz[1]) && size(Vt) == (sz[2], sz[2])
+    @test Array(U)[:, 1:k] * Diagonal(Vector(S)) * Array(Vt)[1:k, :] ≈ A
+    U, S, Vt = rocSOLVER.gesdd!('N', 'N', ROCMatrix(A))
+    @test U === C_NULL && Vt === C_NULL && Vector(S) ≈ refS
+    @test_throws ArgumentError rocSOLVER.gesdd!('O', 'N', ROCMatrix(A))
 
     # allocated outputs
     U, S, Vt = rocSOLVER.gesvd!(ROCMatrix(A))
@@ -129,7 +141,7 @@ end
                                                    ROCMatrix{elty}(undef, 64, 64), ROCMatrix{elty}(undef, 64, 64);
                                                    max_sweeps = 1)
 
-    @testset "$f" for f in (rocSOLVER.gesvd!, rocSOLVER.gesvdj!)
+    @testset "$f" for f in (rocSOLVER.gesvd!, rocSOLVER.gesvdj!, rocSOLVER.gesdd!)
         # views into larger arrays as outputs: the leading dimensions differ from the sizes
         pS = ROCVector{R}(undef, k + 3)
         pU = ROCMatrix{elty}(undef, sz[1] + 2, k + 1)
