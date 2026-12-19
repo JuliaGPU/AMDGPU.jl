@@ -8,8 +8,14 @@ instantiate
 """
     capture(f::Function; flags = hipStreamCaptureModeGlobal, throw_error::Bool = true)::Union{Nothing, HIPGraph}
 
-Capture fiven function `f` to a graph.
+Capture given function `f` to a graph.
 If successful, returns a captured graph that needs to be [`instantiate`](@ref)'d to obtain executable graph.
+
+Unless `flags` is `hipStreamCaptureModeRelaxed`, a capture has to end on the thread it began on:
+the task is kept on its thread while `f` runs.
+
+An exception thrown by `f` ends the capture and is rethrown.
+With `throw_error=false`, `nothing` is returned instead when the capture was invalidated (e.g. by JIT compilation).
 """
 capture
 
@@ -36,30 +42,45 @@ mutable struct HIPGraph
 
     global function capture(f::Function; flags = hipStreamCaptureModeGlobal, throw_error::Bool = true)::Union{Nothing, HIPGraph}
         stream = AMDGPU.stream()
+        # every mode but the relaxed one ties the capture to the thread it begins on:
+        # `hipStreamEndCapture` fails on another thread and leaves the stream capturing.
+        # tasks change thread when they yield, so keep this one on its thread.
+        task = current_task()
+        sticky = task.sticky
+        flags == hipStreamCaptureModeRelaxed || (task.sticky = true)
         Base.@lock capture_lock Threads.atomic_add!(active_captures, 1)
         gc_state = GC.enable(false)
-        try
+        handle_ref = Ref{hipGraph_t}(C_NULL)
+        st = try
             hipStreamBeginCapture(stream, flags)
-            f()
+            # the capture has begun: from here on it has to be ended, also when `f` throws
+            try
+                f()
+            catch
+                res = unchecked_hipStreamEndCapture(stream, handle_ref)
+                # the capture may have produced a graph all the same
+                handle_ref[] == C_NULL || unchecked_hipGraphDestroy(handle_ref[])
+                res == hipErrorStreamCaptureInvalidated && !throw_error && return nothing
+                rethrow()
+            end
+            unchecked_hipStreamEndCapture(stream, handle_ref)
         finally
-            handle_ref = Ref{hipGraph_t}()
-            st = unchecked_hipStreamEndCapture(stream, handle_ref)
+            task.sticky = sticky
             Threads.atomic_sub!(active_captures, 1)
             GC.enable(gc_state)
             # free the memory that was retired during the capture
             AMDGPU.drain_retired()
-
-            if st == hipErrorStreamCaptureInvalidated && !throw_error
-                return nothing
-            elseif st != hipSuccess
-                throw(HIPError(st))
-            end
-
-            obj = new(handle_ref[])
-            finalizer(hipGraphDestroy, obj)
-            return obj
         end
-        return nothing
+
+        if st == hipErrorStreamCaptureInvalidated && !throw_error
+            return nothing
+        elseif st != hipSuccess
+            throw(HIPError(st))
+        end
+
+        obj = new(handle_ref[])
+        finalizer(hipGraphDestroy, obj)
+        return obj
     end
 end
 

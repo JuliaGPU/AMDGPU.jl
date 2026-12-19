@@ -167,8 +167,9 @@ Below is a matrix multiplication kernel using WMMA with column-major inputs.
 Pass `WMMA_RDNA3.RowMajor` instead to load from row-major (C-style) buffers.
 
 !!! note "Hardware Requirements"
-    WMMA instructions require RDNA 3 (gfx11) or newer GPUs. This code will only execute
-    successfully on compatible hardware with appropriate ROCm/LLVM support.
+    `WMMA_RDNA3` only works on RDNA 3 (gfx11) GPUs; on RDNA 4 (gfx12), compiling it fails
+    with an LLVM instruction selection error. On RDNA 4, use `WMMA_RDNA4` instead, which
+    has the same API: replace `WMMA_RDNA3` with `WMMA_RDNA4` in the code below.
 
 ```@example
 using AMDGPU
@@ -285,6 +286,68 @@ tiles_m, tiles_n = M ÷ WMMA_RDNA4.M, N ÷ WMMA_RDNA4.N
 
 @assert maximum(abs.(Float32.(C) .- (Float32.(A) * Float32.(B)))) < 0.1
 ```
+
+## Matrix Fused Multiply-Add (MFMA)
+
+On CDNA, a wavefront of 64 lanes computes `D = A * B + C` with
+`AMDGPU.Device.MFMA_CDNA`. The inputs have dimensions 16×K and K×16.
+Use `MFMA_CDNA.K(T)` for the step along the reduction dimension for input type `T`.
+
+| Input type | K | Elements of each input per lane | Targets |
+|:-----------|--:|--------------------------------:|:--------|
+| `Float16` | 16 | 4 | gfx908, gfx90a, gfx942, gfx950 |
+| `BFloat16` | 16 | 4 | gfx90a, gfx942, gfx950 |
+| `Float32` | 4 | 1 | gfx908, gfx90a, gfx942, gfx950 |
+
+Accumulation uses `Float32`, and the 16×16 memory buffers for `C` and `D` can hold
+either `Float32` or `Float16`. The caller must select an instruction supported by
+the target. In particular, the BF16 variant uses the 1K instruction unavailable on gfx908.
+
+All 64 lanes must execute every load, store and `mma`. For each load or store, every
+lane passes the same tile base pointer, leading dimension (in elements) and layout
+(`MFMA_CDNA.ColMajor` or `MFMA_CDNA.RowMajor`). The whole tile must be accessible.
+Each lane passes its own fragments to `mma`.
+
+With zero-based lanes and coordinates, lane `l` holds row `l % 16` of `A` and column
+`l % 16` of `B` for `k = n * (l ÷ 16) .+ (0:n-1)`, where `n = K ÷ 4`. For all three
+instructions it holds column `l % 16` of `C` and `D` at rows `4 * (l ÷ 16) .+ (0:3)`.
+See the register layouts in AMD's
+[Matrix Instruction Calculator](https://github.com/ROCm/amd_matrix_instruction_calculator/blob/94b1f16bf3a2c7089f0f3ec0b3eb303396a18776/matrix_calculator.py#L5401-L5530).
+
+```@docs
+AMDGPU.Device.MFMA_CDNA.K
+AMDGPU.Device.MFMA_CDNA.Fragment
+AMDGPU.Device.MFMA_CDNA.fill_c
+AMDGPU.Device.MFMA_CDNA.load_a
+AMDGPU.Device.MFMA_CDNA.load_b
+AMDGPU.Device.MFMA_CDNA.load_c
+AMDGPU.Device.MFMA_CDNA.store_d
+AMDGPU.Device.MFMA_CDNA.mma
+```
+
+For example, the following kernel multiplies two 16×16 column-major matrices,
+adding a seed matrix `C`. Launch it with one group of 64 work-items.
+
+```julia
+using AMDGPU
+using AMDGPU.Device: MFMA_CDNA
+
+function mfma_kernel!(D, A, B, C)
+    layout = MFMA_CDNA.ColMajor
+    a = MFMA_CDNA.load_a(pointer(A), Int32(16), layout)
+    b = MFMA_CDNA.load_b(pointer(B), Int32(16), layout)
+    c = MFMA_CDNA.load_c(pointer(C), Int32(16), layout)
+    MFMA_CDNA.store_d(pointer(D), MFMA_CDNA.mma(a, b, c), Int32(16), layout)
+    return
+end
+
+A, B = ROCArray(rand(Float16, 16, 16)), ROCArray(rand(Float16, 16, 16))
+C = ROCArray(rand(Float32, 16, 16))
+D = similar(C)
+@roc groupsize=64 mfma_kernel!(D, A, B, C)
+```
+
+For a tiled GEMM with multiple workgroups and both layouts, see `test/mfma_cdna_tests.jl`.
 
 ## Device Intrinsics
 

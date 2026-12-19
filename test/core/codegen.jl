@@ -333,6 +333,50 @@ end
     end
 end
 
+@testset "MFMA" begin
+    # qualified, not through a local alias: a captured module makes the kernel non-isbits
+    function mfma_kern(d, a, b, c, layout)
+        x = Device.MFMA_CDNA.load_a(a, Int32(16), layout)
+        y = Device.MFMA_CDNA.load_b(b, Int32(16), layout)
+        z = Device.MFMA_CDNA.load_c(c, Int32(16), layout)
+        Device.MFMA_CDNA.store_d(d, Device.MFMA_CDNA.mma(x, y, z), Int32(16), layout)
+        return
+    end
+    mfma_tt(T, R, L) = Tuple{Core.LLVMPtr{R, 1}, Core.LLVMPtr{T, 1},
+                             Core.LLVMPtr{T, 1}, Core.LLVMPtr{R, 1}, Type{L}}
+
+    # gfx94x renamed the instructions
+    variants = ((Float16, "16x16x16f16", "16x16x16_f16"),
+                (AMDGPU.BFloat16, "16x16x16bf16.1k", "16x16x16_bf16"),
+                (Float32, "16x16x4f32", "16x16x4_f32"))
+    configs = Tuple{Symbol, String}[]
+    if AMDGPU.Compiler.AMDGPU_LLVM_Backend_jll.is_available()
+        append!(configs, (:external, isa) for isa in ("gfx908", "gfx90a", "gfx942", "gfx950"))
+    end
+    if :AMDGPU in LLVM.backends()
+        push!(configs, (:inprocess, "gfx90a"))
+    end
+    for (backend, dev_isa) in configs, (T, op, renamed) in variants
+        dev_isa == "gfx908" && T == AMDGPU.BFloat16 && continue
+        suffix = dev_isa in ("gfx942", "gfx950") ? renamed : replace(op, '.' => '_')
+        insn = "v_mfma_f32_$suffix"
+        tt = mfma_tt(T, Float32, Device.MFMA_CDNA.ColMajor)
+        asm = compile_offline(mfma_kern, tt, :asm; dev_isa, backend)
+        @test count(insn, asm) == 1
+        if dev_isa == "gfx90a"
+            # cbsz, abid and blgp are zero, so no broadcasting
+            ir = compile_offline(mfma_kern, tt, :llvm; dev_isa, backend)
+            calls = filter(l -> occursin("call ", l) &&
+                                occursin("@llvm.amdgcn.mfma.f32.$op(", l), split(ir, '\n'))
+            @test length(calls) == 1 && occursin("i32 0, i32 0, i32 0)", only(calls))
+
+            tt = mfma_tt(T, Float16, Device.MFMA_CDNA.RowMajor)
+            asm = compile_offline(mfma_kern, tt, :asm; dev_isa, backend)
+            @test count(insn, asm) == 1
+        end
+    end
+end
+
 @testset "waves_per_eu" begin
     wpe_kern() = nothing
     function wpe_ir(; kwargs...)

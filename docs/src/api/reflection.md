@@ -26,3 +26,5 @@ a = AMDGPU.ones(Float32, 16); b = AMDGPU.ones(Float32, 16); c = similar(a)
 ```
 
 The non-macro forms (`AMDGPU.code_typed`, `AMDGPU.code_llvm`, `AMDGPU.code_gcn`, …) take a function and a tuple of argument types directly, mirroring `Base.code_typed` and friends. These reflection tools are inherited from [GPUCompiler.jl](https://github.com/JuliaGPU/GPUCompiler.jl); see its documentation for the full set of options each macro accepts.
+
+The compiler runs in the world AMDGPU.jl finished initializing in, both for kernel launches and for these reflection tools, so that the compiler code AMDGPU.jl precompiled stays usable when packages loaded later add methods to the functions it calls. Kernels and `@device_override`s defined later are still compiled, but methods added to the compiler itself after AMDGPU.jl initialized are ignored. When working on AMDGPU.jl's compiler with Revise.jl, call `GPUCompiler.unfreeze_compiler!()`, to run the compiler in the world of its caller instead for the rest of the session. Kernels that were compiled before a change stay cached, so use new ones to observe it.

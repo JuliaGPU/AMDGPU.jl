@@ -89,5 +89,12 @@ function KernelState(dev::HIPDevice, fun::HIP.HIPFunction)
     printf_ptr = :printf_hostcall in global_hostcalls ?
         Compiler.create_printf_output_context!() : C_NULL
 
-    return KernelState(exception_info(dev), fun.handle, malloc_ptr, free_ptr, print_ptr, printf_ptr)
+    return KernelState(exception_info(dev), fun.handle, malloc_ptr, free_ptr, print_ptr,
+                       printf_ptr, launch_seed())
 end
+
+# a private RNG, so that kernel launches don't advance the user's default RNG
+launch_rng() = get!(Random.Xoshiro, task_local_storage(), :AMDGPU_launch_rng)::Random.Xoshiro
+
+# a zero key marks the device RNG as unseeded, see `Philox2x32`
+@noinline launch_seed() = Random.rand(launch_rng(), UInt32(1):typemax(UInt32))
