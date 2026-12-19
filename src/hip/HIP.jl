@@ -122,9 +122,16 @@ function reclaim(bytes_to_keep::Integer = 0)
     trim(memory_pool(device()), bytes_to_keep)
 end
 
-function memcpy(dst, src, sz, kind, stream::HIPStream)
+# with `async`, the copy is queued on the stream without waiting for it, and can be captured
+# into a graph. `hipMemcpyWithStream` is refused on a stream that is capturing, whatever it
+# copies, and invalidates the capture.
+function memcpy(dst, src, sz, kind, stream::HIPStream; async::Bool=false)
     sz == 0 && return
-    HIP.hipMemcpyWithStream(dst, src, sz, kind, stream)
+    if async
+        hipMemcpyAsync(dst, src, sz, kind, stream)
+    else
+        hipMemcpyWithStream(dst, src, sz, kind, stream)
+    end
     return
 end
 

@@ -118,6 +118,30 @@ else
         copyto!(x2, h)
 
         @test Array(x2) == h
+
+        # Copy from d1 to d2 directly: the source can be freed right after the copy, and
+        # its memory allocated again. The stream of d2 is busy, so that a copy that is
+        # only queued on it is still pending by then. Repeated: the first copy between
+        # two devices takes long enough to hide that.
+        n = 2^22
+        AMDGPU.device!(d2)
+        w2 = AMDGPU.ones(Float32, 2^24)
+        function copy_then_free()
+            AMDGPU.device!(d1)
+            y1 = AMDGPU.fill(Int32(1), n)
+            AMDGPU.device!(d2)
+            y2 = AMDGPU.zeros(Int32, n)
+            for _ in 1:50
+                w2 .= w2 .* 0.5f0 .+ 1.0f0
+            end
+            copyto!(y2, y1)
+            AMDGPU.unsafe_free!(y1)
+            AMDGPU.device!(d1)
+            z1 = AMDGPU.fill(Int32(2), n)
+            AMDGPU.device!(d2)
+            return all(==(Int32(1)), Array(y2))
+        end
+        @test all([copy_then_free() for _ in 1:3])
     end
 
     @testset "Kernel" begin

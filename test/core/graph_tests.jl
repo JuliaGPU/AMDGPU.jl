@@ -70,6 +70,30 @@ using GPUArrays
         @test sum(z) == 16 * 3
     end
 
+    @testset "copy between device arrays" begin
+        x = AMDGPU.rand(Float32, 4, 16)
+        y = AMDGPU.zeros(Float32, 4, 16)
+        # arrays of bits unions hold their type tags in a second range of memory
+        u = ROCArray(Union{Int32, Float32}[isodd(i) ? Int32(i) : Float32(i) for i in 1:16])
+        v = ROCArray{Union{Int32, Float32}}(undef, 16)
+        AMDGPU.synchronize()
+        graph = AMDGPU.capture() do
+            copyto!(y, x)
+            copyto!(v, 9, u, 1, 8)
+            copyto!(v, 1, u, 9, 8)
+        end
+        exec = AMDGPU.instantiate(graph)
+        # a launch copies what the arrays hold then
+        for _ in 1:2
+            x .+= 1.0f0
+            AMDGPU.launch(exec)
+            @test Array(y) == Array(x)
+        end
+        w = circshift(Array(u), 8)
+        @test Array(v) == w
+        @test typeof.(Array(v)) == typeof.(w)
+    end
+
     @testset "finalizers left pending by a collection run during a capture" begin
         z = AMDGPU.zeros(Float32, 1024)
         # in a function, so that none of the arrays stays rooted in the testset's frame
