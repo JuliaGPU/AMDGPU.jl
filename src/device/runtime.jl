@@ -64,7 +64,3 @@ end
     signal_exception!(0 % Int32)
     return
 end
-
-function report_oom(sz::Csize_t)
-    return
-end

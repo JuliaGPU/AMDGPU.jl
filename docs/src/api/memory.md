@@ -84,6 +84,13 @@ shmem = sizeof(Float64) * length(RC)
 
 ## Device-Side Allocations
 
+Julia objects created in a kernel that only hold plain data, like a `Ref{Float32}`
+or an `MVector{4,Float32}`, are allocated in the private memory of the work-item
+when the compiler can't optimize them away.
+They are only visible to that work-item and live at most until the kernel returns.
+An object that may outlive the loop iteration or recursive call that allocates it
+is rejected when compiling the kernel.
+
 Global memory may be allocated/freed dynamically from kernels by calling
 `AMDGPU.Device.malloc(::Csize_t)::Ptr{Cvoid}`
 and `AMDGPU.Device.free(::Ptr{Cvoid})`.
