@@ -1,0 +1,47 @@
+# Pointer types of the arguments of the rocfft wrappers, in the format of
+# `gen/argtypes.jl`, written by `gen/rocptr_argtypes.jl` from the metadata of
+# ROCm/rocm-fortran-generator at 8dcb78e73b761743d3b8c9fcbed1e4de03270358 and the ROCm headers.
+# Not applied yet: for the change that introduces the ROCPtr types. Do not edit by
+# hand, change the Fortran metadata or the rules of `gen/rocptr_argtypes.jl` instead.
+
+[api.rocfft_brick_create.argtypes]
+1 = "Ref"
+
+[api.rocfft_cache_serialize.argtypes]
+1 = "Ref"
+2 = "Ref"
+
+[api.rocfft_execute.argtypes]
+2 = "Ptr{ROCPtr{Cvoid}}"
+3 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.rocfft_execution_info_create.argtypes]
+1 = "Ref"
+
+[api.rocfft_execution_info_set_load_callback.argtypes]
+3 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.rocfft_execution_info_set_load_callback_data.argtypes]
+2 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.rocfft_execution_info_set_store_callback.argtypes]
+3 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.rocfft_execution_info_set_store_callback_data.argtypes]
+2 = "Ptr{ROCPtr{Cvoid}}"
+
+[api.rocfft_execution_info_set_work_buffer.argtypes]
+2 = "ROCPtr"
+
+[api.rocfft_field_create.argtypes]
+1 = "Ref"
+
+[api.rocfft_plan_create.argtypes]
+1 = "Ref"
+
+[api.rocfft_plan_description_create.argtypes]
+1 = "Ref"
+
+[api.rocfft_plan_get_work_buffer_size.argtypes]
+2 = "Ref"
+
