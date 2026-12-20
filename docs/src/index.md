@@ -88,8 +88,8 @@ Pkg.add("AMDGPU")
 
 - Julia 1.10+
 - MI300X requires Julia 1.12+
-- 64-bit Linux or Windows
-- An AMD GPU driver: the `amdgpu` kernel driver on Linux, [AMD Software: Adrenalin Edition](https://www.amd.com/en/technologies/software) on Windows
+- 64-bit Linux (including WSL2) or Windows
+- An AMD GPU driver: the `amdgpu` kernel driver on Linux, [AMD Software: Adrenalin Edition](https://www.amd.com/en/technologies/software) on Windows and for WSL2
 
 The ROCm runtime and libraries are downloaded automatically, matching the GPUs detected on the host, so no ROCm installation is needed. To use a ROCm installed on the system instead, or when no GPU is visible at install time, see [Installation](@ref).
 

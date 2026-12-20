@@ -6,13 +6,12 @@ using AMDGPU.Device: WMMA_RDNA3, workitemIdx, workgroupIdx
 
 AMDGPU.allowscalar(false)
 
-# Only run WMMA_RDNA3 tests on RDNA3+ (gfx1100+)
+# WMMA_RDNA3 emits gfx11 intrinsics, which RDNA4 (gfx12) does not have: it uses WMMA_RDNA4.
 _arch_str = first(split(AMDGPU.HIP.gcn_arch(AMDGPU.device()), ':'))
 gfx = parse(Int, _arch_str[4:end]; base=16)  # hex: gfx90a
 is_rdna3 = 0x1100 ≤ gfx < 0x1200
-is_rdna4 = 0x1200 ≤ gfx < 0x1300
-if !is_rdna3 && !is_rdna4
-    @info "Skipping WMMA_RDNA3 tests (requires RDNA3+)"
+if !is_rdna3
+    @info "Skipping WMMA_RDNA3 tests (requires RDNA3 / gfx11)"
 else
     # Tile base pointer + stride for A (M×K) by layout.
     _a_tile(ptr, ::Type{WMMA_RDNA3.ColMajor}, tile_row, k, M, K, ::Type{T}) where T =
