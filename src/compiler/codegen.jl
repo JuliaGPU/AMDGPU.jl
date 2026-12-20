@@ -129,7 +129,11 @@ function GPUCompiler.finish_module!(
         attrs = entry.function_attributes
         push!(attrs, target_cpu_attr)
         push!(attrs, target_features_attr)
-        if job.config.params.unsafe_fp_atomics
+        # Before LLVM 20 the back-end only understood the function attribute.
+        # Newer bitcode readers upgrade it to metadata on *every* FP atomic,
+        # overriding the per-instruction choices in annotate_atomics!.
+        if job.config.target.backend === :inprocess && Base.libllvm_version < v"20" &&
+           job.config.params.unsafe_fp_atomics
             push!(attrs, StringAttribute("amdgpu-unsafe-fp-atomics", "true"))
         end
         push!(attrs, implicitarg_attr)
@@ -149,16 +153,13 @@ function GPUCompiler.finish_module!(
     target_fns = ("signal_exception", "malloc", "__throw_", "throw_boundserror")
 
     for fn in mod.functions
-        do_inline = any(occursin.(target_fns, fn.name))
-        if job.config.params.unsafe_fp_atomics || do_inline
-            attrs = fn.function_attributes
-
-            if do_inline && !haskey(attrs, :alwaysinline)
-                # the two are mutually exclusive, and some matched functions are
-                # `@noinline` in Base (e.g. `_throw_boundserror_indices` on Julia 1.14)
-                delete!(attrs, :noinline)
-                push!(attrs, EnumAttribute(:alwaysinline))
-            end
+        any(occursin.(target_fns, fn.name)) || continue
+        attrs = fn.function_attributes
+        if !haskey(attrs, :alwaysinline)
+            # the two are mutually exclusive, and some matched functions are
+            # `@noinline` in Base (e.g. `_throw_boundserror_indices` on Julia 1.14)
+            delete!(attrs, :noinline)
+            push!(attrs, EnumAttribute(:alwaysinline))
         end
     end
 
@@ -207,7 +208,12 @@ end
 # LLVM 24 renamed the metadata (llvm/llvm-project#217585) and only upgrades the old name
 # when reading IR, which the in-process back-end doesn't do.
 function denormal_metadata_name(target::GCNCompilerTarget)
-    llvm = target.backend === :external ? external_llvm_version() : Base.libllvm_version
+    llvm = if isdefined(GPUCompiler, :toolchain_library)
+        # With the llvmgpu toolchain, :external uses libLLVMGPU instead of libamdgpu.
+        GPUCompiler.backend_llvm_version(target)
+    else
+        target.backend === :external ? external_llvm_version() : Base.libllvm_version
+    end
     llvm >= v"24" ? "atomic.ignore.denormal.mode" : "amdgpu.ignore.denormal.mode"
 end
 
