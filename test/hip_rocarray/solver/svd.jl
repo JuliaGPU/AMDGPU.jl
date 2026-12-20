@@ -169,6 +169,104 @@ end
     end
 end
 
+@testset "batched SVD, elty = $elty, $(sz[1])×$(sz[2])" for
+        elty in [Float32, Float64, ComplexF32, ComplexF64], sz in ((m, n), (n, m))
+    R = real(elty)
+    b = 3
+    A = rand(elty, sz..., b)
+    k = minimum(sz)
+    refS = stack(svdvals(A[:, :, i]) for i in 1:b)
+    function check_svd(U, S, Vt)
+        hU, hS, hVt = Array(U), Array(S), Array(Vt)
+        @test hS ≈ refS
+        for i in 1:b
+            @test hU[:, 1:k, i] * Diagonal(hS[:, i]) * hVt[1:k, :, i] ≈ A[:, :, i]
+        end
+    end
+    pointers(A) = [ROCMatrix(A[:, :, i]) for i in 1:b]
+    shapes = (((sz[1], k), (k, sz[2])), ((sz[1], sz[1]), (sz[2], sz[2])), ((sz[1], k), (sz[2], sz[2])))
+    @testset "$kind" for kind in (:pointers, :strided)
+        batch = kind === :pointers ? pointers : ROCArray
+        gesvd = kind === :pointers ? rocSOLVER.gesvd_batched! : rocSOLVER.gesvd_strided_batched!
+        gesdd = kind === :pointers ? rocSOLVER.gesdd_batched! : rocSOLVER.gesdd_strided_batched!
+        gesvdj = kind === :pointers ? rocSOLVER.gesvdj_batched! : rocSOLVER.gesvdj_strided_batched!
+        @testset "$f with outputs" for f in (gesvd, gesdd, gesvdj)
+            for (szU, szVt) in shapes
+                dS, dU, dVt = ROCMatrix{R}(undef, k, b), ROCArray{elty}(undef, szU..., b),
+                              ROCArray{elty}(undef, szVt..., b)
+                U, S, Vt = f(batch(A), dS, dU, dVt)
+                @test U === dU && S === dS && Vt === dVt
+                check_svd(U, S, Vt)
+            end
+            U, S, Vt = f(batch(A), ROCMatrix{R}(undef, k, b), ROCArray{elty}(undef, sz[1], 0, b),
+                         ROCArray{elty}(undef, 0, sz[2], b))
+            @test Array(S) ≈ refS
+            @test_throws DimensionMismatch f(batch(A), ROCMatrix{R}(undef, k, b - 1),
+                                             ROCArray{elty}(undef, sz[1], k, b), ROCArray{elty}(undef, k, sz[2], b))
+            @test_throws DimensionMismatch f(batch(A), ROCMatrix{R}(undef, k, b),
+                                             ROCArray{elty}(undef, sz[1], k, b - 1), ROCArray{elty}(undef, k, sz[2], b))
+            f === gesvdj || check_svd(f(batch(A))...)
+        end
+        @testset "allocating forms" begin
+            check_svd(gesvd('S', 'S', batch(A))...)
+            U, S, Vt = gesdd('A', 'A', batch(A))
+            @test size(U) == (sz[1], sz[1], b) && size(Vt) == (sz[2], sz[2], b)
+            check_svd(U, S, Vt)
+            U, S, Vt = gesvd('N', 'N', batch(A))
+            @test U === C_NULL && Vt === C_NULL && Array(S) ≈ refS
+            U, S, Vt, residual, n_sweeps, info = gesvdj(batch(A))
+            check_svd(U, S, Vt)
+            @test info == zeros(Cint, b) && length(residual) == length(n_sweeps) == b
+            U, S, Vt, residual, n_sweeps, info = gesvdj(batch(A); jobu = 'N', jobvt = 'N', check = false)
+            @test U === C_NULL && info isa ROCVector{Cint} && Array(S) ≈ refS
+            @test_throws ArgumentError gesdd('O', 'N', batch(A))
+            @test_throws ArgumentError gesvdj(batch(A); jobu = 'O')
+        end
+        @testset "failures" begin
+            nanA = fill(elty(NaN), sz..., b)
+            @test_throws LAPACKException gesvd('S', 'S', batch(nanA))
+            # 64×64 as in the gesvdj! test: up to 58×58, rocSOLVER's Jacobi method runs
+            # in a single kernel and reports no failure with `max_sweeps = 1`
+            J = randn(elty, 64, 64, b)
+            @test_throws LAPACKException gesvdj(batch(J), ROCMatrix{R}(undef, 64, b),
+                                                ROCArray{elty}(undef, 64, 64, b),
+                                                ROCArray{elty}(undef, 64, 64, b); max_sweeps = 1)
+        end
+    end
+
+    # a strided batch can be overwritten with its singular vectors
+    dA = ROCArray(A)
+    if sz[1] >= sz[2]
+        U, S, Vt = rocSOLVER.gesvd_strided_batched!(dA, ROCMatrix{R}(undef, k, b), dA, ROCArray{elty}(undef, k, sz[2], b))
+        @test U === dA
+    else
+        U, S, Vt = rocSOLVER.gesvd_strided_batched!(dA, ROCMatrix{R}(undef, k, b), ROCArray{elty}(undef, sz[1], k, b), dA)
+        @test Vt === dA
+    end
+    check_svd(U, S, Vt)
+
+    # empty matrices, and an empty strided batch
+    for (szA, nb) in (((0, sz[2]), b), ((sz[1], 0), b), (sz, 0))
+        kA = minimum(szA)
+        for (f, g) in ((rocSOLVER.gesvd_batched!, rocSOLVER.gesvd_strided_batched!),
+                       (rocSOLVER.gesdd_batched!, rocSOLVER.gesdd_strided_batched!),
+                       (rocSOLVER.gesvdj_batched!, rocSOLVER.gesvdj_strided_batched!))
+            outs = () -> (ROCMatrix{R}(undef, kA, nb), ROCArray{elty}(undef, szA[1], kA, nb),
+                          ROCArray{elty}(undef, kA, szA[2], nb))
+            U, S, Vt = g(ROCArray{elty}(undef, szA..., nb), outs()...)
+            @test size(S) == (kA, nb)
+            nb > 0 && (U, S, Vt = f([ROCMatrix{elty}(undef, szA...) for _ in 1:nb], outs()...))
+            @test size(S) == (kA, nb)
+        end
+        U, S, Vt, residual, n_sweeps, info = rocSOLVER.gesvdj_strided_batched!(ROCArray{elty}(undef, szA..., nb))
+        @test info == zeros(Cint, nb) && n_sweeps == zeros(Cint, nb)
+    end
+
+    # the matrices of a pointer batch must agree
+    @test_throws DimensionMismatch rocSOLVER.gesvd_batched!([ROCMatrix(A[:, :, 1]), ROCMatrix(A[1:end-1, :, 2])])
+    @test_throws ArgumentError rocSOLVER.gesvd_batched!(ROCMatrix{elty}[])
+end
+
 @testset "svd / svdvals" begin
     using AMDGPU.rocSOLVER: QRAlgorithm, JacobiAlgorithm
 
