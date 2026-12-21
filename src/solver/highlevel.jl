@@ -1670,21 +1670,24 @@ function svx_maxnsv(srange::Char, k, il, iu)
     srange == 'I' ? max(iu - il + 1, 0) : k
 end
 
-# rocSOLVER's `gesvdx` finds no singular values for a matrix with a single row or column
-# (ROCm 7.2), so compute its SVD directly: `σ = norm(A)`, and the normalized row or column.
+# For a matrix with a single row or column, rocSOLVER's `gesvdx` (ROCm 7.2.3 and 10.2) often
+# finds no singular value (`nsv = 0`, `info = 0`) for the range of all of them or of an index;
+# a range of values works. So compute its SVD directly: `σ = norm(A)`, and the normalized row
+# or column.
 function gesvdx_rank1!(A::StridedROCMatrix{T}, S, U, Vt, jobu, jobvt) where {T}
-    m, n = size(A)
+    n = size(A, 2)
     σ = norm(A)
     fill!(view(S, 1:1), σ)
     # `x` holds the normalized vector, `e` the trivial one
-    x, e, len = n == 1 ? (jobu == 'S' ? view(U, :, 1) : nothing, jobvt == 'S' ? view(Vt, 1, :) : nothing, m) :
-                         (jobvt == 'S' ? view(Vt, 1, :) : nothing, jobu == 'S' ? view(U, :, 1) : nothing, n)
+    x, e = n == 1 ? (jobu == 'S' ? view(U, :, 1) : nothing, jobvt == 'S' ? view(Vt, 1, :) : nothing) :
+                    (jobvt == 'S' ? view(Vt, 1, :) : nothing, jobu == 'S' ? view(U, :, 1) : nothing)
     if x !== nothing
-        a = n == 1 ? view(A, :, 1) : view(A, 1, :)
         if iszero(σ)
-            x .= T.((1:len) .== 1)
+            # any unit vector
+            fill!(x, zero(T))
+            fill!(view(x, 1:1), one(T))
         else
-            x .= a ./ σ
+            x .= (n == 1 ? view(A, :, 1) : view(A, 1, :)) ./ σ
         end
     end
     e === nothing || fill!(e, one(T))
@@ -1827,8 +1830,11 @@ an index in the unit range `irange`, those in `[vl, vu)`, or all of them. `S` ha
 `length(irange)`; pass an empty `U` or `Vt` to not compute it. Without `S`, `U` and `Vt`,
 they are allocated for `min(m, n)` singular values. Reading `nsv` always synchronizes.
 
-rocSOLVER finds no singular values for a matrix with a single row or column; such matrices
-are decomposed directly instead.
+rocSOLVER can miss the singular value of a matrix with a single row or column; such
+matrices are decomposed directly instead. As with LAPACK's `gesvdx`, the singular vectors
+of singular values that are zero or below about `10eps` times the largest one (of a
+rank-deficient `A`) can be far from orthogonal, without an error: use [`gesvd!`](@ref) for
+those.
 
 Throws a `LAPACKException` when singular vectors did not converge; `check = false` skips
 reading the status, see [`check_info`](@ref).

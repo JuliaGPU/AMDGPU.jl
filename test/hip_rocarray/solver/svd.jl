@@ -286,6 +286,13 @@ end
     @test Array(S) ≈ refS
     check_vectors(U, S, Vt, 1:k)
 
+    # a zero row or column: any unit vector is a singular vector
+    if k == 1
+        U, S, Vt, nsv = rocSOLVER.gesvdx!(ROCMatrix(zeros(elty, sz...)))
+        @test nsv == 1 && iszero(Array(S))
+        @test Array(U)' * Array(U) ≈ I && Array(Vt) * Array(Vt)' ≈ I
+    end
+
     # by index
     irange = k == 1 ? (1:1) : (2:k)
     dS = ROCVector{R}(undef, k)

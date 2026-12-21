@@ -54,7 +54,7 @@ Lower-level routines are available in the `AMDGPU.rocBLAS` and `AMDGPU.rocSOLVER
 
 ### Checking solver results
 
-rocSOLVER writes the status of a routine (LAPACK's `info`) to device memory. `gesvd!`, `gesdd!`, `gesvdj!`, `syev!`/`heev!`, `syevd!`/`heevd!`, `syevj!`/`heevj!`, `syevx!`/`heevx!`, `sygvd!`/`hegvd!`, `geblttrf!`, and the batched SVDs `gesvd_batched!`, `gesdd_batched!` and `gesvdj_batched!` and their `_strided_batched!` forms read it after the call, which synchronizes the stream, and throw as LinearAlgebra's LAPACK wrappers do: an `ArgumentError` for an invalid argument, a `LAPACKException` when the routine did not converge, a `PosDefException` when the `B` of a generalized eigenproblem is not positive definite.
+rocSOLVER writes the status of a routine (LAPACK's `info`) to device memory. `gesvd!`, `gesdd!`, `gesvdj!`, `syev!`/`heev!`, `syevd!`/`heevd!`, `syevj!`/`heevj!`, `syevx!`/`heevx!`, `sygvd!`/`hegvd!`, `geblttrf!`, `gesvdx!`, and the batched SVDs `gesvd_batched!`, `gesdd_batched!`, `gesvdj_batched!` and `gesvdx_batched!` and their `_strided_batched!` forms read it after the call, which synchronizes the stream, and throw as LinearAlgebra's LAPACK wrappers do: an `ArgumentError` for an invalid argument, a `LAPACKException` when the routine did not converge, a `PosDefException` when the `B` of a generalized eigenproblem is not positive definite.
 
 With `check = false` the status is not read: the wrapper does not synchronize, a failure goes unreported, and the results are then garbage (`gesvdj!` returns `residual`, `n_sweeps` and `info` as device arrays). rocSOLVER routines also synchronize internally (in ROCm 7.2.3 `gesvd` and `syevd` always, `gesvdj` beyond a few dozen rows), so only small Jacobi SVDs actually run ahead of the host. The wrappers that return `info` (`potrf!`, `getrf!`, `sytrf!`, the batched factorizations) always read it.
 
@@ -75,12 +75,15 @@ AMDGPU.rocSOLVER.check_info
 AMDGPU.rocSOLVER.gesvd!
 AMDGPU.rocSOLVER.gesdd!
 AMDGPU.rocSOLVER.gesvdj!
+AMDGPU.rocSOLVER.gesvdx!
 AMDGPU.rocSOLVER.gesvd_batched!
 AMDGPU.rocSOLVER.gesvd_strided_batched!
 AMDGPU.rocSOLVER.gesdd_batched!
 AMDGPU.rocSOLVER.gesdd_strided_batched!
 AMDGPU.rocSOLVER.gesvdj_batched!
 AMDGPU.rocSOLVER.gesvdj_strided_batched!
+AMDGPU.rocSOLVER.gesvdx_batched!
+AMDGPU.rocSOLVER.gesvdx_strided_batched!
 AMDGPU.rocSOLVER.syev!
 AMDGPU.rocSOLVER.heev!
 AMDGPU.rocSOLVER.syevd!
