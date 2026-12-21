@@ -113,14 +113,19 @@ end
 
 function memcpy!(dst, src, bytesize::Int; stream::HIP.HIPStream)
     bytesize == 0 && return
-    dst_type = attributes(convert(Ptr{Cvoid}, dst)).type
-    src_type = attributes(convert(Ptr{Cvoid}, src)).type
-    kind = if src_type == HIP.hipMemoryTypeDevice
-        dst_type == HIP.hipMemoryTypeDevice ? HIP.hipMemcpyDeviceToDevice : HIP.hipMemcpyDeviceToHost
+    dst_attrs = attributes(convert(Ptr{Cvoid}, dst))
+    src_attrs = attributes(convert(Ptr{Cvoid}, src))
+    kind = if src_attrs.type == HIP.hipMemoryTypeDevice
+        dst_attrs.type == HIP.hipMemoryTypeDevice ? HIP.hipMemcpyDeviceToDevice : HIP.hipMemcpyDeviceToHost
     else
-        dst_type == HIP.hipMemoryTypeDevice ? HIP.hipMemcpyHostToDevice : HIP.hipMemcpyHostToHost
+        dst_attrs.type == HIP.hipMemoryTypeDevice ? HIP.hipMemcpyHostToDevice : HIP.hipMemcpyHostToHost
     end
-    HIP.memcpy(dst, src, bytesize, kind, stream)
+    # a copy within the device of the stream is queued on it, like a kernel: HIP doesn't
+    # wait for such a copy on the host anyway. one that involves another device is waited
+    # for: memory that is freed after it could be handed out again before it has been read.
+    async = kind == HIP.hipMemcpyDeviceToDevice &&
+        dst_attrs.device == src_attrs.device == HIP.device_id(stream.device)
+    HIP.memcpy(dst, src, bytesize, kind, stream; async)
     return
 end
 

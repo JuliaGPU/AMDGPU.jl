@@ -8,6 +8,7 @@ using AMDGPU: ROCArray
 
 using AMDGPU.rocFFT
 using FFTW
+using LinearAlgebra: mul!
 
 N1 = 8
 N2 = 32
@@ -405,6 +406,30 @@ end
             nothing
         end
         @test d_Y !== nothing && isapprox(collect(d_Y), Y; rtol=rtol(Float32), atol=atol(Float32))
+    end
+end
+
+@testset "Graph capture" begin
+    X = rand(Float32, N2, N1)
+    Y = rfft(X, 1)
+    dX, dY = ROCArray(X), ROCArray(Y)
+    p = plan_rfft(dX, 1)
+    # the inverse real transform overwrites its input, so it runs on a copy of it
+    pinv = plan_brfft(dY, N2, 1)
+    dZ = pinv * (p * dX)    # compiled and planned outside of the capture
+    AMDGPU.synchronize()
+    graph = AMDGPU.capture() do
+        mul!(dY, p, dX)
+        mul!(dZ, pinv, dY)
+    end
+    exec = AMDGPU.instantiate(graph)
+    # a launch transforms what the arrays hold then
+    for _ in 1:2
+        X = rand(Float32, N2, N1)
+        copyto!(dX, X)
+        AMDGPU.launch(exec)
+        @test isapprox(collect(dY), rfft(X, 1); rtol=rtol(Float32), atol=atol(Float32))
+        @test isapprox(collect(dZ), N2 .* X; rtol=rtol(Float32), atol=atol(Float32))
     end
 end
 

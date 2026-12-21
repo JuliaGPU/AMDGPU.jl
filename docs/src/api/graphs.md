@@ -22,6 +22,7 @@ However, if your code contains more complex flow, it requires more preparations:
 - code **must not** result in hostcall invocation.
 - if code contains malloc and respective frees, then it can be captured and relaunched as is.
 - if code contains **only** allocations (without freeing), allocations must be cached with `GPUArrays.@cached` beforehand (see example below).
+- copies between arrays on the device can be captured, copies from and to host memory (e.g. `Array(x)`) can not: they wait for the data.
 - other unsupported operations (e.g. RNG init) must be done beforehand as well.
 - updating graph, does not update allocated pointers, only instantiation is supported in such cases.
 
