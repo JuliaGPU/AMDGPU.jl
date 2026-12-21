@@ -44,6 +44,19 @@ using Adapt
     end
 end
 
+@testset "sparse of a sparse matrix" begin
+    for T in (ROCSparseMatrixCSC, ROCSparseMatrixCSR, ROCSparseMatrixCOO)
+        x = T(sparse([1, 2, 3], [2, 3, 4], Float32[1, 2, 3], 4, 4))
+        y = sparse(x)
+        @test y isa T{Float32}
+        @test y !== x
+        @test collect(y) == collect(x)
+        # the copy doesn't share storage with the input
+        nonzeros(y) .= 0
+        @test collect(x) != collect(y)
+    end
+end
+
 @testset "sparse with Int32 indices" begin
     I = Int32[1,2,3] |> roc
     J = Int32[2,3,4] |> roc

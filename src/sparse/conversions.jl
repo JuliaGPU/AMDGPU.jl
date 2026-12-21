@@ -50,8 +50,9 @@ function SparseArrays.sparse(
     end
 end
 
+# like `sparse(::SparseMatrixCSC)`, never return the input itself
 for SparseMatrixType in (:ROCSparseMatrixCSC, :ROCSparseMatrixCSR, :ROCSparseMatrixCOO)
-    @eval SparseArrays.sparse(A::$SparseMatrixType) = A
+    @eval SparseArrays.sparse(A::$SparseMatrixType) = copy(A)
 end
 
 # The SparseArrays fallback for `sparse(::HermOrSym)` only knows `SparseMatrixCSC` parents,
