@@ -2,6 +2,9 @@
 
 ## API functions
 
+# Descriptors hold raw pointers. Use `GC.@preserve` to keep the arrays alive until the call is
+# submitted. After that, freeing the buffers waits for the work to finish.
+
 function sparsetodense(A::Union{ROCSparseMatrixCSC{T},ROCSparseMatrixCSR{T},ROCSparseMatrixCOO{T}}, index::SparseChar,
                        algo::rocsparse_sparse_to_dense_alg=rocsparse_sparse_to_dense_alg_default) where {T}
     m,n = size(A)
@@ -16,7 +19,7 @@ function sparsetodense(A::Union{ROCSparseMatrixCSC{T},ROCSparseMatrixCSR{T},ROCS
     end
 
     buffer_size = Ref{Csize_t}()
-    with_workspace(bufferSize) do buffer
+    GC.@preserve A with_workspace(bufferSize) do buffer
         buffer_size[] = sizeof(buffer)
         rocsparse_sparse_to_dense(handle(), desc_sparse, desc_dense, algo, buffer_size, buffer)
     end
@@ -46,7 +49,7 @@ function densetosparse(A::ROCMatrix{T}, fmt::Symbol, index::SparseChar,
     end
 
     buffer_size = Ref{Csize_t}()
-    return with_workspace(bufferSize) do buffer
+    return GC.@preserve A with_workspace(bufferSize) do buffer
         buffer_size[] = sizeof(buffer)
         # Analysis
         rocsparse_dense_to_sparse(handle(), desc_dense, desc_sparse, algo, C_NULL, buffer)
@@ -79,28 +82,28 @@ end
 function gather!(X::ROCSparseVector, Y::ROCVector, index::SparseChar)
     descX = ROCSparseVectorDescriptor(X, index)
     descY = ROCDenseVectorDescriptor(Y)
-    rocsparse_gather(handle(), descY, descX)
+    GC.@preserve X Y rocsparse_gather(handle(), descY, descX)
     X
 end
 
 function scatter!(Y::ROCVector, X::ROCSparseVector, index::SparseChar)
     descX = ROCSparseVectorDescriptor(X, index)
     descY = ROCDenseVectorDescriptor(Y)
-    rocsparse_scatter(handle(), descX, descY)
+    GC.@preserve X Y rocsparse_scatter(handle(), descX, descY)
     return Y
 end
 
 function axpby!(alpha::Number, X::ROCSparseVector{T}, beta::Number, Y::ROCVector{T}, index::SparseChar) where {T}
     descX = ROCSparseVectorDescriptor(X, index)
     descY = ROCDenseVectorDescriptor(Y)
-    rocsparse_axpby(handle(), Ref{T}(alpha), descX, Ref{T}(beta), descY)
+    GC.@preserve X Y rocsparse_axpby(handle(), Ref{T}(alpha), descX, Ref{T}(beta), descY)
     return Y
 end
 
 function rot!(X::ROCSparseVector{T}, Y::ROCVector{T}, c::Number, s::Number, index::SparseChar) where {T}
     descX = ROCSparseVectorDescriptor(X, index)
     descY = ROCDenseVectorDescriptor(Y)
-    rocsparse_rot(handle(), Ref{T}(c), Ref{T}(s), descX, descY)
+    GC.@preserve X Y rocsparse_rot(handle(), Ref{T}(c), Ref{T}(s), descX, descY)
     return X, Y
 end
 
@@ -116,7 +119,7 @@ function vv!(transx::SparseChar, X::ROCSparseVector{T}, Y::DenseROCVector{T}, in
     end
 
     buffer_size = Ref{Csize_t}()
-    with_workspace(bufferSize) do buffer
+    GC.@preserve X Y with_workspace(bufferSize) do buffer
         buffer_size[] = sizeof(buffer)
         rocsparse_spvv(handle(), transx, descX, descY, result, T, buffer_size, buffer)
     end
@@ -157,7 +160,7 @@ plan_type(::SpMVKey) = SpMVPlan
 plan_type(::SpMMKey) = SpMMPlan
 
 function AnalysisPlan(
-    key::SpMVKey, A::AnalyzedMatrix, X::DenseROCVector{T}, Y::DenseROCVector{T},
+    key::SpMVKey, A::ROCCanonicalMatrix, X::DenseROCVector{T}, Y::DenseROCVector{T},
 ) where T
     transa, index, algo = key
     descA = ROCSparseMatrixDescriptor(A, index)
@@ -177,7 +180,7 @@ function AnalysisPlan(
 end
 
 function AnalysisPlan(
-    key::SpMMKey, A::AnalyzedMatrix, B::DenseROCMatrix{T}, C::DenseROCMatrix{T},
+    key::SpMMKey, A::ROCCanonicalMatrix, B::DenseROCMatrix{T}, C::DenseROCMatrix{T},
 ) where T
     transa, transb, index, algo, sparse_transposed, dense_transposed = key
     descA = ROCSparseMatrixDescriptor(A, index; transposed=sparse_transposed)
@@ -200,11 +203,14 @@ end
 # sizes would otherwise add a plan each.
 const MAX_ANALYSIS_PLANS = 8
 
-# The plan cached on `A` for the product of `key` with the dense operands `X` and `Y`,
-# analyzing `A` if there is none yet. Call with `A.analysis_cache.lock` held.
-function analysis_plan(key, A::AnalyzedMatrix, X, Y)
+# Look up or build a plan for `key`. Call this with the lock of the cache held.
+function analysis_plan(key, A::ROCCanonicalMatrix, X, Y)
     P = plan_type(key)
-    plans = A.analysis_cache.plans
+    # A cached descriptor already holds pointers. Convert the buffers again to make this stream
+    # their owner, so that the product waits for work on another stream, and freeing the buffers
+    # waits for the product.
+    foreach(pointer, GPUArrays.sparse_buffers(A))
+    plans = GPUArrays.sparse_cache(A).plans
     for (i, plan) in enumerate(plans)
         # `plans` holds both kinds of plan; the check on the concrete type makes the
         # accesses below static
@@ -235,9 +241,9 @@ Performs `Y = alpha * op(A) * X + beta * Y` with `rocsparse_spmv`.
 
 rocSPARSE analyzes the sparsity pattern of `A` before the first product. With the ROCm 6
 runtime and later, that analysis is kept on `A` and reused by the following products with the
-same `transa`, `index` and `algo`. It is discarded when a field of `A` is assigned or `A` is
-the destination of `copyto!`. After writing new indices into the index arrays of `A` in
-place, call [`reset_analysis_cache!`](@ref).
+same `transa`, `index` and `algo`. It is discarded when `A` is the destination of `copyto!` or
+of another operation that changes its sparsity pattern. After writing new indices into the
+index arrays of `A` in place, call [`reset_analysis_cache!`](@ref).
 """
 function mv!(
     transa::SparseChar, alpha::Number, A::Union{ROCSparseMatrixCSR{T}, ROCSparseMatrixCSC{T}, ROCSparseMatrixCOO{T}},
@@ -256,7 +262,7 @@ function mv!(
     end
 
     if HIP.runtime_version() ≥ v"6-"
-        @lock A.analysis_cache.lock begin
+        GC.@preserve A X Y @lock GPUArrays.sparse_cache(A).lock begin
             plan = analysis_plan((transa, index, algo), A, X, Y)
             # The row-wise CSR kernel accumulates long rows onto `beta * Y`, which leaves
             # non-finite entries of `Y` in place and loses the digits of the result that
@@ -283,7 +289,7 @@ function mv!(
                 Ref{T}(beta), descY, T, algo, out, C_NULL)
             return out[]
         end
-        with_workspace(bufferSize) do buffer
+        GC.@preserve A X Y with_workspace(bufferSize) do buffer
             rocsparse_spmv(
                 handle(), transa, Ref{T}(alpha), descA, descX,
                 Ref{T}(beta), descY, T, algo, Ref{Csize_t}(sizeof(buffer)), buffer)
@@ -296,14 +302,14 @@ end
 # from an earlier product with the same `SpMMKey`. `sparse_transposed` and `dense_transposed`
 # tell whether `A`, and `B` and `C`, are described to rocSPARSE through their transposes.
 function spmm!(
-    transa::SparseChar, transb::SparseChar, alpha::Number, A::AnalyzedMatrix,
+    transa::SparseChar, transb::SparseChar, alpha::Number, A::ROCCanonicalMatrix,
     B::DenseROCMatrix{T}, beta::Number, C::DenseROCMatrix{T}, index::SparseChar,
     algo::rocsparse_spmm_alg; sparse_transposed::Bool, dense_transposed::Bool,
 ) where T
     key = (
         transa, transb, index, algo, sparse_transposed, dense_transposed,
         size(B), stride(B, 2), size(C), stride(C, 2))
-    @lock A.analysis_cache.lock begin
+    GC.@preserve A B C @lock GPUArrays.sparse_cache(A).lock begin
         plan = analysis_plan(key, A, B, C)
         rocsparse_dnmat_set_values(plan.descX, B)
         rocsparse_dnmat_set_values(plan.descY, C)
@@ -395,47 +401,25 @@ function mm!(transa::SparseChar, transb::SparseChar, alpha::Number, A::DenseROCM
         sparse_transposed, dense_transposed=true)
 end
 
+# This can resize the buffers of `C`, so it must not share them with another array.
 function gemm!(
     transa::SparseChar, transb::SparseChar, α::Number, A::ROCSparseMatrixCSR{T},
     B::ROCSparseMatrixCSR{T}, β::Number, C::ROCSparseMatrixCSR{T},
     index::SparseChar,
 ) where T
-    m, k = size(A)
-    n = size(C)[2]
-    alpha = convert(T, α)
-    beta = convert(T, β)
-
-    if transa == 'N' && transb == 'N'
-        chkmmdims(B,C,k,n,m,n)
-    else
-        throw(ArgumentError("Sparse mm! only supports transa ($transa) = 'N' and transb ($transb) = 'N'"))
-    end
-
-    descA = ROCSparseMatrixDescriptor(A, index)
-    descB = ROCSparseMatrixDescriptor(B, index)
-    descC = ROCSparseMatrixDescriptor(C, index)
-
-    function bufferSize()
-        out = Ref{Csize_t}(0)
-        rocsparse_spgemm(
-            handle(), transa, transb, Ref{T}(alpha), descA, descB, Ref{T}(beta),
-            descC, descC, T, rocsparse_spgemm_alg_default,
-            rocsparse_spgemm_stage_buffer_size, out, C_NULL)
-        return out[]
-    end
-    with_workspace(bufferSize) do buffer
-        buffer_len_ref = Ref{Csize_t}(sizeof(buffer))
-        rocsparse_spgemm(
-            handle(), transa, transb, Ref{T}(alpha), descA, descB, Ref{T}(beta),
-            descC, descC, T, rocsparse_spgemm_alg_default,
-            rocsparse_spgemm_stage_nnz, buffer_len_ref, buffer)
-        rocsparse_spgemm(
-            handle(), transa, transb, Ref{T}(alpha), descA, descB, Ref{T}(beta),
-            descC, descC, T, rocsparse_spgemm_alg_default,
-            rocsparse_spgemm_stage_compute, buffer_len_ref, buffer)
-    end
-    return C
+    P = gemm(transa, transb, α, A, B, index)
+    size(P) == size(C) ||
+        throw(DimensionMismatch("C has dimensions $(size(C)), the product has $(size(P))"))
+    β = convert(T, β)
+    iszero(β) && return copyto!(C, P)
+    index == 'O' && return copyto!(C, P .+ β .* C)
+    # GPUArrays' broadcast needs one-based indices
+    R = shift_indices(P, 1) .+ β .* shift_indices(C, 1)
+    return copyto!(C, shift_indices(R, -1))
 end
+# this shares the values of `A`
+shift_indices(A::ROCSparseMatrixCSR{<:Any,Ti}, offset) where {Ti} =
+    GPUSparseMatrixCSR(A.rowPtr .+ Ti(offset), A.colVal .+ Ti(offset), A.nzVal, size(A))
 
 function gemm(
     transa::SparseChar, transb::SparseChar, α::Number,
@@ -467,7 +451,7 @@ function gemm(
         return out[]
     end
 
-    return with_workspace(bufferSize) do buffer
+    return GC.@preserve A B with_workspace(bufferSize) do buffer
         buffer_len_ref = Ref{Csize_t}(sizeof(buffer))
         rocsparse_spgemm(
             handle(), transa, transb, Ref{T}(alpha), descA, descB, Ref{T}(beta),
@@ -546,7 +530,7 @@ function sv!(transa::SparseChar, uplo::SparseChar, diag::SparseChar,
     descX = ROCDenseVectorDescriptor(X)
     descY = ROCDenseVectorDescriptor(Y)
 
-    spsv!(transa, alpha, descA, descX, descY, T, algo)
+    GC.@preserve A X Y spsv!(transa, alpha, descA, descX, descY, T, algo)
     return Y
 end
 
@@ -611,7 +595,7 @@ function sm!(transa::SparseChar, transb::SparseChar, uplo::SparseChar, diag::Spa
     descB = ROCDenseMatrixDescriptor(B)
     descC = ROCDenseMatrixDescriptor(C)
 
-    spsm!(transa, transb, alpha, descA, descB, descC, T, algo)
+    GC.@preserve A B C spsm!(transa, transb, alpha, descA, descB, descC, T, algo)
     return C
 end
 
@@ -644,7 +628,7 @@ function sddmm!(transa::SparseChar, transb::SparseChar, alpha::Number, A::DenseR
         rocsparse_sddmm_buffer_size(handle(), transa, transb, Ref{T}(alpha), descA, descB, Ref{T}(beta), descC, T, algo, out)
         return out[]
     end
-    with_workspace(bufferSize) do buffer
+    GC.@preserve A B C with_workspace(bufferSize) do buffer
         rocsparse_sddmm_preprocess(handle(), transa, transb, Ref{T}(alpha), descA, descB, Ref{T}(beta), descC, T, algo, buffer)
         rocsparse_sddmm(handle(), transa, transb, Ref{T}(alpha), descA, descB, Ref{T}(beta), descC, T, algo, buffer)
     end

@@ -125,7 +125,7 @@ end
     A = sprand(T, m, n, 0.02)
     A[7, :] = rand(T, n)
     dA = SparseMatrixType(A)
-    plans = dA.analysis_cache.plans
+    plans = AMDGPU.GPUArrays.sparse_cache(dA).plans
     @test isempty(plans)
 
     for _ in 1:3
@@ -154,31 +154,64 @@ end
     @test Array(dy) ≈ 2 * A * x
     @test length(plans) == 2
 
-    # a new sparsity pattern is analyzed again
-    B = A[m:-1:1, :]
-    if SparseMatrixType != ROCSparseMatrixCSC
-        copyto!(dA, SparseMatrixType(B))
-        @test isempty(plans)
-        mv!('N', T(1), dA, ROCArray(x), T(0), dy, 'O')
-        @test Array(dy) ≈ B * x
-        @test length(plans) == 1
-    end
+    # changing the pattern invalidates the analysis, even with the same number of entries
     B = sprand(T, m, n, 0.02)
     B[11, :] = rand(T, n)
-    dB = SparseMatrixType(B)
-    for name in fieldnames(SparseMatrixType)
-        name == :analysis_cache && continue
+    for C in (A[m:-1:1, :], B)
+        copyto!(dA, SparseMatrixType(C))
+        @test isempty(plans)
+        mv!('N', T(1), dA, ROCArray(x), T(0), dy, 'O')
+        @test Array(dy) ≈ C * x
+        @test length(plans) == 1
+    end
+
+    # assigning to a field, which is deprecated, copies into the existing buffer
+    C = B[m:-1:1, :]
+    dB = SparseMatrixType(C)
+    for name in fieldnames(SparseMatrixType)[1:3]
         setproperty!(dA, name, getproperty(dB, name))
         @test isempty(plans)
     end
     mv!('N', T(1), dA, ROCArray(x), T(0), dy, 'O')
-    @test Array(dy) ≈ B * x
+    @test Array(dy) ≈ C * x
     @test length(plans) == 1
+    copyto!(dA, SparseMatrixType(B))
+
+    # copies start without an analysis
+    mv!('N', T(1), dA, ROCArray(x), T(0), dy, 'O')
+    @test isempty(AMDGPU.GPUArrays.sparse_cache(copy(dA)).plans)
 
     @test rocSPARSE.reset_analysis_cache!(dA) === dA
     @test isempty(plans)
     mv!('N', T(1), dA, ROCArray(x), T(0), dy, 'O')
     @test Array(dy) ≈ B * x
+
+    # a product that reuses the analysis waits for work on the matrix from another stream
+    dx = ROCArray(x)
+    queued, finished = Base.Event(), Base.Event()
+    producer = Threads.@spawn try
+        # twice, because compilation in the first round lets the GPU catch up
+        W = AMDGPU.ones(T, 4096, 4096)
+        for _ in 1:2
+            for _ in 1:20
+                W = W * W
+                W ./= 4096
+            end
+            nonzeros(dA) .+= @view(W[1:nnz(dA)])
+        end
+        notify(queued)
+        wait(finished)      # finishing the task would synchronize its stream
+    finally
+        notify(queued)
+    end
+    wait(queued)
+    try
+        mv!('N', T(1), dA, dx, T(0), dy, 'O')
+        @test Array(dy) ≈ SparseMatrixCSC(size(B)..., B.colptr, B.rowval, B.nzval .+ 2) * x
+    finally
+        notify(finished)
+        wait(producer)
+    end
 end
 
 @testset "mv! with beta = 0 ignores Y: $SparseMatrixType, transa = $transa" for SparseMatrixType in (
@@ -205,7 +238,7 @@ end
     row_wise = SparseMatrixType == ROCSparseMatrixCSR ? transa == 'N' :
         SparseMatrixType == ROCSparseMatrixCSC && transa != 'N'
     if row_wise && AMDGPU.HIP.runtime_version() ≥ v"6-"
-        plan = only(dA.analysis_cache.plans)
+        plan = only(AMDGPU.GPUArrays.sparse_cache(dA).plans)
         dx = ROCArray(x)
         dy = AMDGPU.fill(T(NaN), length(expected))
         rocSPARSE.rocsparse_dnvec_set_values(plan.descX, dx)
@@ -227,7 +260,7 @@ end
     A = sprand(T, m, n, 0.02)
     A[7, :] = rand(T, n)
     dA = SparseMatrixType(A)
-    plans = dA.analysis_cache.plans
+    plans = AMDGPU.GPUArrays.sparse_cache(dA).plans
 
     for _ in 1:3
         B, C = rand(T, n, 4), rand(T, m, 4)
@@ -282,11 +315,7 @@ end
     B = rand(T, n, 4)
     dC = ROCArray(zeros(T, m, 4))
     A2 = sprand(T, m, n, 0.02)
-    dA2 = SparseMatrixType(A2)
-    for name in fieldnames(SparseMatrixType)
-        name == :analysis_cache && continue
-        setproperty!(dA, name, getproperty(dA2, name))
-    end
+    copyto!(dA, SparseMatrixType(A2))
     @test isempty(plans)
     mm!('N', 'N', T(1), dA, ROCArray(B), T(0), dC, 'O')
     @test Array(dC) ≈ A2 * B
@@ -309,7 +338,7 @@ end
     @test Array(dC) ≈ opa(A) * B
 
     # another array of the size of the work buffer doesn't share its memory
-    buffer = only(dA.analysis_cache.plans).buffer
+    buffer = only(GPUArrays.sparse_cache(dA).plans).buffer
     @test !isempty(buffer)
     GPUArrays.@cached cache begin
         other = fill!(similar(buffer), 0xff)
@@ -458,4 +487,29 @@ for SparseMatrixType in (ROCSparseMatrixCSR, ROCSparseMatrixCSC, ROCSparseMatrix
             end
         end
     end
+end
+
+@testset "gemm! $T, index = $index" for T in (Float32, ComplexF64), index in ('O', 'Z')
+    A, B, C = sprand(T, 20, 15, 0.2), sprand(T, 15, 25, 0.2), sprand(T, 20, 25, 0.2)
+    offset = Cint(index == 'O' ? 0 : 1)
+    shift(dA, by) = ROCSparseMatrixCSR(dA.rowPtr .+ by, dA.colVal .+ by, dA.nzVal, size(dA))
+    based(A) = shift(ROCSparseMatrixCSR(A), -offset)
+    for beta in (0, 3)
+        dC = based(C)
+        @test rocSPARSE.gemm!('N', 'N', 2, based(A), based(B), beta, dC, index) === dC
+        dC = AMDGPU.GPUArrays.check_structure(shift(dC, offset))
+        @test SparseMatrixCSC(dC) ≈ 2 * A * B + beta * C
+    end
+end
+
+@testset "gemm! converts beta to the element type of the matrices" begin
+    dA, dC = ROCSparseMatrixCSR(sparse(1f-10I, 3, 3)), ROCSparseMatrixCSR(sparse(1f38I, 3, 3))
+    rocSPARSE.gemm!('N', 'N', 1, dA, dA, 1e-46, dC, 'O')
+    @test SparseMatrixCSC(dC) ≈ sparse(1f-10I, 3, 3)^2
+end
+
+@testset "axpby with $Ti indices" for Ti in (Int32, Int64)
+    x, y = sprand(Float32, 20, 0.3), sprand(Float32, 20, 0.3)
+    dx, dy = ROCSparseVector(x), ROCSparseVector{Float32,Ti}(y)
+    @test SparseVector(rocSPARSE.axpby(2, dx, 3, dy, 'O')) ≈ 2x + 3y
 end

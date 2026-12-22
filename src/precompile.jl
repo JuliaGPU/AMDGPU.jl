@@ -94,9 +94,8 @@ precompile(Tuple{typeof(pool_free), Managed{Mem.HIPBuffer}})
 # `A * B`, factorization, FFT plan, etc. doesn't pay full first-use compilation.
 let RM   = (T) -> ROCArray{T, 2, Mem.HIPBuffer},
     RV   = (T) -> ROCArray{T, 1, Mem.HIPBuffer},
-    RCSR = (T) -> rocSPARSE.ROCSparseMatrixCSR{T, Int32},
-    RCSC = (T) -> rocSPARSE.ROCSparseMatrixCSC{T, Int32},
-    RCOO = (T) -> rocSPARSE.ROCSparseMatrixCOO{T, Int32}
+    # infer the concrete CSR type, including its cache
+    RCSR = (T) -> Base.promote_op(GPUArrays.GPUSparseMatrixCSR, RV(Int32), RV(Int32), RV(T), Dims{2})
 
     # rocBLAS: handle creation, GEMM and high-level matmul.
     precompile(Tuple{typeof(rocBLAS.create_handle)})
@@ -128,7 +127,7 @@ let RM   = (T) -> ROCArray{T, 2, Mem.HIPBuffer},
     precompile(Tuple{typeof(rand), Type{Float32}, Dims{2}})
     precompile(Tuple{typeof(Random.rand!), RM(Float32)})
 
-    # rocSPARSE: handle creation, SpMV, SpMM, sparse-sparse gemm and sparse addition.
+    # rocSPARSE: handle creation, SpMV, SpMM and sparse-sparse gemm.
     precompile(Tuple{typeof(rocSPARSE.create_handle)})
     precompile(Tuple{typeof(rocSPARSE.lib_state)})
     for T in (Float32, Float64, ComplexF32, ComplexF64)
@@ -139,35 +138,13 @@ let RM   = (T) -> ROCArray{T, 2, Mem.HIPBuffer},
     end
     for T in (Float32, Float64)
         # SpGEMM: sparse × sparse matrix multiplication
-        precompile(Tuple{typeof(rocSPARSE.gemm!), Char, Char, T, RCSR(T), RCSR(T), T, RCSR(T), Char})
-        # geam: sparse matrix addition/subtraction (backing + and - on CSR matrices)
-        precompile(Tuple{typeof(rocSPARSE.geam), T, RCSR(T), T, RCSR(T), Char})
+        precompile(Tuple{typeof(*), RCSR(T), RCSR(T)})
         # High-level LinearAlgebra.mul! and * for sparse × dense vector
         precompile(Tuple{typeof(LinearAlgebra.mul!), RV(T), RCSR(T), RV(T)})
         precompile(Tuple{typeof(*), RCSR(T), RV(T)})
         # High-level LinearAlgebra.mul! and * for sparse × dense matrix
         precompile(Tuple{typeof(LinearAlgebra.mul!), RM(T), RCSR(T), RM(T)})
         precompile(Tuple{typeof(*), RCSR(T), RM(T)})
-        # geam for CSC (used by CSC +/- overloads)
-        precompile(Tuple{typeof(rocSPARSE.geam), T, RCSC(T), T, RCSC(T), Char})
-    end
-
-    # PR #937 – transpose/adjoint materialisation, triu/tril, kron.
-    # _sptranspose / _spadjoint are the hot path behind `transpose(A) * x` and
-    # `adjoint(A) * x` for sparse matrices: the SpMV/SpMM wrappers call them to
-    # materialise the transposed/adjoint matrix before the rocSPARSE kernel.
-    for T in (Float32, Float64, ComplexF32, ComplexF64)
-        precompile(Tuple{typeof(GPUArrays._sptranspose), RCSR(T)})
-        precompile(Tuple{typeof(GPUArrays._spadjoint), RCSR(T)})
-        precompile(Tuple{typeof(GPUArrays._sptranspose), RCSC(T)})
-        precompile(Tuple{typeof(GPUArrays._spadjoint), RCSC(T)})
-    end
-    for T in (Float32, Float64)
-        # triu/tril for COO (linalg.jl)
-        precompile(Tuple{typeof(LinearAlgebra.triu), RCOO(T), Int})
-        precompile(Tuple{typeof(LinearAlgebra.tril), RCOO(T), Int})
-        # kron for COO×COO and COO×Diagonal (linalg.jl)
-        precompile(Tuple{typeof(LinearAlgebra.kron), RCOO(T), RCOO(T)})
     end
 end
 
