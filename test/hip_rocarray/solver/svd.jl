@@ -267,6 +267,103 @@ end
     @test_throws ArgumentError rocSOLVER.gesvd_batched!(ROCMatrix{elty}[])
 end
 
+@testset "gesvdx, elty = $elty, $(sz[1])×$(sz[2])" for
+        elty in [Float32, Float64, ComplexF32, ComplexF64], sz in ((m, n), (n, m), (m, 1), (1, n))
+    R = real(elty)
+    k = minimum(sz)
+    A = rand(elty, sz...)
+    refS = svdvals(A)
+    function check_vectors(U, S, Vt, idx)
+        hU, hVt = Array(U)[:, 1:length(idx)], Array(Vt)[1:length(idx), :]
+        @test hU' * hU ≈ I
+        @test hVt * hVt' ≈ I
+        @test hU' * A * hVt' ≈ Diagonal(Array(S)[1:length(idx)])
+    end
+
+    # all singular values
+    U, S, Vt, nsv = rocSOLVER.gesvdx!(ROCMatrix(A))
+    @test nsv == k
+    @test Array(S) ≈ refS
+    check_vectors(U, S, Vt, 1:k)
+
+    # a zero row or column: any unit vector is a singular vector
+    if k == 1
+        U, S, Vt, nsv = rocSOLVER.gesvdx!(ROCMatrix(zeros(elty, sz...)))
+        @test nsv == 1 && iszero(Array(S))
+        @test Array(U)' * Array(U) ≈ I && Array(Vt) * Array(Vt)' ≈ I
+    end
+
+    # by index
+    irange = k == 1 ? (1:1) : (2:k)
+    dS = ROCVector{R}(undef, k)
+    dU, dVt = ROCMatrix{elty}(undef, sz[1], length(irange)), ROCMatrix{elty}(undef, length(irange), sz[2])
+    U, S, Vt, nsv = rocSOLVER.gesvdx!(ROCMatrix(A), dS, dU, dVt; irange)
+    @test U === dU && S === dS && Vt === dVt
+    @test nsv == length(irange)
+    @test Array(S)[1:nsv] ≈ refS[irange]
+    check_vectors(U, S, Vt, irange)
+    # an empty `U` is not computed, so check too few vectors only where that leaves some
+    length(irange) > 1 &&
+        @test_throws DimensionMismatch rocSOLVER.gesvdx!(ROCMatrix(A), dS, ROCMatrix{elty}(undef, sz[1], length(irange) - 1), dVt; irange)
+    @test_throws DimensionMismatch rocSOLVER.gesvdx!(ROCMatrix(A), dS, ROCMatrix{elty}(undef, sz[1] + 1, length(irange)), dVt; irange)
+    @test_throws ArgumentError rocSOLVER.gesvdx!(ROCMatrix(A), dS, dU, dVt; irange = 0:1)
+    @test_throws TypeError rocSOLVER.gesvdx!(ROCMatrix(A); irange = 1:2:k)
+
+    # an empty matrix, with LAPACK's empty index range
+    E = ROCMatrix{elty}(undef, 0, sz[2])
+    U, S, Vt, nsv = rocSOLVER.gesvdx!(E, ROCVector{R}(undef, 0), ROCMatrix{elty}(undef, 0, 0),
+                                      ROCMatrix{elty}(undef, 0, sz[2]); irange = 1:0)
+    @test nsv == 0 && isempty(S)
+    U, S, Vt, nsv = rocSOLVER.gesvdx!('S', 'S', 'I', ROCMatrix{elty}(undef, 0, sz[2]))
+    @test nsv == 0 && size(U) == (0, 0) && size(Vt) == (0, sz[2])
+
+    # by value, in [vl, vu)
+    # with a single singular value, keep it away from the open end of the interval
+    vl, vu = R(refS[end] / 2), R(k == 1 ? 2refS[1] : refS[1] / 2 + refS[end] / 2)
+    sel = findall(σ -> vl ≤ σ < vu, refS)
+    U, S, Vt, nsv = rocSOLVER.gesvdx!(ROCMatrix(A); vl, vu)
+    @test nsv == length(sel)
+    @test Array(S)[1:nsv] ≈ refS[sel]
+    check_vectors(U, S, Vt, sel)
+    @test_throws ArgumentError rocSOLVER.gesvdx!(ROCMatrix(A); vl = -one(R), vu)
+    @test_throws ArgumentError rocSOLVER.gesvdx!(ROCMatrix(A); vl)
+
+    # LAPACK-style arguments, without singular vectors
+    U, S, Vt, nsv = rocSOLVER.gesvdx!('N', 'N', 'I', ROCMatrix(A); il = 1, iu = 1)
+    @test U === C_NULL && Vt === C_NULL && nsv == 1
+    @test Array(S)[1] ≈ refS[1]
+    U, S, Vt, nsv = rocSOLVER.gesvdx!('S', 'N', 'A', ROCMatrix(A))
+    @test size(U) == (sz[1], k) && Vt === C_NULL && Array(S) ≈ refS
+    @test_throws ArgumentError rocSOLVER.gesvdx!('A', 'N', 'A', ROCMatrix(A))
+
+    # batched
+    b = 3
+    Ab = rand(elty, sz..., b)
+    refSb = stack(svdvals(Ab[:, :, i]) for i in 1:b)
+    @testset "$kind" for kind in (:pointers, :strided)
+        batch = kind === :pointers ? (A -> [ROCMatrix(A[:, :, i]) for i in 1:b]) : ROCArray
+        f = kind === :pointers ? rocSOLVER.gesvdx_batched! : rocSOLVER.gesvdx_strided_batched!
+        U, S, Vt, nsv = f(batch(Ab))
+        @test nsv == fill(k, b)
+        @test Array(S) ≈ refSb
+        hU, hS, hVt = Array(U), Array(S), Array(Vt)
+        for i in 1:b
+            @test hU[:, :, i] * Diagonal(hS[:, i]) * hVt[:, :, i] ≈ Ab[:, :, i]
+        end
+        U, S, Vt, nsv = f(batch(Ab), ROCMatrix{R}(undef, k, b), ROCArray{elty}(undef, sz[1], 1, b),
+                          ROCArray{elty}(undef, 0, sz[2], b); irange = 1:1)
+        @test nsv == ones(Int, b)
+        @test Array(S)[1, :] ≈ refSb[1, :]
+        U, S, Vt, nsv = f('N', 'N', 'V', batch(Ab); vl = 0, vu = R(maximum(refSb) + 1))
+        @test nsv == fill(k, b) && Array(S) ≈ refSb
+        @test_throws DimensionMismatch f(batch(Ab), ROCMatrix{R}(undef, k, b), ROCArray{elty}(undef, sz[1], k, b - 1),
+                                         ROCArray{elty}(undef, k, sz[2], b))
+        @test_throws TypeError f(batch(Ab); irange = 1:2:k)
+        U, S, Vt, nsv = f('S', 'S', 'I', batch(zeros(elty, 0, sz[2], b)))
+        @test nsv == zeros(Int, b) && size(S) == (0, b)
+    end
+end
+
 @testset "svd / svdvals" begin
     using AMDGPU.rocSOLVER: QRAlgorithm, JacobiAlgorithm
 

@@ -8,14 +8,15 @@ Run `f` with the wrappers' check of the rocSOLVER status (LAPACK's `info`) enabl
 disabled.
 
 After a call, [`gesvd!`](@ref), [`gesdd!`](@ref), [`gesvdj!`](@ref), `syev!`/`heev!`,
-`syevd!`/`heevd!`, `syevj!`/`heevj!`, `syevx!`/`heevx!`, `sygvd!`/`hegvd!`, `geblttrf!`, and
-the batched [`gesvd_batched!`](@ref), [`gesdd_batched!`](@ref) and [`gesvdj_batched!`](@ref)
-and their `_strided_batched!` forms copy the status that rocSOLVER wrote to device memory
-back to the host, and throw if it reports an invalid argument or a failure to converge.
-That copy waits for all work queued on the stream. Code that queues many solver calls can
-skip it with `check_info!(false) do ... end`, which sets the default of these wrappers'
-`check` keyword, so it also covers `LinearAlgebra` functions like `svd` and `eigen` that
-call them. A call that passes `check` explicitly is not affected.
+`syevd!`/`heevd!`, `syevj!`/`heevj!`, `syevx!`/`heevx!`, `sygvd!`/`hegvd!`, `geblttrf!`,
+[`gesvdx!`](@ref), and the batched [`gesvd_batched!`](@ref), [`gesdd_batched!`](@ref),
+[`gesvdj_batched!`](@ref) and [`gesvdx_batched!`](@ref) and their `_strided_batched!` forms
+copy the status that rocSOLVER wrote to device memory back to the host, and throw if it
+reports an invalid argument or a failure to converge. That copy waits for all work queued on
+the stream. Code that queues many solver calls can skip it with
+`check_info!(false) do ... end`, which sets the default of these wrappers' `check` keyword,
+so it also covers `LinearAlgebra` functions like `svd` and `eigen` that call them. A call
+that passes `check` explicitly is not affected.
 
 Without the check, a failure that rocSOLVER reports through the status goes unreported, and
 the outputs may be invalid. Arguments are still validated before the call. Wrappers that
@@ -1606,6 +1607,260 @@ gesvdj_batched!
 (`rocsolver_Xgesvdj_strided_batched`).
 """
 gesvdj_strided_batched!
+
+## SVD by bisection, for some of the singular values
+
+# The range of the singular values that `gesvdx!` computes, its bounds `vl`, `vu`, `il`, `iu`,
+# and the most singular values it can find: those with an index in `irange`, counting from
+# the largest, those in the interval `[vl, vu)`, or all of them.
+function svx_range(k::Integer, irange, vl, vu)
+    if irange !== nothing
+        vl === vu === nothing || throw(ArgumentError("pass either irange, or vl and vu"))
+        il, iu = first(irange), last(irange)
+        # LAPACK's empty range for an empty matrix is 1:0
+        (k == 0 && isempty(irange)) || 1 ≤ il ≤ iu ≤ k ||
+            throw(ArgumentError("irange = $irange must satisfy 1 ≤ first(irange) ≤ last(irange) ≤ min(m, n) = $k"))
+        return rocblas_srange_index, 0, 0, il, iu, length(irange)
+    elseif vl !== nothing || vu !== nothing
+        vl !== nothing && vu !== nothing || throw(ArgumentError("pass both vl and vu"))
+        isfinite(vu) && 0 ≤ vl < vu ||
+            throw(ArgumentError("vl = $vl and vu = $vu must be finite, with 0 ≤ vl < vu"))
+        return rocblas_srange_value, vl, vu, 0, 0, k
+    else
+        return rocblas_srange_all, 0, 0, 0, 0, k
+    end
+end
+
+# whether the range of `svx_range` selects the singular value `σ` of a matrix with one row
+# or column
+svx_selects(srange, vl, vu, il, iu, σ) =
+    srange == rocblas_srange_all || (srange == rocblas_srange_index && il == 1) ||
+    (srange == rocblas_srange_value && vl ≤ σ < vu)
+
+# The job for `U` (`side = :U`) or `Vt` of `gesvdx!`: `'N'` for an empty output, otherwise
+# `'S'`, for at least `maxnsv` vectors. A batch has a third dimension of size `b`.
+function svx_job(m, n, X, side::Symbol, maxnsv; b = nothing)
+    isempty(X) && return 'N'
+    len, nvec = side === :U ? (size(X, 1), size(X, 2)) : (size(X, 2), size(X, 1))
+    len == (side === :U ? m : n) ||
+        throw(DimensionMismatch(side === :U ? "row size mismatch between A and U" :
+                                              "column size mismatch between A and Vt"))
+    nvec ≥ maxnsv ||
+        throw(DimensionMismatch("$side must hold at least $maxnsv singular vectors"))
+    b === nothing || size(X, 3) == b ||
+        throw(DimensionMismatch("batch size mismatch between A and $side"))
+    return 'S'
+end
+
+# the outputs of `gesvdx!` with LAPACK-style arguments: `U` and `Vt` hold `maxnsv` vectors
+function svx_outputs(A1, T, jobu, jobvt, m, n, maxnsv, b...)
+    jobu in ('S', 'N') || throw(ArgumentError("jobu must be 'S' or 'N'"))
+    jobvt in ('S', 'N') || throw(ArgumentError("jobvt must be 'S' or 'N'"))
+    U = similar(A1, T, m, jobu == 'S' ? maxnsv : 0, b...)
+    Vt = similar(A1, T, jobvt == 'S' ? maxnsv : 0, n, b...)
+    return U, Vt
+end
+function svx_kwargs(srange::Char, vl, vu, il, iu)
+    srange == 'A' && return (;)
+    srange == 'V' && return (; vl, vu)
+    srange == 'I' && return (; irange = il:iu)
+    throw(ArgumentError("srange must be one of 'A', 'V' or 'I'"))
+end
+function svx_maxnsv(srange::Char, k, il, iu)
+    srange == 'I' ? max(iu - il + 1, 0) : k
+end
+
+# For a matrix with a single row or column, rocSOLVER's `gesvdx` (ROCm 7.2.3 and 10.2) often
+# finds no singular value (`nsv = 0`, `info = 0`) for the range of all of them or of an index;
+# a range of values works. So compute its SVD directly: `σ = norm(A)`, and the normalized row
+# or column.
+function gesvdx_rank1!(A::StridedROCMatrix{T}, S, U, Vt, jobu, jobvt) where {T}
+    n = size(A, 2)
+    σ = norm(A)
+    fill!(view(S, 1:1), σ)
+    # `x` holds the normalized vector, `e` the trivial one
+    x, e = n == 1 ? (jobu == 'S' ? view(U, :, 1) : nothing, jobvt == 'S' ? view(Vt, 1, :) : nothing) :
+                    (jobvt == 'S' ? view(Vt, 1, :) : nothing, jobu == 'S' ? view(U, :, 1) : nothing)
+    if x !== nothing
+        if iszero(σ)
+            # any unit vector
+            fill!(x, zero(T))
+            fill!(view(x, 1:1), one(T))
+        else
+            x .= (n == 1 ? view(A, :, 1) : view(A, 1, :)) ./ σ
+        end
+    end
+    e === nothing || fill!(e, one(T))
+    return σ
+end
+
+for (elty, relty, t) in ((:Float32, :Float32, :s), (:Float64, :Float64, :d),
+                         (:ComplexF32, :Float32, :c), (:ComplexF64, :Float64, :z))
+    fsingle = Symbol(:rocsolver_, t, :gesvdx)
+    @eval begin
+        function gesvdx!(jobu::Char, jobvt::Char, srange::Char, A::StridedROCMatrix{$elty};
+                         vl::Real = 0, vu::Real = 0, il::Integer = 1,
+                         iu::Integer = minimum(size(A)), check::Bool = check_info_scope[])
+            m, n = size(A)
+            k = min(m, n)
+            U, Vt = svx_outputs(A, $elty, jobu, jobvt, m, n, svx_maxnsv(srange, k, il, iu))
+            U, S, Vt, nsv = gesvdx!(A, similar(A, $relty, k), U, Vt; check,
+                                    svx_kwargs(srange, vl, vu, il, iu)...)
+            return jobu == 'S' ? U : C_NULL, S, jobvt == 'S' ? Vt : C_NULL, nsv
+        end
+
+        function gesvdx!(A::StridedROCMatrix{$elty},
+                         S::StridedROCVector{$relty} = similar(A, $relty, min(size(A)...)),
+                         U::StridedROCMatrix{$elty} = similar(A, $elty, size(A, 1), min(size(A)...)),
+                         Vt::StridedROCMatrix{$elty} = similar(A, $elty, min(size(A)...), size(A, 2));
+                         irange::Union{Nothing, AbstractUnitRange{<:Integer}} = nothing,
+                         vl = nothing, vu = nothing, check::Bool = check_info_scope[])
+            chkstride1(A, S, U, Vt)
+            check_svd_values(A, S)
+            m, n = size(A)
+            k = min(m, n)
+            srange, vl′, vu′, il, iu, maxnsv = svx_range(k, irange, vl, vu)
+            jobu = svx_job(m, n, U, :U, maxnsv)
+            jobvt = svx_job(m, n, Vt, :Vt, maxnsv)
+            (U === A || Vt === A) && throw(ArgumentError("U and Vt cannot be A itself"))
+            k == 0 && return U, S, Vt, 0
+            if k == 1
+                σ = gesvdx_rank1!(A, S, U, Vt, jobu, jobvt)
+                return U, S, Vt, Int(svx_selects(srange, vl′, vu′, il, iu, σ))
+            end
+
+            lda = max(1, stride(A, 2))
+            U′, ldu = jobu == 'N' ? (C_NULL, 1) : (U, max(1, stride(U, 2)))
+            Vt′, ldvt = jobvt == 'N' ? (C_NULL, 1) : (Vt, max(1, stride(Vt, 2)))
+            dev_nsv = ROCVector{Cint}(undef, 1)
+            ifail = ROCVector{Cint}(undef, k)
+            devinfo = ROCVector{Cint}(undef, 1)
+            $fsingle(rocBLAS.handle(), jobu, jobvt, srange, m, n, A, lda, $relty(vl′), $relty(vu′),
+                     il, iu, dev_nsv, S, U′, ldu, Vt′, ldvt, ifail, devinfo)
+            AMDGPU.unsafe_free!(ifail)
+            # `info = i > 0`: `i` singular vectors did not converge.
+            check_info(devinfo, chklapackerror; check)
+            nsv = Int(AMDGPU.@allowscalar dev_nsv[1])
+            AMDGPU.unsafe_free!(dev_nsv)
+            return U, S, Vt, nsv
+        end
+    end
+
+    for (AT, csuffix, jsuffix) in ((:(Vector{<:StridedROCMatrix{$elty}}), :_batched, :_batched!),
+                                   (:(StridedROCArray{$elty, 3}), :_strided_batched, :_strided_batched!))
+        gesvdx, fgesvdx = Symbol(:gesvdx, jsuffix), Symbol(:rocsolver_, t, :gesvdx, csuffix)
+        gesvdj = Symbol(:gesvdj, jsuffix)
+        @eval begin
+            function $gesvdx(jobu::Char, jobvt::Char, srange::Char, A::$AT;
+                             vl::Real = 0, vu::Real = 0, il::Integer = 1,
+                             iu::Integer = min(batch_size(A)[1:2]...),
+                             check::Bool = check_info_scope[])
+                m, n, b, _ = batch_size(A)
+                k = min(m, n)
+                A1 = A isa AbstractVector ? first(A) : A
+                U, Vt = svx_outputs(A1, $elty, jobu, jobvt, m, n, svx_maxnsv(srange, k, il, iu), b)
+                U, S, Vt, nsv = $gesvdx(A, similar(A1, $relty, k, b), U, Vt; check,
+                                        svx_kwargs(srange, vl, vu, il, iu)...)
+                return jobu == 'S' ? U : C_NULL, S, jobvt == 'S' ? Vt : C_NULL, nsv
+            end
+
+            function $gesvdx(A::$AT,
+                             S::StridedROCMatrix{$relty} = batch_svd_S(A, $elty),
+                             U::StridedROCArray{$elty, 3} = batch_svd_U(A, $elty),
+                             Vt::StridedROCArray{$elty, 3} = batch_svd_Vt(A, $elty);
+                             irange::Union{Nothing, AbstractUnitRange{<:Integer}} = nothing,
+                             vl = nothing, vu = nothing, check::Bool = check_info_scope[])
+                m, n, b, lda = batch_size(A)
+                chkstride1(S, U, Vt)
+                check_batched_svd_values(A, m, n, b, S)
+                k = min(m, n)
+                srange, vl′, vu′, il, iu, maxnsv = svx_range(k, irange, vl, vu)
+                jobu = svx_job(m, n, U, :U, maxnsv; b)
+                jobvt = svx_job(m, n, Vt, :Vt, maxnsv; b)
+                (U === A || Vt === A) && throw(ArgumentError("U and Vt cannot be A itself"))
+                k == 0 && return U, S, Vt, zeros(Int, b)
+                if k == 1
+                    # see `gesvdx_rank1!`; the Jacobi method computes these SVDs exactly
+                    A1 = A isa AbstractVector ? first(A) : A
+                    $gesvdj(A, S, jobu == 'S' ? view(U, :, 1:1, :) : similar(A1, $elty, m, 0, b),
+                            jobvt == 'S' ? view(Vt, 1:1, :, :) : similar(A1, $elty, 0, n, b); check)
+                    σ = Array(view(S, 1, :))
+                    nsv = [Int(svx_selects(srange, vl′, vu′, il, iu, σi)) for σi in σ]
+                    return U, S, Vt, nsv
+                end
+
+                U′, ldu, strideU = jobu == 'N' ? (C_NULL, 1, 1) : (U, max(1, stride(U, 2)), stride(U, 3))
+                Vt′, ldvt, strideVt = jobvt == 'N' ? (C_NULL, 1, 1) : (Vt, max(1, stride(Vt, 2)), stride(Vt, 3))
+                dev_nsv = ROCVector{Cint}(undef, b)
+                ifail = ROCVector{Cint}(undef, k * b)
+                devinfo = ROCVector{Cint}(undef, b)
+                args = batch_args(A, lda)
+                $fgesvdx(rocBLAS.handle(), jobu, jobvt, srange, m, n, args...,
+                         $relty(vl′), $relty(vu′), il, iu, dev_nsv, S, stride(S, 2),
+                         U′, ldu, strideU, Vt′, ldvt, strideVt, ifail, k, devinfo, b)
+                free_batch_args(A, args)
+                AMDGPU.unsafe_free!(ifail)
+                # `info[i] = j > 0`: `j` singular vectors of matrix `i` did not converge.
+                check_info_batch(devinfo, chklapackerror; check)
+                nsv = Int.(Array(dev_nsv))
+                AMDGPU.unsafe_free!(dev_nsv)
+                return U, S, Vt, nsv
+            end
+        end
+    end
+end
+
+"""
+    gesvdx!(jobu, jobvt, srange, A; vl = 0, vu = 0, il = 1, iu = min(m, n),
+            check = check_info_scope[]) -> (U, S, Vt, nsv)
+    gesvdx!(A, S, U, Vt; irange = nothing, vl = nothing, vu = nothing,
+            check = check_info_scope[]) -> (U, S, Vt, nsv)
+
+Some of the singular values, and with `jobu`, `jobvt` `'S'` the singular vectors, of `A` by
+bisection and inverse iteration (`rocsolver_Xgesvdx`): all of them (`srange = 'A'`), those
+in the half-open interval `[vl, vu)` (`srange = 'V'`), or the `il`-th through `iu`-th
+largest (`srange = 'I'`). The first `nsv` entries of `S`, in descending order, columns of
+`U` and rows of `Vt` hold the result; the other entries are not written. `vl` and `vu`
+must be finite, with `0 ≤ vl < vu`. `A` is destroyed. With `jobu` or `jobvt` `'N'`, `U` or
+`Vt` is returned as `C_NULL`.
+
+The second form writes to the arrays that are passed, and selects the singular values with
+an index in the unit range `irange`, those in `[vl, vu)`, or all of them. `S` has length `min(m, n)`, and
+`U` (`m` rows) and `Vt` (`n` columns) hold at least `min(m, n)` singular vectors, or
+`length(irange)`; pass an empty `U` or `Vt` to not compute it. Without `S`, `U` and `Vt`,
+they are allocated for `min(m, n)` singular values. Reading `nsv` always synchronizes.
+
+rocSOLVER can miss the singular value of a matrix with a single row or column; such
+matrices are decomposed directly instead. As with LAPACK's `gesvdx`, the singular vectors
+of singular values that are zero or below about `10eps` times the largest one (of a
+rank-deficient `A`) can be far from orthogonal, without an error: use [`gesvd!`](@ref) for
+those.
+
+Throws a `LAPACKException` when singular vectors did not converge; `check = false` skips
+reading the status, see [`check_info`](@ref).
+"""
+gesvdx!
+
+"""
+    gesvdx_batched!(jobu, jobvt, srange, A; vl = 0, vu = 0, il = 1, iu = min(m, n),
+                    check = check_info_scope[]) -> (U, S, Vt, nsv)
+    gesvdx_batched!(A, S, U, Vt; irange = nothing, vl = nothing, vu = nothing,
+                    check = check_info_scope[]) -> (U, S, Vt, nsv)
+
+[`gesvdx!`](@ref) for each matrix of a batch (`rocsolver_Xgesvdx_batched`): a `Vector` of
+matrices of the same size and leading dimension. Column `i` of the `min(m, n)×batch` matrix
+`S`, and slice `i` of the 3-D arrays `U` and `Vt`, hold the result for matrix `i`, of which
+there are `nsv[i]` singular values.
+"""
+gesvdx_batched!
+
+"""
+    gesvdx_strided_batched!
+
+[`gesvdx_batched!`](@ref) for the slices `A[:, :, i]` of a 3-D array
+(`rocsolver_Xgesvdx_strided_batched`).
+"""
+gesvdx_strided_batched!
 
 for (fname, elty) in
         ((:rocsolver_dgetrf_batched,:Float64),
