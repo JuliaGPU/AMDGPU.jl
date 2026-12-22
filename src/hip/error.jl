@@ -1,6 +1,6 @@
 struct HIPError <: Exception
     code::hipError_t
-    msg::AbstractString
+    msg::String
 end
 Base.show(io::IO, err::HIPError) = print(io, "HIPError(code $(err.code), $(err.msg))")
 
