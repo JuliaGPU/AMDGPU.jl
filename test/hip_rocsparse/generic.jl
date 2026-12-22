@@ -292,6 +292,33 @@ end
     @test Array(dC) ≈ A2 * B
 end
 
+# unlike the default ones, these algorithms use the work buffer of the analysis in every product
+@testset "mm! first called in a @cached block: $SparseMatrixType" for (SparseMatrixType, transa, opa, algo) in (
+    (ROCSparseMatrixCSR, 'N', identity, rocSPARSE.rocsparse_spmm_alg_csr_merge),
+    (ROCSparseMatrixCSC, 'T', transpose, rocSPARSE.rocsparse_spmm_alg_csr_merge),
+    (ROCSparseMatrixCOO, 'N', identity, rocSPARSE.rocsparse_spmm_alg_coo_segmented),
+)
+    T = Float32
+    A = sprand(T, 2000, 2000, 0.01)
+    B = rand(T, 2000, 4)
+    dA, dB, dC = SparseMatrixType(A), ROCArray(B), ROCArray(zeros(T, 2000, 4))
+    product!() = mm!(transa, 'N', T(1), dA, dB, T(0), dC, 'O', algo)
+
+    cache = GPUArrays.AllocCache()
+    GPUArrays.@cached cache product!()
+    @test Array(dC) ≈ opa(A) * B
+
+    # another array of the size of the work buffer doesn't share its memory
+    buffer = only(dA.analysis_cache.plans).buffer
+    @test !isempty(buffer)
+    GPUArrays.@cached cache begin
+        other = fill!(similar(buffer), 0xff)
+        product!()
+        @test Array(dC) ≈ opa(A) * B
+        @test all(==(0xff), Array(other))
+    end
+end
+
 @testset "mm! with beta = 0 ignores C: $SparseMatrixType, transa = $transa" for SparseMatrixType in (
         ROCSparseMatrixCSR, ROCSparseMatrixCSC, ROCSparseMatrixCOO,
     ), (transa, opa) in (('N', identity), ('T', transpose))
