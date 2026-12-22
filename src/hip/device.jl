@@ -10,6 +10,12 @@ end
 const DEFAULT_DEVICE = Ref{Union{Nothing, HIPDevice}}(nothing)
 const ALL_DEVICES = Vector{HIPDevice}()
 
+# HIP properties contain fixed-size character arrays, which need not be NUL-terminated.
+function property_string(bytes::NTuple{N, Cchar}) where {N}
+    stop = something(findfirst(iszero, bytes), N + 1)
+    return String(UInt8[bytes[i] % UInt8 for i in 1:(stop - 1)])
+end
+
 function HIPDevice(device_id::Integer)
     isempty(ALL_DEVICES) || return ALL_DEVICES[device_id]
 
@@ -17,7 +23,7 @@ function HIPDevice(device_id::Integer)
     hipDeviceGet(device_ref, device_id - 1)
 
     props = properties(device_id - 1)
-    gcn_arch = unsafe_string(pointer([props.gcnArchName...]))
+    gcn_arch = property_string(props.gcnArchName)
 
     wavefrontsize = props.warpSize
     max_workgroup_dims = Int.(props.maxThreadsDim)
@@ -115,7 +121,7 @@ Get name of the device.
 """
 function name(dev::HIPDevice)::String
     name_vec = zeros(Cuchar, 64)
-    hipDeviceGetName(pointer(name_vec), Cint(64), dev.device)
+    GC.@preserve name_vec hipDeviceGetName(pointer(name_vec), Cint(64), dev.device)
     return strip(String(name_vec), '\0')
 end
 
@@ -199,8 +205,7 @@ end
 
 function __pretty_data(dev::HIPDevice)
     props = properties(dev)
-    name_ptr = pointer([props.name...])
-    name = unsafe_string(name_ptr)
+    name = property_string(props.name)
     reshape(String[
         "$(dev.device_id)", name, dev.gcn_arch, "$(dev.wavefrontsize)",
         Base.format_bytes(props.totalGlobalMem),

@@ -7,6 +7,13 @@ Random.seed!(1)
 
 @testset "hip - core" begin
 
+@testset "Device strings" begin
+    dev = AMDGPU.device()
+    @test !isempty(HIP.name(dev))
+    @test !isempty(HIP.property_string(HIP.properties(dev).name))
+    @test !isempty(sprint(show, MIME("text/plain"), dev))
+end
+
 @testset "AMDGPU.@elapsed" begin
     xgpu = AMDGPU.rand(Float32, 100)
     t = AMDGPU.@elapsed xgpu .+= 1
