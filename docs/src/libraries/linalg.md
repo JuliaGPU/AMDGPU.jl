@@ -46,6 +46,8 @@ s = svdvals(A)                          # singular values only
 Ff = svd(A; full = true, alg = JacobiAlgorithm())
 ```
 
+rocSOLVER, unlike LAPACK, does not scale its input: for a matrix whose entries are far from 1 its SVD routines return wrong singular values, often without an error (`gesdd` already for entries below 1e-3). `svd`, `svdvals` and the SVD wrappers of `AMDGPU.rocSOLVER` (`gesvd!`, `gesdd!`, `gesvdj!`, `gesvdx!` and their batched forms) therefore multiply the matrix by the power of 2 that brings its largest entry into `[1, 2)`, and the singular values by the inverse power. Both steps are exact, and in `gesvd!`, `gesdd!` and `gesvdj!` they run on the device without synchronizing. The symmetric eigensolvers (`syev!` and the like) have the same limits and are not scaled.
+
 Because `svdvals` is supported, so is `cond`. (`opnorm(A, 2)` is not yet available — it relies on scalar indexing internal to `LinearAlgebra`.)
 
 ## Direct library access

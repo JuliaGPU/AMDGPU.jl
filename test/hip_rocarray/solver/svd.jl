@@ -361,6 +361,187 @@ end
         @test_throws TypeError f(batch(Ab); irange = 1:2:k)
         U, S, Vt, nsv = f('S', 'S', 'I', batch(zeros(elty, 0, sz[2], b)))
         @test nsv == zeros(Int, b) && size(S) == (0, b)
+        if kind === :strided
+            # an empty batch
+            U, S, Vt, nsv = f(ROCArray{elty}(undef, sz..., 0); vl = 0, vu = 1)
+            @test isempty(nsv) && size(S) == (k, 0)
+        end
+    end
+end
+
+# rocSOLVER does not scale its input as LAPACK does, and fails for entries far from 1: the
+# wrappers scale the matrix by a power of 2, and the singular values back
+@testset "scaling, elty = $elty" for elty in [Float32, Float64, ComplexF32, ComplexF64]
+    R = real(elty)
+    k = min(m, n)
+    emax = R === Float32 ? 100 : 800
+    scale2(A, e) = elty <: Complex ? complex.(ldexp.(real.(A), e), ldexp.(imag.(A), e)) : ldexp.(A, e)
+    A1 = rand(elty, m, n)
+    singles = (A -> rocSOLVER.gesvd!('S', 'S', A), A -> rocSOLVER.gesdd!('S', 'S', A),
+               A -> rocSOLVER.gesvdj!(A), A -> rocSOLVER.gesvdx!(A))
+
+    @testset "2^$e" for e in (-emax, emax)
+        A = scale2(A1, e)
+        refS = svdvals(A)
+        for f in singles
+            U, S, Vt = f(ROCMatrix(A))
+            hU, hS, hVt = Array(U), Array(S), Array(Vt)
+            @test hS ≈ refS
+            @test hU * Diagonal(hS) * hVt ≈ A
+            @test hU' * hU ≈ I && hVt * hVt' ≈ I
+        end
+
+        # a view with a leading dimension larger than its number of rows
+        U, S, Vt = rocSOLVER.gesvd!('S', 'S', view(ROCMatrix([A; A]), 1:m, :))
+        @test Array(S) ≈ refS
+        @test Array(U) * Diagonal(Array(S)) * Array(Vt) ≈ A
+
+        U, S, Vt = rocSOLVER.gesvd!('S', 'S', ROCMatrix(A); check = false)
+        @test Array(S) ≈ refS
+
+        F = svd(ROCMatrix(A))
+        @test Array(F.U) * Diagonal(Array(F.S)) * Array(F.Vt) ≈ A
+        for alg in (rocSOLVER.QRAlgorithm(), rocSOLVER.JacobiAlgorithm())
+            @test Array(svdvals(ROCMatrix(A); alg)) ≈ refS
+        end
+
+        # gesvdx by index: the entries of S past nsv are not written
+        dS = fill!(ROCVector{R}(undef, k), -1)
+        U, S, Vt, nsv = rocSOLVER.gesvdx!(ROCMatrix(A), dS, ROCMatrix{elty}(undef, m, 3),
+                                          ROCMatrix{elty}(undef, 3, n); irange = 2:4)
+        @test nsv == 3 && Array(S)[1:3] ≈ refS[2:4]
+        @test all(==(-1), Array(S)[4:end])
+        # by value: the bounds scale with the matrix
+        vl, vu = (refS[5] + refS[4]) / 2, (refS[2] + refS[1]) / 2
+        U, S, Vt, nsv = rocSOLVER.gesvdx!(ROCMatrix(A); vl, vu)
+        @test nsv == 3 && Array(S)[1:3] ≈ refS[2:4]
+        hU, hVt = Array(U)[:, 1:3], Array(Vt)[1:3, :]
+        @test hU' * hU ≈ I && hVt * hVt' ≈ I
+        @test A * hVt' ≈ hU * Diagonal(refS[2:4])
+        # an interval that is empty at the scale of the matrix
+        if e > 0
+            U, S, Vt, nsv = rocSOLVER.gesvdx!(ROCMatrix(A); vl = 0, vu = floatmin(R))
+            @test nsv == 0
+        end
+
+        # a single row, which gesvdx! handles itself
+        a = scale2(rand(elty, 1, n), e)
+        U, S, Vt, nsv = rocSOLVER.gesvdx!(ROCMatrix(a))
+        @test nsv == 1 && Array(S) ≈ [norm(a)]
+        U, S, Vt, nsv = rocSOLVER.gesvdx_strided_batched!(ROCArray(reshape(a, 1, n, 1)))
+        @test nsv == [1] && Array(S) ≈ [norm(a);;]
+    end
+
+    # gesdd goes wrong closest to 1: for a matrix of this size, already for entries of 2^-12
+    # (Float32) or 2^-40 (Float64)
+    A = scale2(rand(elty, 96, 64), R === Float32 ? -12 : -40)
+    U, S, Vt = rocSOLVER.gesdd!('S', 'S', ROCMatrix(A))
+    @test Array(S) ≈ svdvals(A)
+    @test Array(U) * Diagonal(Array(S)) * Array(Vt) ≈ A
+
+    # bounds that are equal in the element type of the matrix
+    @test_throws ArgumentError rocSOLVER.gesvdx!(ROCMatrix(A1); vl = 1, vu = 1 + big(2.0)^-80)
+
+    # the residual of gesvdj is that of A'A, which holds the square of the factor
+    e = R === Float32 ? 40 : 300
+    r1 = rocSOLVER.gesvdj!(ROCMatrix(A1))[4]
+    r2 = rocSOLVER.gesvdj!(ROCMatrix(scale2(A1, e)))[4]
+    @test r2 ≈ ldexp(r1, 2e)
+
+    # a batch whose matrices differ in scale: each matrix has its factor
+    Ab = [scale2(rand(elty, m, n), e) for e in (-emax, 0, emax)]
+    refSb = svdvals.(Ab)
+    # an interval of singular values is one for the batch, which then shares a factor
+    Ae = [scale2(rand(elty, m, n), emax) for _ in 1:3]
+    refSe = svdvals.(Ae)
+    # bounds in the widest gaps between the singular values of the three matrices
+    σs = sort(reduce(vcat, refSe))
+    gapmid(σ) = (i = argmax(diff(σ)); (σ[i] + σ[i + 1]) / 2)
+    vl, vu = gapmid(σs[1:(end ÷ 2)]), gapmid(σs[(end ÷ 2 + 1):end])
+    @testset "$kind" for kind in (:pointers, :strided)
+        batch = kind === :pointers ? (As -> ROCMatrix.(As)) : (As -> ROCArray(stack(As)))
+        suffix = kind === :pointers ? "_batched!" : "_strided_batched!"
+        for (name, jobs) in (("gesvd", ('S', 'S')), ("gesdd", ('S', 'S')), ("gesvdj", ()), ("gesvdx", ()))
+            U, S, Vt = getfield(rocSOLVER, Symbol(name, suffix))(jobs..., batch(Ab))
+            hU, hS, hVt = Array(U), Array(S), Array(Vt)
+            for i in eachindex(Ab)
+                @test hS[:, i] ≈ refSb[i]
+                @test hU[:, :, i] * Diagonal(hS[:, i]) * hVt[:, :, i] ≈ Ab[i]
+            end
+        end
+        gesvdx_batch! = getfield(rocSOLVER, Symbol("gesvdx", suffix))
+        # by index: the entries of S past nsv are not written
+        dS = fill!(ROCMatrix{R}(undef, k, 3), -1)
+        U, S, Vt, nsv = gesvdx_batch!(batch(Ab), dS, ROCArray{elty}(undef, m, 2, 3),
+                                      ROCArray{elty}(undef, 2, n, 3); irange = 2:3)
+        hS = Array(S)
+        @test nsv == [2, 2, 2] && all(==(-1), hS[3:end, :])
+        @test all(hS[1:2, i] ≈ refSb[i][2:3] for i in eachindex(Ab))
+        U, S, Vt, nsv = gesvdx_batch!(batch(Ae); vl, vu)
+        hS = Array(S)
+        for i in eachindex(Ae)
+            sel = findall(σ -> vl ≤ σ < vu, refSe[i])
+            @test nsv[i] == length(sel) && hS[1:nsv[i], i] ≈ refSe[i][sel]
+        end
+    end
+
+    # The scaling itself is exact: the largest absolute real or imaginary part goes to [1, 2).
+    absmax(A) = maximum(rocSOLVER.svd_absmax, A)
+    normalized(A) = scale2(A, -exponent(absmax(A)))
+    es = R === Float32 ? (-100, -3, 0, 5, 126) : (-960, -3, 0, 5, 1022)
+    As = [scale2(rand(elty, m, n), e) for e in es]
+    back = [ldexp(one(R), exponent(absmax(A))) for A in As]
+    for (A, c) in zip(As, back)
+        dA = ROCMatrix(A)
+        anrm = rocSOLVER.svd_scale!(dA)
+        @test Array(dA) == normalized(A) && 1 ≤ absmax(Array(dA)) < 2
+        @test Array(rocSOLVER.svd_unscale!(ROCArray(ones(R, 2)), anrm)) == [c, c]
+    end
+    d3 = ROCArray(stack(As))
+    anrm = rocSOLVER.svd_scale!(d3)
+    @test Array(d3) == stack(normalized.(As))
+    @test Array(rocSOLVER.svd_unscale!(ROCArray(ones(R, 2, length(As))), anrm)) == [back'; back']
+    # a vector of matrices, here views with a leading dimension larger than their number of rows
+    parents = [ROCMatrix([A; A]) for A in As]
+    dAs = [view(P, 1:m, :) for P in parents]
+    args = rocSOLVER.batch_args(dAs, 2m)
+    anrm = rocSOLVER.svd_scale!(dAs, args, m, n)
+    rocSOLVER.free_batch_args(dAs, args)
+    @test all(Array(P) == [normalized(A); A] for (P, A) in zip(parents, As))
+    @test Array(rocSOLVER.svd_unscale!(ROCArray(ones(R, 2, length(As))), anrm)) == [back'; back']
+    # and matrices wide enough to be scaled by columns instead of rows
+    Ws = [scale2(rand(elty, 2, 20), e) for e in es]
+    dWs = ROCMatrix.(Ws)
+    args = rocSOLVER.batch_args(dWs, 2)
+    rocSOLVER.svd_scale!(dWs, args, 2, 20)
+    rocSOLVER.free_batch_args(dWs, args)
+    @test all(Array(dW) == normalized(W) for (dW, W) in zip(dWs, Ws))
+    # no factor helps a matrix of zeros or with a NaN or an Inf: it stays as it is
+    for x in (0, NaN, Inf)
+        A = x == 0 ? zeros(elty, m, n) : setindex!(copy(A1), x, 3, 2)
+        dA = ROCMatrix(A)
+        anrm = rocSOLVER.svd_scale!(dA)
+        @test isequal(Array(dA), A)
+        @test Array(rocSOLVER.svd_unscale!(ROCArray(ones(R, 2)), anrm)) == [1, 1]
+        # nor does it change the factor of its neighbour in a vector of matrices
+        dAs = [ROCMatrix(A), ROCMatrix(A1)]
+        args = rocSOLVER.batch_args(dAs, m)
+        anrm = rocSOLVER.svd_scale!(dAs, args, m, n)
+        rocSOLVER.free_batch_args(dAs, args)
+        @test isequal(Array(dAs[1]), A) && Array(dAs[2]) == normalized(A1)
+        @test Array(rocSOLVER.svd_unscale!(ROCArray(ones(R, 1, 2)), anrm)) == [1 ldexp(one(R), exponent(absmax(A1)))]
+    end
+end
+
+@testset "scale factors, $R" for R in [Float32, Float64]
+    for a in (nextfloat(zero(R)), prevfloat(floatmin(R)), floatmin(R), R(0.75), one(R), R(1.5), floatmax(R))
+        c1, c2 = rocSOLVER.svd_factors(a)
+        @test significand(c1) == 1 && significand(c2) == 1 && !issubnormal(c1) && !issubnormal(c2)
+        @test 1 ≤ a * c1 * c2 < 2
+        @test rocSOLVER.svd_scaled(a, a) * rocSOLVER.svd_inverse(a) == a
+    end
+    for a in R[0, NaN, Inf]
+        @test rocSOLVER.svd_factors(a) == (1, 1) && rocSOLVER.svd_inverse(a) == 1
     end
 end
 
