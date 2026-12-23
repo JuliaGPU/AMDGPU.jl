@@ -216,7 +216,9 @@ function analysis_plan(key, A::AnalyzedMatrix, X, Y)
         end
         return plan
     end
-    plan = AnalysisPlan(key, A, X, Y)::P
+    # The plan outlives this product, so its work buffer can't come from a `GPUArrays.@cached`
+    # block that the product runs in: the block would hand the memory out again.
+    plan = GPUArrays.@uncached AnalysisPlan(key, A, X, Y)::P
     length(plans) >= MAX_ANALYSIS_PLANS && popfirst!(plans)
     push!(plans, plan)
     return plan

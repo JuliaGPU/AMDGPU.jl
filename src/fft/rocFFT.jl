@@ -2,6 +2,7 @@ module rocFFT
 export ROCFFTError
 
 using CEnum
+import GPUArrays
 using LinearAlgebra
 
 # TODO

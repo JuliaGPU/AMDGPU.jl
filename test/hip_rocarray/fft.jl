@@ -433,6 +433,35 @@ end
     end
 end
 
+# A plan keeps its inverse, which is made when it is first used
+@testset "Inverse first used in a @cached block: $name" for (name, plan, X) in (
+    # rocFFT needs a work area for a prime length
+    ("fft", plan_fft, rand(ComplexF32, 10007)),
+    ("bfft", plan_bfft, rand(ComplexF32, 10007)),
+    ("rfft", plan_rfft, rand(Float32, 10007)),
+    ("brfft", x -> plan_brfft(x, 10007), rfft(rand(Float32, 10007))),
+)
+    dX = ROCArray(X)
+    p = plan(dX)
+    dY = p * dX
+
+    cache = GPUArrays.AllocCache()
+    GPUArrays.@cached cache @test Array(p \ dY) ≈ X
+
+    # another array of the size of the work area doesn't share its memory
+    workarea = inv(p).p.workarea
+    @test !isempty(workarea)
+    GPUArrays.@cached cache begin
+        other = fill!(similar(workarea), 1)
+        @test Array(p \ dY) ≈ X
+        @test all(==(1), Array(other))
+    end
+
+    # and the plan still works after freeing the cache
+    GPUArrays.unsafe_free!(cache)
+    @test Array(p \ dY) ≈ X
+end
+
 @testset "Plan handle cache (#1053)" begin
     IH = AMDGPU.rocFFT.IDLE_HANDLES
     total_idle() = Base.@lock IH.lock AMDGPU.total_idle(IH)

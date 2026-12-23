@@ -183,10 +183,14 @@ end
 
 # FIXME: plan_inv methods allocate needlessly (to provide type parameters and normalization function)
 # Perhaps use FakeArray types to avoid this.
+#
+# AbstractFFTs keeps the inverse in the `pinv` field of `p`. It outlives the call that needed it,
+# so its work area can't come from a `GPUArrays.@cached` block that the call runs in: the block
+# would hand the memory out again.
 function plan_inv(p::cROCFFTPlan{T,ROCFFT_FORWARD,inplace,N,R,B}) where {T<:rocfftComplexes,N,inplace,R,B}
     X = ROCArray{T}(undef, p.sz)
     xtype = rocfft_transform_type_complex_inverse
-    pp = get_plan(xtype, p.sz, T, inplace, p.region)
+    pp = GPUArrays.@uncached get_plan(xtype, p.sz, T, inplace, p.region)
     ScaledPlan(
         cROCFFTPlan{T,ROCFFT_INVERSE,inplace,N,R,B}(pp..., X, p.sz, xtype, p.region, p.buffer, false, T),
         normalization(X, p.region))
@@ -195,7 +199,7 @@ end
 function plan_inv(p::cROCFFTPlan{T,ROCFFT_INVERSE,inplace,N,R,B}) where {T<:rocfftComplexes,N,inplace,R,B}
     X = ROCArray{T}(undef, p.sz)
     xtype = rocfft_transform_type_complex_forward
-    pp = get_plan(xtype, p.sz, T, inplace, p.region)
+    pp = GPUArrays.@uncached get_plan(xtype, p.sz, T, inplace, p.region)
     ScaledPlan(
         cROCFFTPlan{T,ROCFFT_FORWARD,inplace,N,R,B}(pp..., X, p.sz, xtype, p.region, p.buffer, false, T),
         normalization(X, p.region))
@@ -205,7 +209,7 @@ function plan_inv(p::rROCFFTPlan{T,ROCFFT_FORWARD,inplace,N,R,B}) where {T<:rocf
     X = ROCArray{complex(T)}(undef, p.osz)
     Y = ROCArray{T}(undef, p.sz)
     xtype = rocfft_transform_type_real_inverse
-    pp = get_plan(xtype, p.sz, T, inplace, p.region)
+    pp = GPUArrays.@uncached get_plan(xtype, p.sz, T, inplace, p.region)
     scale = normalization(Y, p.region)
     ScaledPlan(
         rROCFFTPlan{complex(T),ROCFFT_INVERSE,inplace,N,R,B}(pp..., X, p.sz, xtype, p.region, p.buffer, false, T),
@@ -215,7 +219,7 @@ end
 function plan_inv(p::rROCFFTPlan{T,ROCFFT_INVERSE,inplace,N,R,B}) where {T<:rocfftComplexes,N,inplace,R,B}
     X = ROCArray{real(T)}(undef, p.osz)
     xtype = rocfft_transform_type_real_forward
-    pp = get_plan(xtype, p.osz, T, inplace, p.region)
+    pp = GPUArrays.@uncached get_plan(xtype, p.osz, T, inplace, p.region)
     scale = normalization(X, p.region)
     ScaledPlan(
         rROCFFTPlan{real(T),ROCFFT_FORWARD,inplace,N,R,B}(pp..., X, p.sz, xtype, p.region, p.buffer, true, T),
