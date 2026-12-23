@@ -96,7 +96,7 @@ function link_device_libs!(
         linked = false
         for devlib in ondemand
             isempty(undefined) && break
-            if load_and_link!(devlib, mod; undefined)
+            if load_and_link!(devlib, mod, target; undefined)
                 linked = true
                 undefined = undefined_symbols(mod)
             end
@@ -105,7 +105,7 @@ function link_device_libs!(
     end
 
     for devlib in control_libs(target, wavefrontsize64)
-        load_and_link!(devlib, mod)
+        load_and_link!(devlib, mod, target)
     end
     return
 end
@@ -142,6 +142,17 @@ function drop_unknown_target_features!(f::LLVM.Function, unknown = UNKNOWN_TARGE
     return
 end
 
+# LLVM uses a function's target features in place of the target machine's, so combine both
+# for library functions that have their own. Otherwise, e.g., the wavefront size gets lost.
+function merge_target_features!(f::LLVM.Function, target_features::String)
+    attrs = f.function_attributes
+    haskey(attrs, "target-features") && !isempty(target_features) || return
+    features = string(target_features, ',', LLVM.value(attrs["target-features"]))
+    delete!(attrs, "target-features")
+    push!(attrs, StringAttribute("target-features", features))
+    return
+end
+
 """
 Link `devlib` into `mod`, returning whether anything was linked.
 
@@ -150,7 +161,8 @@ of those symbols. The first time a library is seen we must parse it anyway to
 learn what it defines; from then on the check is a set intersection.
 """
 function load_and_link!(
-    devlib::DevLib, mod::LLVM.Module; undefined::Union{Nothing, Set{String}} = nothing,
+    devlib::DevLib, mod::LLVM.Module, target::GCNCompilerTarget;
+    undefined::Union{Nothing, Set{String}} = nothing,
 )
     isempty(devlib.path) && return false
 
@@ -173,6 +185,9 @@ function load_and_link!(
     end
 
     for f in lib.functions
+        isempty(UNKNOWN_TARGET_FEATURES) || drop_unknown_target_features!(f)
+        merge_target_features!(f, target.features)
+
         fn_name = f.name
 
         # FIXME: We should be able to inline this, that we can't means
@@ -181,8 +196,6 @@ function load_and_link!(
 
         attrs = f.function_attributes
         haskey(attrs, :noinline) || push!(attrs, EnumAttribute(:alwaysinline))
-
-        isempty(UNKNOWN_TARGET_FEATURES) || drop_unknown_target_features!(f)
     end
 
     # override triple and datalayout to avoid warnings

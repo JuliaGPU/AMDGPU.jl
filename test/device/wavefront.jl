@@ -137,6 +137,23 @@ end
     end
 end
 
+# only RDNA GPUs support both wavefront sizes (gfx125x are wave32-only)
+contains(AMDGPU.HIP.gcn_arch(AMDGPU.device()), r"^gfx1(?!25)") &&
+@testset "Wavefront Operations, wave$ws" for ws in (32, 64)
+    function kernel(X, R, S)
+        idx = workitemIdx().x
+        R[idx] = AMDGPU.Device.wfred(+, X[idx])
+        S[idx] = AMDGPU.Device.wfscan(+, X[idx], true)
+        return
+    end
+
+    X = Cint.(1:ws)
+    R, S = AMDGPU.zeros(Cint, ws), AMDGPU.zeros(Cint, ws)
+    @roc groupsize=ws wavefrontsize64=(ws == 64) kernel(ROCArray(X), R, S)
+    @test all(==(sum(X)), Array(R))
+    @test Array(S) == cumsum(X)
+end
+
 @testset "Wavefront Ballot" begin
     # Lanes with an even id vote, so every other bit of the mask is set.
     function ker_ballot!(x)
