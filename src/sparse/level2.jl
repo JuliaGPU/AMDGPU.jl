@@ -31,6 +31,7 @@ for (fname,elty) in ((:rocsparse_sbsrmv, :Float32),
 
             desc = ROCMatrixDescriptor('G', 'L', 'N', index)
             m,n = size(A)
+            chkwholeblocks(A)
             mb = div(m,A.blockDim)
             nb = div(n,A.blockDim)
             if transa == 'N'
@@ -41,7 +42,7 @@ for (fname,elty) in ((:rocsparse_sbsrmv, :Float32),
             end
             $fname(
                 handle(), A.dir, transa, mb, nb,
-                nnz(A), Ref{$elty}(alpha), desc, nonzeros(A), A.rowPtr,
+                A.nnzb, Ref{$elty}(alpha), desc, nonzeros(A), A.rowPtr,
                 A.colVal, A.blockDim, C_NULL, X, Ref{$elty}(beta), Y)
             Y
         end
@@ -57,6 +58,7 @@ Performs `X = alpha * op(A) \\ X`, where `op` can be nothing (`transa = N`), tra
 (`transa = T`) or conjugate transpose (`transa = C`). `X` is a dense vector, and `uplo`
 tells `sv2!` which triangle of the block sparse matrix `A` to reference.
 If the triangle has unit diagonal, set `diag` to 'U'.
+Throws an error for zero pivots.
 """
 sv2!(
     transa::SparseChar, uplo::SparseChar, diag::SparseChar, alpha::BlasFloat,
@@ -83,20 +85,20 @@ for (bname,aname,sname,elty) in (
             if m != n
                 throw(DimensionMismatch("A must be square, but has dimensions ($m,$n)!"))
             end
-            mb = cld(m, A.blockDim)
+            chkwholeblocks(A)
+            mb = div(m, A.blockDim)
             mX = length(X)
             if mX != m
                 throw(DimensionMismatch("X must have length $m, but has length $mX"))
             end
-            info_ref = Ref{rocsparse_mat_info}()
-            rocsparse_create_mat_info(info_ref)
+            info = MatInfo()
 
             function bufferSize()
                 out = Ref{Csize_t}()
                 $bname(
                     handle(), A.dir, transa, mb, A.nnzb,
                     desc, nonzeros(A), A.rowPtr, A.colVal, A.blockDim,
-                    info_ref[], out)
+                    info, out)
                 return out[]
             end
 
@@ -104,20 +106,15 @@ for (bname,aname,sname,elty) in (
                 $aname(
                     handle(), A.dir, transa, mb, A.nnzb,
                     desc, nonzeros(A), A.rowPtr, A.colVal, A.blockDim,
-                    info_ref[], rocsparse_analysis_policy_force, rocsparse_solve_policy_auto, buffer)
-                posit = Ref{Cint}(1)
-                rocsparse_bsrsv_zero_pivot(handle(), info_ref[], posit)
-                if posit[] >= 0
-                    rocsparse_destroy_mat_info(info_ref[])
-                    error("Structural/numerical zero in A at ($(posit[]),$(posit[])))")
-                end
+                    info, rocsparse_analysis_policy_force, rocsparse_solve_policy_auto, buffer)
+                rocsparse_bsrsv_zero_pivot(handle(), info, Ref{Cint}())
                 $sname(
                     handle(), A.dir, transa, mb, A.nnzb,
                     Ref{$elty}(alpha), desc, nonzeros(A), A.rowPtr, A.colVal,
-                    A.blockDim, info_ref[], X, X,
+                    A.blockDim, info, X, X,
                     rocsparse_solve_policy_auto, buffer)
+                rocsparse_bsrsv_zero_pivot(handle(), info, Ref{Cint}())
             end
-            rocsparse_destroy_mat_info(info_ref[])
             X
         end
     end
@@ -148,35 +145,29 @@ for (bname,aname,sname,elty) in (
             if mX != m
                 throw(DimensionMismatch("First dimension of A, $m, and of X, $(size(X)[1]) must match"))
             end
-            info_ref = Ref{rocsparse_mat_info}()
-            rocsparse_create_mat_info(info_ref)
+            info = MatInfo()
 
             function bufferSize()
                 out = Ref{Csize_t}(1)
                 $bname(
                     handle(), transa, m, nnz(A), desc, nonzeros(A),
-                    A.rowPtr, A.colVal, info_ref[], out)
+                    A.rowPtr, A.colVal, info, out)
                 return out[]
             end
 
             with_workspace(bufferSize) do buffer
                 $aname(
                     handle(), transa, m, nnz(A),
-                    desc, nonzeros(A), A.rowPtr, A.colVal, info_ref[],
+                    desc, nonzeros(A), A.rowPtr, A.colVal, info,
                     rocsparse_analysis_policy_force, rocsparse_solve_policy_auto, buffer)
-                posit = Ref{Cint}(1)
-                rocsparse_csrsv_zero_pivot(handle(), desc, info_ref[], posit)
-                if posit[] >= 0
-                    rocsparse_destroy_mat_info(info_ref[])
-                    error("Structural/numerical zero in A at ($(posit[]),$(posit[])))")
-                end
+                rocsparse_csrsv_zero_pivot(handle(), desc, info, Ref{Cint}())
                 $sname(
                     handle(), transa, m,
                     nnz(A), Ref{$elty}(alpha), desc, nonzeros(A), A.rowPtr,
-                    A.colVal, info_ref[], X, X,
+                    A.colVal, info, X, X,
                     rocsparse_solve_policy_auto, buffer)
+                rocsparse_csrsv_zero_pivot(handle(), desc, info, Ref{Cint}())
             end
-            rocsparse_destroy_mat_info(info_ref[])
             X
         end
     end
@@ -213,37 +204,30 @@ for (bname,aname,sname,elty) in (
                 throw(DimensionMismatch("First dimension of A, $m, and of X, $(size(X)[1]) must match"))
             end
 
-            info_ref = Ref{rocsparse_mat_info}()
-            rocsparse_create_mat_info(info_ref)
+            info = MatInfo()
 
             function bufferSize()
                 out = Ref{Csize_t}(1)
                 $bname(
                     handle(), ctransa, m, nnz(A), desc,
-                    nonzeros(A), A.colPtr, rowvals(A), info_ref[], out)
+                    nonzeros(A), A.colPtr, rowvals(A), info, out)
                 return out[]
             end
 
             with_workspace(bufferSize) do buffer
                 $aname(
                     handle(), ctransa, m, nnz(A),
-                    desc, nonzeros(A), A.colPtr, rowvals(A), info_ref[],
+                    desc, nonzeros(A), A.colPtr, rowvals(A), info,
                     rocsparse_analysis_policy_force, rocsparse_solve_policy_auto, buffer)
 
-                posit = Ref{Cint}(1)
-                rocsparse_csrsv_zero_pivot(handle(), desc, info_ref[], posit)
-
-                if posit[] >= 0
-                    rocsparse_destroy_mat_info(info_ref[])
-                    error("Structural/numerical zero in A at ($(posit[]),$(posit[])))")
-                end
+                rocsparse_csrsv_zero_pivot(handle(), desc, info, Ref{Cint}())
                 $sname(
                     handle(), ctransa, m,
                     nnz(A), Ref{$elty}(alpha), desc, nonzeros(A), A.colPtr,
-                    rowvals(A), info_ref[], X, X,
+                    rowvals(A), info, X, X,
                     rocsparse_solve_policy_auto, buffer)
+                rocsparse_csrsv_zero_pivot(handle(), desc, info, Ref{Cint}())
             end
-            rocsparse_destroy_mat_info(info_ref[])
             X
         end
     end

@@ -343,7 +343,8 @@ function Base.size(A::ROCSparseMatrixBSR, d::Integer)
     return d <= 2 ? A.dims[d] : 1
 end
 Base.length(A::ROCSparseMatrixBSR) = prod(A.dims)
-SparseArrays.nnz(A::ROCSparseMatrixBSR) = A.nnzb * A.blockDim * A.blockDim
+# the index type can hold the number of blocks, but maybe not the number of values
+SparseArrays.nnz(A::ROCSparseMatrixBSR) = Int(A.nnzb) * A.blockDim * A.blockDim
 SparseArrays.nonzeros(A::ROCSparseMatrixBSR) = A.nzVal
 
 Base.similar(A::ROCSparseMatrixBSR{Tv,Ti}) where {Tv,Ti} =
@@ -358,7 +359,8 @@ Base.copy(A::ROCSparseMatrixBSR) =
                                                    A.dir, A.nnzb)
 
 function Base.copyto!(dst::ROCSparseMatrixBSR, src::ROCSparseMatrixBSR)
-    size(dst) == size(src) || throw(ArgumentError("Inconsistent Sparse Matrix size"))
+    size(dst) == size(src) ||
+        throw(DimensionMismatch("destination has size $(size(dst)), source has size $(size(src))"))
     dst === src && return dst
     for (d, s) in ((dst.rowPtr, src.rowPtr), (dst.colVal, src.colVal), (dst.nzVal, src.nzVal))
         resize!(d, length(s))
@@ -374,13 +376,14 @@ function Base.getindex(A::ROCSparseMatrixBSR{T}, i0::Integer, i1::Integer) where
     @boundscheck checkbounds(A, i0, i1)
     i0_block, i0_idx = fldmod1(i0, A.blockDim)
     i1_block, i1_idx = fldmod1(i1, A.blockDim)
-    block_idx = (i0_idx - 1) * A.blockDim + i1_idx - 1
+    block_idx = A.dir == 'R' ? (i0_idx - 1) * A.blockDim + i1_idx :
+                               (i1_idx - 1) * A.blockDim + i0_idx
     c1 = Int(A.rowPtr[i0_block])
     c2 = Int(A.rowPtr[i0_block+1] - 1)
     (c1 > c2) && return zero(T)
     c1 = searchsortedfirst(A.colVal, i1_block, c1, c2, Base.Order.Forward)
     (c1 > c2 || A.colVal[c1] != i1_block) && return zero(T)
-    nonzeros(A)[c1+block_idx]
+    return nonzeros(A)[(c1 - 1) * A.blockDim * A.blockDim + block_idx]
 end
 
 Base.getindex(A::ROCSparseMatrixBSR, I::Tuple{Integer,Integer}) = A[I...]

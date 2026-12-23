@@ -21,6 +21,14 @@ function chkmmdims( B, C, k, l, m, n )
 end
 
 """
+check that the BSR matrix `A` has no partial blocks: rocSPARSE processes entire blocks, and can
+access the dense operands out of bounds
+"""
+function chkwholeblocks(A)
+    whole_blocks(A) || throw(ArgumentError("The dimensions of A must be a multiple of its block size, but A has dimensions $(size(A)) and block size $(A.blockDim). Use a CSR matrix instead."))
+end
+
+"""
     with_workspace([eltyp=UInt8], size) do workspace
         ...
     end

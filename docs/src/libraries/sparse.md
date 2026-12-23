@@ -52,3 +52,5 @@ Sparse vectors and CSR, CSC and COO matrices are now those of GPUArrays 13. Cons
 - The product of two sparse matrices has the format of the first one, instead of always being CSR. Adding or subtracting a CSC and a CSR matrix does the same.
 - `rocSPARSE.gemm!` can resize the buffers of its destination, so these can't be shared with another array.
 - `AbstractROCSparseMatrix` and `AbstractROCSparseVector` are no longer abstract types. They still work for dispatch, but can't be subtyped.
+
+The rocSPARSE wrappers `mv!`, `mm!`, `sv2!`, `sm2!`, `ic0!` and `ilu0!` now reject BSR matrices whose dimensions aren't multiples of the block size. `*`, `mul!` and `\` still support these matrices by converting them to CSR.

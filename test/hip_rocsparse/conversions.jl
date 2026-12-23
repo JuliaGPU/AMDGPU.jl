@@ -233,3 +233,33 @@ end
     dB = ROCSparseMatrixBSR{T}(ROCSparseMatrixBSR(ROCSparseMatrixCSR(sparse(ones(2, 2))), 2))
     @test_throws ArgumentError ROCSparseMatrixCSR(dB)
 end
+
+@testset "BSR matrices: $dims, $dir" for dims in ((6, 6), (5, 7)), dir in ('R', 'C')
+    # with missing blocks, and in the second case with partial blocks
+    A = sparse(reshape(1.0:prod(dims), dims))
+    A[1:2, 3:4] .= 0
+    A[3:4, :] .= 0
+    dropzeros!(A)
+    dA = ROCSparseMatrixBSR{Float64}(ROCSparseMatrixCSR(A), 2; dir)
+    AMDGPU.@allowscalar begin
+        @test [dA[i, j] for i in axes(A, 1), j in axes(A, 2)] == A
+        @test_throws BoundsError dA[0, 1]
+        @test_throws BoundsError dA[dims[1] + 1, 1]
+    end
+
+    @test copyto!(spzeros(dims...), dA) == A
+    @test copyto!(ones(dims...), dA) == A
+    dB = ROCSparseMatrixBSR(ROCSparseMatrixCSR(sprand(dims..., 0.5)), 1)
+    @test SparseMatrixCSC(copyto!(dB, dA)) == A
+    other = reverse(dims) .+ 1
+    @test_throws DimensionMismatch copyto!(spzeros(other...), dA)
+    @test_throws DimensionMismatch copyto!(ROCSparseMatrixBSR(ROCSparseMatrixCSR(spzeros(other...)), 2), dA)
+end
+
+@testset "BSR matrix with more values than its index type can count" begin
+    dA = ROCSparseMatrixBSR{Float64,Int8}(ROCSparseMatrixBSR(ROCSparseMatrixCSR(sparse(ones(16, 16))), 4))
+    @test nnz(dA) == 256
+    @test Array(dA * ROCArray(ones(16))) == fill(16, 16)
+    # the row pointers of a CSR matrix don't fit this index type
+    @test_throws ArgumentError ROCSparseMatrixCSR(dA)
+end
