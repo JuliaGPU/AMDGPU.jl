@@ -559,6 +559,100 @@ function check_svd_values(A, S)
     length(S) == minimum(size(A)) || throw(DimensionMismatch("length mismatch between A and S"))
 end
 
+## Scaling of the input of the SVD routines
+
+# LAPACK's SVD routines scale a matrix whose entries are far from 1 before they work on it.
+# rocSOLVER's do not: away from 1 they return wrong singular values, often without an error
+# (`gesdd` already for entries of 2^-8). The wrappers therefore multiply the matrix by the
+# power of 2 that brings `a`, its largest absolute real or imaginary part, into [1, 2), and
+# the singular values by the inverse power. Both products are exact, and the singular vectors
+# are those of the scaled matrix. A matrix whose `a` is 0, NaN or Inf is passed on as it is.
+
+# the unsigned integer with the bits of a float type, the bits of its significand, its
+# exponent bias
+svd_bits(::Type{Float32}) = (UInt32, 23, 127)
+svd_bits(::Type{Float64}) = (UInt64, 52, 1023)
+
+# The binary exponent `e` of `a = x * 2^e`, `1 ≤ x < 2`; 0 for an `a` that is 0, NaN or Inf.
+# Like `svd_pow2` it runs on the device, where `exponent` and `ldexp` are of no use: they
+# have branches that throw.
+@inline function svd_exponent(a::R) where {R <: Union{Float32, Float64}}
+    U, p, bias = svd_bits(R)
+    (zero(R) < a) & (a < R(Inf)) || return 0
+    bits = reinterpret(U, a)
+    field = (bits >> p) % Int
+    # a subnormal number has the exponent of its leading bit
+    return field == 0 ? 8 * sizeof(U) - leading_zeros(bits) - p - bias : field - bias
+end
+
+# `2^k`, for `k` from the exponent of the smallest subnormal number to that of `floatmax`
+@inline function svd_pow2(::Type{R}, k::Int) where {R <: Union{Float32, Float64}}
+    U, p, bias = svd_bits(R)
+    return reinterpret(R, k > -bias ? ((k + bias) % U) << p : one(U) << (k + bias + p - 1))
+end
+
+# The two powers of 2 whose product scales a matrix with the largest entry `a`: a single
+# power would be beyond `floatmax` for a subnormal `a`, and subnormal for an `a` next to
+# `floatmax`. Otherwise the second one is 1. `svd_inverse` is the power of 2 that scales back.
+@inline function svd_factors(a::R) where {R <: Union{Float32, Float64}}
+    _, _, bias = svd_bits(R)
+    k = -svd_exponent(a)
+    k1 = clamp(k, 1 - bias, bias)
+    return svd_pow2(R, k1), svd_pow2(R, k - k1)
+end
+@inline svd_inverse(a::R) where {R <: Union{Float32, Float64}} = svd_pow2(R, svd_exponent(a))
+
+# an entry of a matrix with the largest entry `a`, scaled, and a singular value, scaled back
+@inline function svd_scaled(x, a)
+    c1, c2 = svd_factors(a)
+    return x * c1 * c2
+end
+@inline svd_unscaled(s, a) = s * svd_inverse(a)
+
+@inline svd_absmax(z::Real) = abs(z)
+@inline svd_absmax(z::Complex) = max(abs(real(z)), abs(imag(z)))
+
+# `a` of a matrix, or of each matrix of a 3-D array, on the device
+svd_anrm(A::StridedROCArray{T}) where {T} =
+    mapreduce(svd_absmax, max, A; dims = (1, 2), init = zero(real(T)))
+
+# Scale a matrix, or each matrix of a 3-D array. Returns `a` on the device, for
+# `svd_unscale!`, or `nothing` for an empty array. Nothing here waits for the device.
+function svd_scale!(A::StridedROCArray)
+    isempty(A) && return nothing
+    anrm = svd_anrm(A)
+    A .= svd_scaled.(A, anrm)
+    return anrm
+end
+
+# Scale back the singular values `S`, a vector or one column for each matrix of a batch, of
+# the matrices scaled with `anrm`, and free `anrm`.
+svd_unscale!(S, ::Nothing) = S
+function svd_unscale!(S::StridedROCArray, anrm::ROCArray)
+    S .= svd_unscaled.(S, ndims(S) == 1 ? reshape(anrm, :) : reshape(anrm, 1, :))
+    AMDGPU.unsafe_free!(anrm)
+    return S
+end
+
+# The residual that `gesvdj` returns is that of the Gram matrix of the scaled matrix: it
+# takes the inverse factor twice.
+svd_unscale_residual!(residual, ::Nothing) = residual
+function svd_unscale_residual!(residual::ROCVector, anrm::ROCArray)
+    a = reshape(anrm, :)
+    residual .= svd_unscaled.(svd_unscaled.(residual, a), a)
+    return residual
+end
+
+# `gesvdx!` takes an interval of singular values, whose bounds scale with the matrix: `a` on
+# the host, which waits for the device, and the bounds for the scaled matrix.
+function svd_scale_host!(A::StridedROCMatrix{T}) where {T}
+    a = mapreduce(svd_absmax, max, A; init = zero(real(T)))
+    all(==(1), svd_factors(a)) || (A .= svd_scaled.(A, a))
+    return a
+end
+svd_scaled_bounds(vl::R, vu::R, a::R) where {R} =
+    min(svd_scaled(vl, a), floatmax(R)), min(svd_scaled(vu, a), floatmax(R))
+
 for (fname, elty, relty) in ((:rocsolver_sgesvd, :Float32, :Float32),
                              (:rocsolver_dgesvd, :Float64, :Float64),
                              (:rocsolver_cgesvd, :ComplexF32, :Float32),
@@ -626,7 +720,9 @@ for (fname, elty, relty) in ((:rocsolver_sgesvd, :Float32, :Float32),
 
             E = ROCVector{$relty}(undef, k-1)
             devinfo = ROCArray{Cint}(undef, 1)
+            anrm = svd_scale!(A)
             $fname(rocBLAS.handle(), jobu, jobvt, m, n, A, lda, S, U, ldu, Vt, ldvt, E, 'I', devinfo)
+            svd_unscale!(S, anrm)
             AMDGPU.unsafe_free!(E)
 
             # `info = i > 0`: the bidiagonal QR iteration did not converge.
@@ -887,6 +983,7 @@ for (fname, matrix_elty, vector_elty) in (
             dev_n_sweeps = ROCVector{Cint}(undef, 1)
             dev_info = ROCVector{Cint}(undef, 1)
 
+            anrm = svd_scale!(A)
             $fname(
                 rocBLAS.handle(),
                 jobu, jobvt,
@@ -900,6 +997,8 @@ for (fname, matrix_elty, vector_elty) in (
                 Vt, ldvt,
                 dev_info
             )
+            svd_unscale_residual!(dev_residual, anrm)
+            svd_unscale!(S, anrm)
             return dev_residual, dev_n_sweeps, dev_info
         end
     end
@@ -986,7 +1085,9 @@ for (fname, elty, relty) in ((:rocsolver_sgesdd, :Float32, :Float32),
             ldu = U == C_NULL ? 1 : max(1, stride(U, 2))
             ldvt = Vt == C_NULL ? 1 : max(1, stride(Vt, 2))
             devinfo = ROCVector{Cint}(undef, 1)
+            anrm = svd_scale!(A)
             $fname(rocBLAS.handle(), jobu, jobvt, m, n, A, lda, S, U, ldu, Vt, ldvt, devinfo)
+            svd_unscale!(S, anrm)
             # `info = 1`: the algorithm did not converge.
             check_info(devinfo, chklapackerror; check)
             return S
@@ -1303,6 +1404,58 @@ batch_args(A::StridedROCArray{<:Any, 3}, lda) = (A, lda, stride(A, 3))
 free_batch_args(A::Vector{<:StridedROCMatrix}, args) = AMDGPU.unsafe_free!(args[1])
 free_batch_args(A::StridedROCArray{<:Any, 3}, args) = nothing
 
+# The scaling of a batch, as `svd_scale!` does it for a matrix: `a` of each matrix, on the
+# device, and each matrix scaled for its entry of `anrm`.
+svd_batch_anrm(A::StridedROCArray{<:Any, 3}, args, m, n) = svd_anrm(A)
+function svd_batch_scale!(A::StridedROCArray{<:Any, 3}, args, m, n, anrm)
+    A .= svd_scaled.(A, anrm)
+    return anrm
+end
+
+# The matrices of a vector are reached through their device pointers `ptrs`, in broadcasts
+# over the pointers and the lines of a matrix: one thread reads, or scales, one row. The
+# threads of neighbouring rows then walk neighbouring memory, which takes about an eighth of
+# the time of walking the columns (MI300A, MI250X): a thread only takes a column when the
+# rows are more than 8 times as long. `svd_lines` gives the index of the first entry of each
+# line of an `m×n` matrix with the leading dimension `lda`, the step between the entries of a
+# line and their number.
+svd_lines(m, n, lda) = n > 8m ? (1:lda:(1 + lda * (n - 1)), 1, m) : (1:1:m, lda, n)
+@inline function svd_anrm(p::Ptr{T}, i, step, len) where {T}
+    a = zero(real(T))
+    for l in 0:(len - 1)
+        a = max(a, svd_absmax(unsafe_load(p, i + l * step)))
+    end
+    return a
+end
+@inline function svd_scale!(p::Ptr, a, i, step, len)
+    c1, c2 = svd_factors(a)
+    if (c1 != 1) | (c2 != 1)
+        for l in 0:(len - 1)
+            unsafe_store!(p, unsafe_load(p, i + l * step) * c1 * c2, i + l * step)
+        end
+    end
+    return a
+end
+function svd_batch_anrm(A::Vector{<:StridedROCMatrix}, (ptrs, lda), m, n)
+    lines = svd_anrm.(reshape(ptrs, 1, :), svd_lines(m, n, lda)...)
+    anrm = maximum(lines; dims = 1)
+    AMDGPU.unsafe_free!(lines)
+    return anrm
+end
+function svd_batch_scale!(A::Vector{<:StridedROCMatrix}, (ptrs, lda), m, n, anrm)
+    firsts, step, len = svd_lines(m, n, lda)
+    # the broadcast needs a destination: one entry for each line
+    lines = similar(anrm, length(firsts), length(ptrs))
+    lines .= svd_scale!.(reshape(ptrs, 1, :), anrm, firsts, step, len)
+    AMDGPU.unsafe_free!(lines)
+    return anrm
+end
+
+function svd_scale!(A, args, m, n)
+    (m == 0 || n == 0) && return nothing
+    return svd_batch_scale!(A, args, m, n, svd_batch_anrm(A, args, m, n))
+end
+
 # outputs of a batched SVD, allocated with the smaller sizes, each on its own: they are the
 # defaults of separate arguments
 function batch_svd_S(A, T)
@@ -1411,9 +1564,11 @@ for (elty, relty, t) in ((:Float32, :Float32, :s), (:Float64, :Float64, :d),
                 E = ROCVector{$relty}(undef, b * strideE)
                 devinfo = ROCVector{Cint}(undef, b)
                 args = batch_args(A, lda)
+                anrm = svd_scale!(A, args, m, n)
                 $fgesvd(rocBLAS.handle(), jobu, jobvt, m, n, args..., S, stride(S, 2),
                         U, ldu, strideU, Vt, ldvt, strideVt, E, strideE, 'I', devinfo, b)
                 free_batch_args(A, args)
+                svd_unscale!(S, anrm)
                 AMDGPU.unsafe_free!(E)
                 # `info = i > 0`: the bidiagonal QR iteration did not converge.
                 check_info_batch(devinfo, chklapackerror; check)
@@ -1455,9 +1610,11 @@ for (elty, relty, t) in ((:Float32, :Float32, :s), (:Float64, :Float64, :d),
                 ldvt, strideVt = batch_ld(Vt)
                 devinfo = ROCVector{Cint}(undef, b)
                 args = batch_args(A, lda)
+                anrm = svd_scale!(A, args, m, n)
                 $fgesdd(rocBLAS.handle(), jobu, jobvt, m, n, args..., S, stride(S, 2),
                         U, ldu, strideU, Vt, ldvt, strideVt, devinfo, b)
                 free_batch_args(A, args)
+                svd_unscale!(S, anrm)
                 # `info = 1`: the algorithm did not converge.
                 check_info_batch(devinfo, chklapackerror; check)
                 return S
@@ -1526,10 +1683,13 @@ for (elty, relty, t) in ((:Float32, :Float32, :s), (:Float64, :Float64, :d),
                     return dev_residual, dev_n_sweeps, dev_info
                 end
                 args = batch_args(A, lda)
+                anrm = svd_scale!(A, args, m, n)
                 $fgesvdj(rocBLAS.handle(), jobu, jobvt, m, n, args..., $relty(abstol),
                          dev_residual, Cint(max_sweeps), dev_n_sweeps, S, stride(S, 2),
                          U, ldu, strideU, Vt, ldvt, strideVt, dev_info, b)
                 free_batch_args(A, args)
+                svd_unscale_residual!(dev_residual, anrm)
+                svd_unscale!(S, anrm)
                 return dev_residual, dev_n_sweeps, dev_info
             end
         end
@@ -1631,11 +1791,21 @@ function svx_range(k::Integer, irange, vl, vu)
     end
 end
 
+# `vl < vu` must also hold for the values that rocSOLVER gets, of the real element type `R`
+function svx_check_values(::Type{R}, srange, vl, vu) where {R}
+    srange == rocblas_srange_value && !(R(vl) < R(vu)) &&
+        throw(ArgumentError("vl = $vl and vu = $vu are not distinct $R values"))
+    return
+end
+
 # whether the range of `svx_range` selects the singular value `σ` of a matrix with one row
 # or column
 svx_selects(srange, vl, vu, il, iu, σ) =
     srange == rocblas_srange_all || (srange == rocblas_srange_index && il == 1) ||
     (srange == rocblas_srange_value && vl ≤ σ < vu)
+
+# entry `i` of the singular values of a matrix scaled for `a`, of which `nsv` were found
+@inline svx_unscaled(s, i, nsv, a) = i ≤ nsv ? svd_unscaled(s, a) : s
 
 # The job for `U` (`side = :U`) or `Vt` of `gesvdx!`: `'N'` for an empty output, otherwise
 # `'S'`, for at least `maxnsv` vectors. A batch has a third dimension of size `b`.
@@ -1720,6 +1890,7 @@ for (elty, relty, t) in ((:Float32, :Float32, :s), (:Float64, :Float64, :d),
             m, n = size(A)
             k = min(m, n)
             srange, vl′, vu′, il, iu, maxnsv = svx_range(k, irange, vl, vu)
+            svx_check_values($relty, srange, vl′, vu′)
             jobu = svx_job(m, n, U, :U, maxnsv)
             jobvt = svx_job(m, n, Vt, :Vt, maxnsv)
             (U === A || Vt === A) && throw(ArgumentError("U and Vt cannot be A itself"))
@@ -1732,16 +1903,22 @@ for (elty, relty, t) in ((:Float32, :Float32, :s), (:Float64, :Float64, :d),
             lda = max(1, stride(A, 2))
             U′, ldu = jobu == 'N' ? (C_NULL, 1) : (U, max(1, stride(U, 2)))
             Vt′, ldvt = jobvt == 'N' ? (C_NULL, 1) : (Vt, max(1, stride(Vt, 2)))
+            # the bounds of an interval of singular values are scaled with the matrix
+            a = svd_scale_host!(A)
+            vl″, vu″ = svd_scaled_bounds($relty(vl′), $relty(vu′), a)
+            # the scaling can make the interval empty: no singular value lies in it then
+            srange == rocblas_srange_value && !(vl″ < vu″) && return U, S, Vt, 0
             dev_nsv = ROCVector{Cint}(undef, 1)
             ifail = ROCVector{Cint}(undef, k)
             devinfo = ROCVector{Cint}(undef, 1)
-            $fsingle(rocBLAS.handle(), jobu, jobvt, srange, m, n, A, lda, $relty(vl′), $relty(vu′),
+            $fsingle(rocBLAS.handle(), jobu, jobvt, srange, m, n, A, lda, vl″, vu″,
                      il, iu, dev_nsv, S, U′, ldu, Vt′, ldvt, ifail, devinfo)
             AMDGPU.unsafe_free!(ifail)
             # `info = i > 0`: `i` singular vectors did not converge.
             check_info(devinfo, chklapackerror; check)
             nsv = Int(AMDGPU.@allowscalar dev_nsv[1])
             AMDGPU.unsafe_free!(dev_nsv)
+            nsv == 0 || (view(S, 1:nsv) .= svd_unscaled.(view(S, 1:nsv), a))
             return U, S, Vt, nsv
         end
     end
@@ -1775,10 +1952,11 @@ for (elty, relty, t) in ((:Float32, :Float32, :s), (:Float64, :Float64, :d),
                 check_batched_svd_values(A, m, n, b, S)
                 k = min(m, n)
                 srange, vl′, vu′, il, iu, maxnsv = svx_range(k, irange, vl, vu)
+                svx_check_values($relty, srange, vl′, vu′)
                 jobu = svx_job(m, n, U, :U, maxnsv; b)
                 jobvt = svx_job(m, n, Vt, :Vt, maxnsv; b)
                 (U === A || Vt === A) && throw(ArgumentError("U and Vt cannot be A itself"))
-                k == 0 && return U, S, Vt, zeros(Int, b)
+                (k == 0 || b == 0) && return U, S, Vt, zeros(Int, b)
                 if k == 1
                     # see `gesvdx_rank1!`; the Jacobi method computes these SVDs exactly
                     A1 = A isa AbstractVector ? first(A) : A
@@ -1791,19 +1969,40 @@ for (elty, relty, t) in ((:Float32, :Float32, :s), (:Float64, :Float64, :d),
 
                 U′, ldu, strideU = jobu == 'N' ? (C_NULL, 1, 1) : (U, max(1, stride(U, 2)), stride(U, 3))
                 Vt′, ldvt, strideVt = jobvt == 'N' ? (C_NULL, 1, 1) : (Vt, max(1, stride(Vt, 2)), stride(Vt, 3))
+                args = batch_args(A, lda)
+                anrm = svd_batch_anrm(A, args, m, n)
+                vl″, vu″ = $relty(vl′), $relty(vu′)
+                if srange == rocblas_srange_value
+                    # The bounds of an interval are scaled with the matrices. rocSOLVER takes
+                    # one interval for the batch: its matrices share the factor of the largest
+                    # entry of all, which is needed on the host.
+                    a = maximum(x -> isfinite(x) ? x : zero(x), anrm)
+                    fill!(anrm, a)
+                    vl″, vu″ = svd_scaled_bounds(vl″, vu″, a)
+                    # the scaling can make the interval empty: no singular value lies in it
+                    if !(vl″ < vu″)
+                        free_batch_args(A, args)
+                        AMDGPU.unsafe_free!(anrm)
+                        return U, S, Vt, zeros(Int, b)
+                    end
+                end
+                svd_batch_scale!(A, args, m, n, anrm)
                 dev_nsv = ROCVector{Cint}(undef, b)
                 ifail = ROCVector{Cint}(undef, k * b)
                 devinfo = ROCVector{Cint}(undef, b)
-                args = batch_args(A, lda)
                 $fgesvdx(rocBLAS.handle(), jobu, jobvt, srange, m, n, args...,
-                         $relty(vl′), $relty(vu′), il, iu, dev_nsv, S, stride(S, 2),
+                         vl″, vu″, il, iu, dev_nsv, S, stride(S, 2),
                          U′, ldu, strideU, Vt′, ldvt, strideVt, ifail, k, devinfo, b)
                 free_batch_args(A, args)
                 AMDGPU.unsafe_free!(ifail)
                 # `info[i] = j > 0`: `j` singular vectors of matrix `i` did not converge.
                 check_info_batch(devinfo, chklapackerror; check)
                 nsv = Int.(Array(dev_nsv))
+                # scale back the singular values that were found: the other entries of `S`
+                # stay as they are
+                S .= svx_unscaled.(S, 1:k, reshape(dev_nsv, 1, :), reshape(anrm, 1, :))
                 AMDGPU.unsafe_free!(dev_nsv)
+                AMDGPU.unsafe_free!(anrm)
                 return U, S, Vt, nsv
             end
         end
@@ -1821,8 +2020,8 @@ bisection and inverse iteration (`rocsolver_Xgesvdx`): all of them (`srange = 'A
 in the half-open interval `[vl, vu)` (`srange = 'V'`), or the `il`-th through `iu`-th
 largest (`srange = 'I'`). The first `nsv` entries of `S`, in descending order, columns of
 `U` and rows of `Vt` hold the result; the other entries are not written. `vl` and `vu`
-must be finite, with `0 ≤ vl < vu`. `A` is destroyed. With `jobu` or `jobvt` `'N'`, `U` or
-`Vt` is returned as `C_NULL`.
+must be finite, with `0 ≤ vl < vu` in the real element type of `A`. `A` is destroyed. With
+`jobu` or `jobvt` `'N'`, `U` or `Vt` is returned as `C_NULL`.
 
 The second form writes to the arrays that are passed, and selects the singular values with
 an index in the unit range `irange`, those in `[vl, vu)`, or all of them. `S` has length `min(m, n)`, and
@@ -1851,6 +2050,11 @@ gesvdx!
 matrices of the same size and leading dimension. Column `i` of the `min(m, n)×batch` matrix
 `S`, and slice `i` of the 3-D arrays `U` and `Vt`, hold the result for matrix `i`, of which
 there are `nsv[i]` singular values.
+
+Each matrix is scaled before the call, as for the other SVD wrappers. An interval
+`[vl, vu)` is one for the whole batch, whose matrices then share the factor of the largest
+entry of all: the result for a matrix whose entries are smaller than that one by more than
+about `2^56` (single precision) or `2^500` (double precision) is wrong.
 """
 gesvdx_batched!
 
