@@ -203,26 +203,11 @@ function annotate_atomics!(mod::LLVM.Module, job::HIPCompilerJob)
     end
 end
 
-# LLVM version of the external back-end, as `libamdgpu` reports it. Asking the library
-# keeps this independent of how AMDGPU_LLVM_Backend_jll is versioned.
-function external_llvm_version()
-    major, minor, patch = Ref{Cuint}(), Ref{Cuint}(), Ref{Cuint}()
-    @ccall libamdgpu.AMDGPUGetLLVMVersion(major::Ref{Cuint}, minor::Ref{Cuint},
-                                          patch::Ref{Cuint})::Cvoid
-    return VersionNumber(major[], minor[], patch[])
-end
-
 # LLVM 24 renamed the metadata (llvm/llvm-project#217585) and only upgrades the old name
 # when reading IR, which the in-process back-end doesn't do.
-function denormal_metadata_name(target::GCNCompilerTarget)
-    llvm = if isdefined(GPUCompiler, :toolchain_library)
-        # With the llvmgpu toolchain, :external uses libLLVMGPU instead of libamdgpu.
-        GPUCompiler.backend_llvm_version(target)
-    else
-        target.backend === :external ? external_llvm_version() : Base.libllvm_version
-    end
-    llvm >= v"24" ? "atomic.ignore.denormal.mode" : "amdgpu.ignore.denormal.mode"
-end
+denormal_metadata_name(target::GCNCompilerTarget) =
+    GPUCompiler.backend_llvm_version(target) >= v"24" ? "atomic.ignore.denormal.mode" :
+                                                        "amdgpu.ignore.denormal.mode"
 
 # LLVM only folds `llvm.amdgcn.wavefrontsize` during instruction selection, which then
 # fails on branches for the other wavefront size (e.g. in `ballot`), so fold it here.
