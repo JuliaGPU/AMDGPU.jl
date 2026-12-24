@@ -1,0 +1,1605 @@
+# Pointer types of the arguments of the rocsolver wrappers, in the format of
+# `gen/argtypes.jl`, written by `gen/rocptr_argtypes.jl` from the metadata of
+# ROCm/rocm-fortran-generator at 8dcb78e73b761743d3b8c9fcbed1e4de03270358 and the ROCm headers.
+# Not applied yet: for the change that introduces the ROCPtr types. Do not edit by
+# hand, change the Fortran metadata or the rules of `gen/rocptr_argtypes.jl` instead.
+
+[api.rocsolver_create_handle.argtypes]
+1 = "Ref"
+
+[api.rocsolver_create_rfinfo.argtypes]
+1 = "Ref"
+
+[api.rocsolver_get_alg_mode.argtypes]
+3 = "Ref"
+
+[api.rocsolver_get_matrix.argtypes]
+4 = "ROCPtr"
+
+[api.rocsolver_get_rfinfo_mode.argtypes]
+2 = "Ref"
+
+[api.rocsolver_get_stream.argtypes]
+2 = "Ref"
+
+[api.rocsolver_get_vector.argtypes]
+3 = "ROCPtr"
+
+[api.rocsolver_get_version_string_size.argtypes]
+1 = "Ref"
+
+[api.rocsolver_set_matrix.argtypes]
+6 = "ROCPtr"
+
+[api.rocsolver_set_vector.argtypes]
+5 = "ROCPtr"
+
+[api."rocsolver_𝕏bdsqr".argtypes]
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+
+[api."rocsolver_𝕏bdsvdx".argtypes]
+6 = "ROCPtr"
+7 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+17 = "ROCPtr"
+
+[api."rocsolver_𝕏cholqr".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsolver_𝕏cholqr_batched".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsolver_𝕏cholqr_strided_batched".argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+
+[api."rocsolver_𝕏csrrf_analysis".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+
+[api."rocsolver_𝕏csrrf_refactchol".argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsolver_𝕏csrrf_refactlu".argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsolver_𝕏csrrf_solve".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏csrrf_splitlu".argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsolver_𝕏csrrf_sumlu".argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+
+[api."rocsolver_𝕏gebd2".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏gebd2_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsolver_𝕏gebd2_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+13 = "ROCPtr"
+
+[api."rocsolver_𝕏geblttrf_npvt".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏geblttrf_npvt_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏geblttrf_npvt_interleaved_batched".argtypes]
+4 = "ROCPtr"
+8 = "ROCPtr"
+12 = "ROCPtr"
+16 = "ROCPtr"
+
+[api."rocsolver_𝕏geblttrf_npvt_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+10 = "ROCPtr"
+13 = "ROCPtr"
+
+[api."rocsolver_𝕏geblttrs_npvt".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsolver_𝕏geblttrs_npvt_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsolver_𝕏geblttrs_npvt_interleaved_batched".argtypes]
+5 = "ROCPtr"
+9 = "ROCPtr"
+13 = "ROCPtr"
+17 = "ROCPtr"
+
+[api."rocsolver_𝕏geblttrs_npvt_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+11 = "ROCPtr"
+14 = "ROCPtr"
+
+[api."rocsolver_𝕏gebrd".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏gebrd_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsolver_𝕏gebrd_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+13 = "ROCPtr"
+
+[api."rocsolver_𝕏gecon".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏gehd2".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏gehd2_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏gehd2_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏gehrd".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏gehrd_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏gehrd_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏gelq2".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏gelq2_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏gelq2_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏gelqf".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏gelqf_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏gelqf_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏gels".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏gels_batched".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏gels_strided_batched".argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsolver_𝕏geql2".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏geql2_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏geql2_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏geqlf".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏geqlf_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏geqlf_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏geqr2".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏geqr2_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏geqr2_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏geqrf".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏geqrf_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏geqrf_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏gerq2".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏gerq2_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏gerq2_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏gerqf".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏gerqf_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏gerqf_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏gesdd".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+13 = "ROCPtr"
+
+[api."rocsolver_𝕏gesdd_batched".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+13 = "ROCPtr"
+16 = "ROCPtr"
+
+[api."rocsolver_𝕏gesdd_strided_batched".argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+14 = "ROCPtr"
+17 = "ROCPtr"
+
+[api."rocsolver_𝕏gesv".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏gesv_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏gesv_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsolver_𝕏gesvd".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+
+[api."rocsolver_𝕏gesvd_batched".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+13 = "ROCPtr"
+16 = "ROCPtr"
+19 = "ROCPtr"
+
+[api."rocsolver_𝕏gesvd_strided_batched".argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+14 = "ROCPtr"
+17 = "ROCPtr"
+20 = "ROCPtr"
+
+[api."rocsolver_𝕏gesvdj".argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+17 = "ROCPtr"
+
+[api."rocsolver_𝕏gesvdj_batched".argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+14 = "ROCPtr"
+17 = "ROCPtr"
+20 = "ROCPtr"
+
+[api."rocsolver_𝕏gesvdj_strided_batched".argtypes]
+6 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+18 = "ROCPtr"
+21 = "ROCPtr"
+
+[api."rocsolver_𝕏gesvdx".argtypes]
+7 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+15 = "ROCPtr"
+17 = "ROCPtr"
+19 = "ROCPtr"
+20 = "ROCPtr"
+
+[api."rocsolver_𝕏gesvdx_batched".argtypes]
+7 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+19 = "ROCPtr"
+22 = "ROCPtr"
+24 = "ROCPtr"
+
+[api."rocsolver_𝕏gesvdx_strided_batched".argtypes]
+7 = "ROCPtr"
+14 = "ROCPtr"
+15 = "ROCPtr"
+17 = "ROCPtr"
+20 = "ROCPtr"
+23 = "ROCPtr"
+25 = "ROCPtr"
+
+[api."rocsolver_𝕏getf2".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏getf2_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏getf2_npvt".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏getf2_npvt_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏getf2_npvt_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏getf2_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏getrf".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏getrf_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏getrf_npvt".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏getrf_npvt_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏getrf_npvt_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏getrf_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏getri".argtypes]
+3 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏getri_batched".argtypes]
+3 = "ROCPtr"
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏getri_npvt".argtypes]
+3 = "ROCPtr"
+5 = "ROCPtr"
+
+[api."rocsolver_𝕏getri_npvt_batched".argtypes]
+3 = "ROCPtr"
+5 = "ROCPtr"
+
+[api."rocsolver_𝕏getri_npvt_outofplace".argtypes]
+3 = "ROCPtr"
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏getri_npvt_outofplace_batched".argtypes]
+3 = "ROCPtr"
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏getri_npvt_outofplace_strided_batched".argtypes]
+3 = "ROCPtr"
+6 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏getri_npvt_strided_batched".argtypes]
+3 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏getri_outofplace".argtypes]
+3 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏getri_outofplace_batched".argtypes]
+3 = "ROCPtr"
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏getri_outofplace_strided_batched".argtypes]
+3 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsolver_𝕏getri_strided_batched".argtypes]
+3 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏getrs".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏getrs_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏getrs_npvt".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏getrs_npvt_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏getrs_npvt_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏getrs_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏heev".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏heev_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsolver_𝕏heev_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsolver_𝕏heevd".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏heevd_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsolver_𝕏heevd_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsolver_𝕏heevdj".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏heevdj_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏heevdj_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏heevdx".argtypes]
+6 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+
+[api."rocsolver_𝕏heevdx_batched".argtypes]
+6 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+17 = "ROCPtr"
+
+[api."rocsolver_𝕏heevdx_strided_batched".argtypes]
+6 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+19 = "ROCPtr"
+
+[api."rocsolver_𝕏heevj".argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+
+[api."rocsolver_𝕏heevj_batched".argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+14 = "ROCPtr"
+
+[api."rocsolver_𝕏heevj_strided_batched".argtypes]
+6 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+
+[api."rocsolver_𝕏heevx".argtypes]
+6 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+15 = "ROCPtr"
+17 = "ROCPtr"
+18 = "ROCPtr"
+
+[api."rocsolver_𝕏heevx_batched".argtypes]
+6 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+18 = "ROCPtr"
+20 = "ROCPtr"
+
+[api."rocsolver_𝕏heevx_strided_batched".argtypes]
+6 = "ROCPtr"
+14 = "ROCPtr"
+15 = "ROCPtr"
+17 = "ROCPtr"
+20 = "ROCPtr"
+22 = "ROCPtr"
+
+[api."rocsolver_𝕏hegs2".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏hegs2_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏hegs2_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏hegst".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏hegst_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏hegst_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏hegv".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsolver_𝕏hegv_batched".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+14 = "ROCPtr"
+
+[api."rocsolver_𝕏hegv_strided_batched".argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+12 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+
+[api."rocsolver_𝕏hegvd".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsolver_𝕏hegvd_batched".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+14 = "ROCPtr"
+
+[api."rocsolver_𝕏hegvd_strided_batched".argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+12 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+
+[api."rocsolver_𝕏hegvdj".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsolver_𝕏hegvdj_batched".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsolver_𝕏hegvdj_strided_batched".argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+12 = "ROCPtr"
+14 = "ROCPtr"
+
+[api."rocsolver_𝕏hegvdx".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+15 = "ROCPtr"
+16 = "ROCPtr"
+17 = "ROCPtr"
+19 = "ROCPtr"
+
+[api."rocsolver_𝕏hegvdx_batched".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+15 = "ROCPtr"
+16 = "ROCPtr"
+18 = "ROCPtr"
+20 = "ROCPtr"
+
+[api."rocsolver_𝕏hegvdx_strided_batched".argtypes]
+7 = "ROCPtr"
+10 = "ROCPtr"
+17 = "ROCPtr"
+18 = "ROCPtr"
+20 = "ROCPtr"
+23 = "ROCPtr"
+
+[api."rocsolver_𝕏hegvj".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+11 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+15 = "ROCPtr"
+
+[api."rocsolver_𝕏hegvj_batched".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+11 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+
+[api."rocsolver_𝕏hegvj_strided_batched".argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+16 = "ROCPtr"
+18 = "ROCPtr"
+
+[api."rocsolver_𝕏hegvx".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+16 = "ROCPtr"
+17 = "ROCPtr"
+18 = "ROCPtr"
+20 = "ROCPtr"
+21 = "ROCPtr"
+
+[api."rocsolver_𝕏hegvx_batched".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+16 = "ROCPtr"
+17 = "ROCPtr"
+19 = "ROCPtr"
+21 = "ROCPtr"
+23 = "ROCPtr"
+
+[api."rocsolver_𝕏hegvx_strided_batched".argtypes]
+7 = "ROCPtr"
+10 = "ROCPtr"
+18 = "ROCPtr"
+19 = "ROCPtr"
+21 = "ROCPtr"
+24 = "ROCPtr"
+26 = "ROCPtr"
+
+[api."rocsolver_𝕏hetd2".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏hetd2_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏hetd2_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsolver_𝕏hetrd".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏hetrd_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏hetrd_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsolver_𝕏labrd".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+13 = "ROCPtr"
+
+[api."rocsolver_𝕏lacgv".argtypes]
+3 = "ROCPtr"
+
+[api."rocsolver_𝕏lange".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏larf".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏larfb".argtypes]
+9 = "ROCPtr"
+11 = "ROCPtr"
+13 = "ROCPtr"
+
+[api."rocsolver_𝕏larfg".argtypes]
+3 = "ROCPtr"
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏larft".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏lasr".argtypes]
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏laswp".argtypes]
+3 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏lasyf".argtypes]
+5 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏latrd".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏lauum".argtypes]
+4 = "ROCPtr"
+
+[api."rocsolver_𝕏org2l".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏org2r".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏orgbr".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏orgl2".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏orglq".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏orgql".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏orgqr".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏orgtr".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏orm2l".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏orm2r".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏ormbr".argtypes]
+8 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsolver_𝕏orml2".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏ormlq".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏ormql".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏ormqr".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏ormtr".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏posv".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏posv_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏posv_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsolver_𝕏potf2".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏potf2_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏potf2_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏potrf".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏potrf_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏potrf_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏potri".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏potri_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏potri_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏potrs".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏potrs_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏potrs_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏stebz".argtypes]
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+15 = "ROCPtr"
+16 = "ROCPtr"
+17 = "ROCPtr"
+
+[api."rocsolver_𝕏stedc".argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏stein".argtypes]
+3 = "ROCPtr"
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsolver_𝕏steqr".argtypes]
+4 = "ROCPtr"
+5 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏sterf".argtypes]
+3 = "ROCPtr"
+4 = "ROCPtr"
+5 = "ROCPtr"
+
+[api."rocsolver_𝕏syev".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏syev_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsolver_𝕏syev_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsolver_𝕏syevd".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏syevd_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsolver_𝕏syevd_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsolver_𝕏syevdj".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏syevdj_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏syevdj_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏syevdx".argtypes]
+6 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+
+[api."rocsolver_𝕏syevdx_batched".argtypes]
+6 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+17 = "ROCPtr"
+
+[api."rocsolver_𝕏syevdx_strided_batched".argtypes]
+6 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+19 = "ROCPtr"
+
+[api."rocsolver_𝕏syevj".argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+
+[api."rocsolver_𝕏syevj_batched".argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+14 = "ROCPtr"
+
+[api."rocsolver_𝕏syevj_strided_batched".argtypes]
+6 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+
+[api."rocsolver_𝕏syevx".argtypes]
+6 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+15 = "ROCPtr"
+17 = "ROCPtr"
+18 = "ROCPtr"
+
+[api."rocsolver_𝕏syevx_batched".argtypes]
+6 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+18 = "ROCPtr"
+20 = "ROCPtr"
+
+[api."rocsolver_𝕏syevx_strided_batched".argtypes]
+6 = "ROCPtr"
+14 = "ROCPtr"
+15 = "ROCPtr"
+17 = "ROCPtr"
+20 = "ROCPtr"
+22 = "ROCPtr"
+
+[api."rocsolver_𝕏sygs2".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏sygs2_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏sygs2_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏sygst".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏sygst_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏sygst_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏sygv".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsolver_𝕏sygv_batched".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+14 = "ROCPtr"
+
+[api."rocsolver_𝕏sygv_strided_batched".argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+12 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+
+[api."rocsolver_𝕏sygvd".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsolver_𝕏sygvd_batched".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+14 = "ROCPtr"
+
+[api."rocsolver_𝕏sygvd_strided_batched".argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+12 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+
+[api."rocsolver_𝕏sygvdj".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsolver_𝕏sygvdj_batched".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+12 = "ROCPtr"
+
+[api."rocsolver_𝕏sygvdj_strided_batched".argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+12 = "ROCPtr"
+14 = "ROCPtr"
+
+[api."rocsolver_𝕏sygvdx".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+15 = "ROCPtr"
+16 = "ROCPtr"
+17 = "ROCPtr"
+19 = "ROCPtr"
+
+[api."rocsolver_𝕏sygvdx_batched".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+15 = "ROCPtr"
+16 = "ROCPtr"
+18 = "ROCPtr"
+20 = "ROCPtr"
+
+[api."rocsolver_𝕏sygvdx_strided_batched".argtypes]
+7 = "ROCPtr"
+10 = "ROCPtr"
+17 = "ROCPtr"
+18 = "ROCPtr"
+20 = "ROCPtr"
+23 = "ROCPtr"
+
+[api."rocsolver_𝕏sygvj".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+11 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+15 = "ROCPtr"
+
+[api."rocsolver_𝕏sygvj_batched".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+11 = "ROCPtr"
+13 = "ROCPtr"
+14 = "ROCPtr"
+16 = "ROCPtr"
+
+[api."rocsolver_𝕏sygvj_strided_batched".argtypes]
+6 = "ROCPtr"
+9 = "ROCPtr"
+13 = "ROCPtr"
+15 = "ROCPtr"
+16 = "ROCPtr"
+18 = "ROCPtr"
+
+[api."rocsolver_𝕏sygvx".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+16 = "ROCPtr"
+17 = "ROCPtr"
+18 = "ROCPtr"
+20 = "ROCPtr"
+21 = "ROCPtr"
+
+[api."rocsolver_𝕏sygvx_batched".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+16 = "ROCPtr"
+17 = "ROCPtr"
+19 = "ROCPtr"
+21 = "ROCPtr"
+23 = "ROCPtr"
+
+[api."rocsolver_𝕏sygvx_strided_batched".argtypes]
+7 = "ROCPtr"
+10 = "ROCPtr"
+18 = "ROCPtr"
+19 = "ROCPtr"
+21 = "ROCPtr"
+24 = "ROCPtr"
+26 = "ROCPtr"
+
+[api."rocsolver_𝕏sytd2".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏sytd2_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏sytd2_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsolver_𝕏sytf2".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏sytf2_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏sytf2_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏sytrd".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏sytrd_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏sytrd_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsolver_𝕏sytrf".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏sytrf_batched".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏sytrf_strided_batched".argtypes]
+4 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏sytrs".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏sytrs_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+9 = "ROCPtr"
+
+[api."rocsolver_𝕏sytrs_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏trtri".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏trtri_batched".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏trtri_strided_batched".argtypes]
+5 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏ung2l".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏ung2r".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏ungbr".argtypes]
+6 = "ROCPtr"
+8 = "ROCPtr"
+
+[api."rocsolver_𝕏ungl2".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏unglq".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏ungql".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏ungqr".argtypes]
+5 = "ROCPtr"
+7 = "ROCPtr"
+
+[api."rocsolver_𝕏ungtr".argtypes]
+4 = "ROCPtr"
+6 = "ROCPtr"
+
+[api."rocsolver_𝕏unm2l".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏unm2r".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏unmbr".argtypes]
+8 = "ROCPtr"
+10 = "ROCPtr"
+11 = "ROCPtr"
+
+[api."rocsolver_𝕏unml2".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏unmlq".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏unmql".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏unmqr".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
+[api."rocsolver_𝕏unmtr".argtypes]
+7 = "ROCPtr"
+9 = "ROCPtr"
+10 = "ROCPtr"
+
