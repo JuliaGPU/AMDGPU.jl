@@ -86,11 +86,10 @@ GPUCompiler.relocation_lowering(@nospecialize(::HIPCompilerJob)) = :patch
 function GPUCompiler.link_libraries!(@nospecialize(job::HIPCompilerJob), mod::LLVM.Module)
     invoke(GPUCompiler.link_libraries!, Tuple{CompilerJob{GCNCompilerTarget},typeof(mod)}, job, mod)
 
-    # Detect global hostcalls here, before optimizations & cleanup occur.
-    # Accumulate into task-local storage so hipcompile can retrieve them
-    # on the same task, without any global dict or hash-collision race.
-    tls_hostcalls = get!(task_local_storage(), :amdgpu_early_hostcalls, Symbol[])
-    append!(tls_hostcalls, find_global_hostcalls(mod))
+    # Detect global hostcalls before optimization and cleanup. Reflection also runs
+    # this hook, so only record them if `compile_object` has set up an array for them.
+    early_hostcalls = get(task_local_storage(), :amdgpu_early_hostcalls, nothing)
+    early_hostcalls === nothing || append!(early_hostcalls, find_global_hostcalls(mod))
 
     # Only the final kernel module needs the device libraries.
     job.config.toplevel || return
@@ -477,23 +476,25 @@ function compile_object(@nospecialize(job::CompilerJob))
     # check the arguments before GPUCompiler infers the kernel (slow with unconverted ones)
     job.config.validate && GPUCompiler.check_invocation(job)
 
+    # Let `link_libraries!` record hostcalls for this compilation only, even if it fails.
+    global_hostcalls = Symbol[]
+
     # the IR is freed when the block returns, and may belong to another LLVM library than
     # Julia's (with GPUCompiler's llvmgpu toolchain), so inspect it only in here
     obj, entry, late_hostcalls, extinit_globals, relocations, exception_sites =
-        GPUCompiler.compile(:obj, job) do image, meta
-            ir = meta.ir
-            # Filter out extinit global from `relocations` that :patch strategy emits.
-            relocated = Set(rec.name for rec in meta.relocations.records)
-            extinit = [gv.name for gv in ir.globals
-                       if gv.externally_initialized && gv.name ∉ relocated]
+        task_local_storage(:amdgpu_early_hostcalls, global_hostcalls) do
+            GPUCompiler.compile(:obj, job) do image, meta
+                ir = meta.ir
+                # Filter out extinit global from `relocations` that :patch strategy emits.
+                relocated = Set(rec.name for rec in meta.relocations.records)
+                extinit = [gv.name for gv in ir.globals
+                           if gv.externally_initialized && gv.name ∉ relocated]
 
-            image, meta.entry.name, find_global_hostcalls(ir), extinit, meta.relocations,
-                meta.exception_sites
+                image, meta.entry.name, find_global_hostcalls(ir), extinit, meta.relocations,
+                    meta.exception_sites
+            end
         end
 
-    # Collect early-detected hostcalls written by link_libraries! on this task.
-    # Falls back gracefully to empty if link_libraries! was not called.
-    global_hostcalls = pop!(task_local_storage(), :amdgpu_early_hostcalls, Symbol[])
     # Late global hostcalls detection.
     append!(global_hostcalls, late_hostcalls)
 

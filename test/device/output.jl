@@ -1,6 +1,7 @@
 using Test
 using AMDGPU
 using AMDGPU: Device, ROCArray, @roc, @rocprint, @rocprintln
+import GPUCompiler
 
 macro grab_output(ex, io=stdout)
     quote
@@ -256,4 +257,26 @@ end
         end
         @test msg == exp
     end
+end
+
+@testset "Hostcalls are local to a single compilation" begin
+    printing() = @rocprintf "Hello World!\n"
+    function failing(x)
+        @rocprintf "Hello World!\n"
+        unknown_function(x)
+        return
+    end
+    after_reflection() = nothing
+    after_failure() = nothing
+
+    # neither reflection nor a failed compilation should leave hostcalls behind for the
+    # next kernel compiled on the same task
+    AMDGPU.code_llvm(devnull, printing, Tuple{}; kernel=true)
+    @test isempty(AMDGPU.Compiler.hipfunction(after_reflection).fun.global_hostcalls)
+
+    @test_throws GPUCompiler.InvalidIRError AMDGPU.Compiler.hipfunction(failing, Tuple{Int})
+    @test isempty(AMDGPU.Compiler.hipfunction(after_failure).fun.global_hostcalls)
+
+    # a kernel's own hostcalls are still detected
+    @test :printf_hostcall in AMDGPU.Compiler.hipfunction(printing).fun.global_hostcalls
 end
