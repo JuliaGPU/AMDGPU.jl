@@ -253,6 +253,9 @@ if VERSION ≥ v"1.11-"
         end
 
         a = AMDGPU.zeros(SMatrix{3,3,ComplexF64,9}, 1)
-        @roc groupsize=1 kernel!(a)
+        kernel = @roc groupsize=1 kernel!(a)
+
+        # boxing the exception would need a malloc hostcall, but that is optimized away
+        @test isempty(kernel.fun.global_hostcalls)
     end
 end

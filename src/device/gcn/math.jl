@@ -4,11 +4,11 @@ const DEFINED_UNARY_INTRNISICS = [
     (:Base, :acos), (:Base, :acosh), (nothing, :acospi), (:Base, :cos), (:Base, :cosh), (:Base, :cospi),
     (:Base, :asin), (:Base, :asinh), (nothing, :asinpi), (:Base, :sin), (:Base, :sinh), (:Base, :sinpi),
     (:Base, :atan), (:Base, :atanh), (nothing, :atanpi), (:Base, :tan), (:Base, :tanh), (nothing, :tanpi),
-    (:Base, :log), (:Base, :log2), (:Base, :log10), (:Base, :log1p), (nothing, :logb), (nothing, :ilogb),
+    (:Base, :log), (:Base, :log2), (:Base, :log10), (:Base, :log1p), (nothing, :logb),
     (:Base, :exp), (:Base, :exp2), (:Base, :exp10),
     (:Base, :sqrt), (:Base, :cbrt), (nothing, :rsqrt),
     (:Base, :floor), (:Base, :ceil), (:Base, :trunc),
-    (nothing, :nearbyint), (nothing, :nextafter),
+    (nothing, :nearbyint),
 ]
 # SpecialFunctions (SF.fname, OCML intrinsic). The device overrides themselves
 # live in `AMDGPUSpecialFunctionsExt`; this list stays here (it is just symbol
@@ -54,6 +54,12 @@ for jltype in (Float64, Float32, Float16)
     @eval @device_function scalbn(x::$jltype, y::Int32) = ccall(
         $("extern __ocml_scalbn_$(fntypes[jltype])"), llvmcall, $jltype, ($jltype, Int32), x, y)
 
+    @eval @device_function ilogb(x::$jltype) = ccall(
+        $("extern __ocml_ilogb_$(fntypes[jltype])"), llvmcall, Int32, ($jltype,), x)
+
+    @eval @device_function nextafter(x::$jltype, y::$jltype) = ccall(
+        $("extern __ocml_nextafter_$(fntypes[jltype])"), llvmcall, $jltype, ($jltype, $jltype), x, y)
+
     @eval @device_override Base.hypot(x::$jltype, y::$jltype) = ccall(
         $("extern __ocml_hypot_$(fntypes[jltype])"), llvmcall, $jltype, ($jltype, $jltype), x, y)
 
@@ -69,15 +75,17 @@ for jltype in (Float64, Float32, Float16)
     @eval @device_override Base.:(^)(x::$jltype, y::Int32) = ccall(
         $("extern __ocml_pown_$(fntypes[jltype])"), llvmcall, $jltype, ($jltype, Int32), x, y)
 
-    @eval @device_override function Base.sincos(x::$jltype)
-        ref = Ref{$jltype}()
-        ret = ccall($("extern __ocml_sincos_$(fntypes[jltype])"), llvmcall, $jltype, ($jltype, Ref{$jltype}), x, ref)
-        return (ret, ref[])
-    end
-    @eval @device_override function Base.sincospi(x::$jltype)
-        ref = Ref{$jltype}()
-        ret = ccall($("extern __ocml_sincospi_$(fntypes[jltype])"), llvmcall, $jltype, ($jltype, Ref{$jltype}), x, ref)
-        return (ret, ref[])
+    for intrinsic in (:sincos, :sincospi)
+        @eval @device_override function Base.$intrinsic(x::$jltype)
+            ref = Ref{$jltype}()
+            GC.@preserve ref begin
+                generic = LLVMPtr{$jltype,AS.Generic}(Base.unsafe_convert(Ptr{$jltype}, ref))
+                private = addrspacecast(LLVMPtr{$jltype,AS.Private}, generic)
+                ret = @typed_ccall($("__ocml_$(intrinsic)_$(type_suffix)"), llvmcall,
+                    $jltype, ($jltype, LLVMPtr{$jltype,AS.Private}), x, private)
+                return (ret, ref[])
+            end
+        end
     end
 
     # TODO remove once we drop support for 1.12.

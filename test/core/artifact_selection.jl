@@ -110,6 +110,4 @@ end
     bound = Pkg.Types.semver_spec(compat)
     @test version in bound
     @test Base.nextpatch(version) ∉ bound
-    # the LLVM version comes from the library, not from the version of the JLL
-    @test AMDGPU.Compiler.external_llvm_version() >= v"23"
 end

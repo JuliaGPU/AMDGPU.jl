@@ -20,6 +20,22 @@ using Base.FastMath
     end
 end
 
+@testset "ilogb and nextafter" begin
+    function ilogb_nextafter!(exponents, next, a)
+        i = AMDGPU.workitemIdx().x
+        @inbounds exponents[i] = AMDGPU.Device.ilogb(a[i])
+        @inbounds next[i] = AMDGPU.Device.nextafter(a[i], typemax(eltype(a)))
+        return
+    end
+    for T in (Float16, Float32, Float64)
+        a = T[0.75, 1, 42]
+        exponents, next = AMDGPU.zeros(Int32, 3), AMDGPU.zeros(T, 3)
+        @roc groupsize=3 ilogb_nextafter!(exponents, next, ROCArray(a))
+        @test Array(exponents) == Int32[-1, 0, 5]
+        @test Array(next) == nextfloat.(a)
+    end
+end
+
 @testset "min/max" begin
     # NaNs propagate and -0 < +0, as on the host
     for T in (Float16, Float32, Float64)
