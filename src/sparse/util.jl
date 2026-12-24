@@ -21,6 +21,14 @@ function chkmmdims( B, C, k, l, m, n )
 end
 
 """
+check that the BSR matrix `A` has no partial blocks: rocSPARSE processes entire blocks, and can
+access the dense operands out of bounds
+"""
+function chkwholeblocks(A)
+    whole_blocks(A) || throw(ArgumentError("The dimensions of A must be a multiple of its block size, but A has dimensions $(size(A)) and block size $(A.blockDim). Use a CSR matrix instead."))
+end
+
+"""
     with_workspace([eltyp=UInt8], size) do workspace
         ...
     end
@@ -42,3 +50,31 @@ function with_workspace(
     AMDGPU.unsafe_free!(workspace)
     return res
 end
+
+function check_cint_indices(op, sizes::Integer...)
+    for sz in sizes
+        sz <= typemax(Cint) || throw(ArgumentError(
+            "$op uses 32-bit indices in rocSPARSE, which cannot represent a size of $sz"))
+    end
+    return
+end
+cint_indices(x::ROCVector) = convert(ROCVector{Cint}, x)
+
+"""
+    cint_view(A)
+
+The legacy routines of rocSPARSE only take 32-bit indices (`rocsparse_int`). Return `A`
+with `Cint` indices, sharing its values (which in-place routines update), or `A` itself if
+its indices are `Cint` already.
+"""
+cint_view(A::ROCCanonicalSparse{<:Any,Cint}) = A
+cint_view(A::ROCSparseMatrixBSR{<:Any,Cint}) = A
+function cint_view(A::ROCCanonicalSparse)
+    check_cint_indices("this routine", size(A)..., nnz(A) + 1)
+    inds..., vals = GPUArrays.sparse_buffers(A)
+    return GPUArrays.sparse_format_type(A)(map(cint_indices, inds)..., vals,
+                                           A isa ROCSparseVector ? length(A) : size(A))
+end
+cint_view(A::ROCSparseMatrixBSR) =
+    ROCSparseMatrixBSR{eltype(A),Cint}(A.rowPtr, A.colVal, nonzeros(A), size(A), A.blockDim,
+                                       A.dir, A.nnzb)

@@ -322,7 +322,8 @@ using Adapt
         @test SparseMatrixCSC(ROCSparseMatrixCSC(dAt * α)) ≈ Sw * α
 
         if wrap !== identity
-            @test SparseMatrixCSC(ROCSparseMatrixCSC(α * dAt * dA)) ≈ α * Sw * S
+            # the product is computed with the precision of the operands, before `α` widens it
+            @test SparseMatrixCSC(ROCSparseMatrixCSC(α * dAt * dA)) ≈ α * Sw * S rtol=sqrt(eps(real(elty)))
         end
     end
 
@@ -341,7 +342,7 @@ using Adapt
         @test SparseMatrixCSC(ROCSparseMatrixCSC(dA * dA)) ≈ S * S
         @test SparseMatrixCSC(ROCSparseMatrixCSC(transpose(dA) * dA)) ≈ transpose(S) * S
         @test SparseMatrixCSC(ROCSparseMatrixCSC(adjoint(dA) * dA)) ≈ adjoint(S) * S
-        @test SparseMatrixCSC(ROCSparseMatrixCSC(α * adjoint(dA) * dA)) ≈ α * adjoint(S) * S
+        @test SparseMatrixCSC(ROCSparseMatrixCSC(α * adjoint(dA) * dA)) ≈ α * adjoint(S) * S rtol=sqrt(eps(real(elty)))
     end
 
     @testset "Diagonal with $typ(10, 10)" for typ in (
@@ -500,8 +501,98 @@ end
         d_vals = ROCArray(vals)
         v = sparsevec(i, vals, n)
         d_v = sparsevec(d_i, d_vals, n)
-        @test Array(d_v.iPtr) == v.nzind
+        @test Array(SparseArrays.nonzeroinds(d_v)) == v.nzind
         @test Array(d_v.nzVal) == v.nzval
-        @test d_v.len == v.n
+        @test length(d_v) == v.n
+    end
+end
+
+@testset "products that rocSPARSE does not support: $T, $S" for T in (Float32, ComplexF64), S in (
+        ROCSparseMatrixCSR, ROCSparseMatrixCSC, ROCSparseMatrixCOO,
+        A -> ROCSparseMatrixBSR(ROCSparseMatrixCSR(A), 2))
+    # the last matrix has partial blocks in the BSR format
+    for A in (sprand(T, 10, 8, 0.3), sprand(T, 7, 5, 0.5))
+        dA = S(A)
+        m, n = size(A)
+        for op in (identity, transpose, adjoint)
+            x = rand(T, size(op(A), 2))
+            B, C = rand(T, size(op(A), 2), 3), rand(T, 3, size(op(A), 1))
+            @test Array(op(dA) * ROCArray(x)) ≈ op(A) * x
+            @test Array(op(dA) * ROCArray(B)) ≈ op(A) * B
+            @test Array(op(dA) * ROCArray(permutedims(B))') ≈ op(A) * permutedims(B)'
+            @test Array(ROCArray(C) * op(dA)) ≈ C * op(A)
+        end
+        # mixed element types, scalars that are wider than the output, and strided views
+        x, y = rand(Float64, n), rand(T, m)
+        @test Array(dA * ROCArray(x)) ≈ A * x
+        dy = mul!(ROCArray(y), dA, ROCArray(T.(x)), 1/3, 2.0)
+        @test Array(dy) ≈ mul!(copy(y), A, T.(x), 1/3, 2.0)
+        dz = @view ROCArray(repeat(T.(x); inner=2))[1:2:end]
+        @test Array(dA * dz) ≈ A * T.(x)
+    end
+end
+
+@testset "sparse * sparse: $T, $SA, $SB" for T in (Float32, ComplexF64),
+        SA in (ROCSparseMatrixCSR, ROCSparseMatrixCSC, ROCSparseMatrixCOO),
+        SB in (ROCSparseMatrixCSR, ROCSparseMatrixCSC, ROCSparseMatrixCOO)
+    A, B = sprand(T, 30, 20, 0.2), sprand(T, 20, 25, 0.2)
+    dC = SA(A) * SB(B)
+    @test dC isa SA{T,Cint}
+    AMDGPU.GPUArrays.check_structure(dC)
+    @test SparseMatrixCSC(dC) ≈ A * B
+end
+
+@testset "64-bit pointers and 32-bit indices: $T, $fmt" for T in (Float32, ComplexF64), fmt in (:csr, :csc)
+    A, x = sprand(T, 30, 30, 0.2), rand(T, 30)
+    Alias, Generic = fmt === :csr ? (ROCSparseMatrixCSR, AMDGPU.GPUArrays.GPUSparseMatrixCSR) :
+        (ROCSparseMatrixCSC, AMDGPU.GPUArrays.GPUSparseMatrixCSC)
+    ptr, ind, val = AMDGPU.GPUArrays.sparse_buffers(Alias(A))
+    dA = Generic(ROCVector{Int64}(ptr), ind, val, size(A))
+    @test !(dA isa Alias)
+
+    @test Array(dA * ROCArray(x)) ≈ A * x
+    @test isempty(AMDGPU.GPUArrays.sparse_cache(dA).plans)
+    for (dB, B) in ((dA + dA, A + A), (AMDGPU.GPUArrays.GPUSparseMatrixCSC(dA), A),
+                    (AMDGPU.GPUArrays.GPUSparseMatrixCSR(dA), A), (dA * dA, A * A),
+                    (copy(transpose(dA)), transpose(A)))
+        AMDGPU.GPUArrays.check_structure(dB)
+        @test map(eltype, AMDGPU.GPUArrays.sparse_buffers(dB)) == (Int64, Int32, T)
+        @test SparseMatrixCSC(dB) ≈ B
+    end
+
+    # conversions keep the pointers, unless the index type is given
+    for S in (ROCSparseMatrixCSR, ROCSparseMatrixCSC)
+        for (dB, B) in ((S(dA), A), (S{ComplexF32}(dA), A), (S(transpose(dA)), transpose(A)),
+                        (S(adapt(Array, dA)), A))
+            AMDGPU.GPUArrays.check_structure(dB)
+            ptr, ind, _ = AMDGPU.GPUArrays.sparse_buffers(dB)
+            @test ptr isa ROCVector{Int64} && ind isa ROCVector{Int32}
+            @test SparseMatrixCSC(dB) ≈ B
+        end
+        @test S{T,Int32}(dA) isa S{T,Int32}
+        @test SparseMatrixCSC(S{T,Int32}(dA)) == A
+    end
+    @test ROCSparseMatrixCOO(dA) isa ROCSparseMatrixCOO{T,Int32}
+    @test SparseMatrixCSC(ROCSparseMatrixCOO(dA)) == A
+    @test SparseMatrixCSC(ROCSparseMatrixBSR(dA, 2)) ≈ A
+
+    # to a dense array, without a copy to the host
+    @test which(ROCArray{T,2,AMDGPU.Mem.HIPBuffer}, Tuple{typeof(dA)}).module === rocSPARSE
+    @test ROCArray(dA) isa ROCMatrix{T}
+    @test Array(ROCArray(dA)) == A
+    @test Array(ROCMatrix{ComplexF64}(dA)) == A
+end
+
+@testset "BSR triangular solves with $T" for T in (Float32, ComplexF64)
+    # the second matrix has partial blocks, so it is converted to CSR
+    for n in (8, 7)
+        A = sprand(T, n, n, 0.5) + 5I
+        dA = ROCSparseMatrixBSR(ROCSparseMatrixCSR(A), 2)
+        b, B = rand(T, n), rand(T, n, 3)
+        for W in (UpperTriangular, LowerTriangular, UnitUpperTriangular, UnitLowerTriangular)
+            @test Array(W(dA) \ ROCArray(b)) ≈ W(A) \ b
+            @test Array(W(dA) \ ROCArray(B)) ≈ W(A) \ B
+            @test Array(transpose(W(dA)) \ ROCArray(b)) ≈ transpose(W(A)) \ b
+        end
     end
 end

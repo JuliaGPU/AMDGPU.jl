@@ -30,6 +30,12 @@ using Test
         end
     end
 
+    @testset "roc" begin
+        A = SparseMatrixCSR(sparse([1.0 0; 2 3]))
+        @test roc(A) isa ROCSparseMatrixCSR{Float32,Cint}
+        @test collect(roc(A)) == collect(A)
+    end
+
     @testset "non-1-based SparseMatrixCSR is rejected" begin
         A0 = SparseMatrixCSR{0}(3, 3, Cint[0, 1, 2, 3], Cint[0, 1, 2], [1.0, 2.0, 3.0])
         @test_throws ArgumentError ROCSparseMatrixCSR(A0)

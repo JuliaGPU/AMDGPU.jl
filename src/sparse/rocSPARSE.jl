@@ -1,21 +1,16 @@
 module rocSPARSE
 
 using Adapt: Adapt, adapt
-using Base.Broadcast: Broadcasted
 using CEnum: @cenum
 using LinearAlgebra
-using LinearAlgebra: HermOrSym, BlasComplex, BlasFloat, BlasReal, MulAddMul, AdjOrTrans
+using LinearAlgebra: HermOrSym, BlasFloat
 using SparseArrays
 using SparseArrays: nonzeroinds, nonzeros, rowvals, getcolptr, dimlub
 using GPUArrays
 using ..AMDGPU
-using ..AMDGPU: @allowscalar
-using ..AMDGPU: ROCArrayStyle, threadIdx, blockIdx, blockDim
 
-import GPUArrays: _sptranspose, _spadjoint
 import SparseArrays: SparseVector, SparseMatrixCSC
-import AMDGPU: librocsparse, HandleCache, HIP, library_state, ROCVector
-import AMDGPU.Device: ROCDeviceVector
+import AMDGPU: librocsparse, HandleCache, HIP, library_state, ROCVector, ROCArray
 import .HIP: HIPContext, HIPStream, hipStream_t
 
 const SparseChar = Char
@@ -72,6 +67,5 @@ include("generic.jl")
 
 # high-level integrations
 include("interfaces.jl")
-include("linalg.jl")
 
 end

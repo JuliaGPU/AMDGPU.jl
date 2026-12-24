@@ -27,8 +27,9 @@ for (fname, elty) in (
 )
     @eval begin
         function geam(
-            alpha::Number, A::ROCSparseMatrixCSR{$elty}, beta::Number,
-            B::ROCSparseMatrixCSR{$elty}, index::SparseChar)
+            alpha::Number, A₀::ROCSparseMatrixCSR{$elty}, beta::Number,
+            B₀::ROCSparseMatrixCSR{$elty}, index::SparseChar)
+            A, B = cint_view(A₀), cint_view(B₀)
 
             m, n = size(A)
             (m, n) == size(B) || throw(DimensionMismatch("dimensions must match: A has dims $(size(A)), B has dims $(size(B))"))
@@ -71,12 +72,12 @@ for (fname, elty) in (
             n == length(y) || throw(DimensionMismatch("dimensions must match: x has length $(length(x)), y has length $(length(y))"))
 
              # we model x as a ROCSparseMatrixCSR with one row.
-            rowPtrA = ROCVector{Int32}([1; nnz(x)+1])
-            A = ROCSparseMatrixCSR(rowPtrA, x.iPtr, nonzeros(x), (1,n))
+            rowPtrA = ROCVector{Cint}([1; nnz(x)+1])
+            A = ROCSparseMatrixCSR(rowPtrA, nonzeroinds(x), nonzeros(x), (1,n))
 
             # we model y as a ROCSparseMatrixCSR with one row.
-            rowPtrB = ROCVector{Int32}([1; nnz(y)+1])
-            B = ROCSparseMatrixCSR(rowPtrB, y.iPtr, nonzeros(y), (1,n))
+            rowPtrB = ROCVector{Cint}([1; nnz(y)+1])
+            B = ROCSparseMatrixCSR(rowPtrB, nonzeroinds(y), nonzeros(y), (1,n))
 
             C = geam(alpha, A, beta, B, index)
             z = ROCSparseVector(C.colVal, C.nzVal, n)

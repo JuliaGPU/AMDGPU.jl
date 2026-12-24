@@ -85,3 +85,37 @@ end
         end
     end
 end
+
+@testset "zero pivots" begin
+    # All diagonal entries are stored, so the analysis finds no missing pivot. Eliminating the
+    # first or third column makes the next pivot zero.
+    formats = (ROCSparseMatrixCSR, ROCSparseMatrixCSC, S -> ROCSparseMatrixBSR(ROCSparseMatrixCSR(S), 2))
+    full(M) = (S = sparse(ones(4, 4)); nonzeros(S) .= vec(M); S)
+    for f in (rocSPARSE.ic0, rocSPARSE.ilu0), format in formats,
+        M in ([1 1 0 0; 1 1 0 0; 0 0 2 0; 0 0 0 2], [2 0 0 0; 0 2 0 0; 0 0 1 1; 0 0 1 1])
+        @test_throws "zero_pivot" f(format(full(M)), 'O')
+    end
+
+    x, X = ROCArray(ones(4)), ROCArray(ones(4, 2))
+    T = triu(ones(4, 4)) + 3I
+    T[3, 3] = 0
+    for format in formats
+        dT = format(full(T))
+        @test_throws "zero_pivot" rocSPARSE.sv2('N', 'U', 'N', dT, x, 'O')
+        @test_throws "zero_pivot" rocSPARSE.sm2('N', 'N', 'U', 'N', dT, X, 'O')
+        # a unit diagonal is not read
+        @test Array(rocSPARSE.sv2('N', 'U', 'U', dT, x, 'O')) ≈ UnitUpperTriangular(T) \ ones(4)
+        @test Array(rocSPARSE.sm2('N', 'N', 'U', 'U', dT, X, 'O')) ≈ UnitUpperTriangular(T) \ ones(4, 2)
+    end
+end
+
+@testset "BSR matrices with partial blocks" begin
+    dA = ROCSparseMatrixBSR(ROCSparseMatrixCSR(sparse(ones(5, 5) + 5I)), 2)
+    x, X = ROCArray(ones(5)), ROCArray(ones(5, 2))
+    @test_throws ArgumentError rocSPARSE.mv!('N', 1.0, dA, x, 0.0, similar(x), 'O')
+    @test_throws ArgumentError rocSPARSE.mm!('N', 'N', 1.0, dA, X, 0.0, similar(X), 'O')
+    @test_throws ArgumentError rocSPARSE.sv2('N', 'U', 'N', dA, x, 'O')
+    @test_throws ArgumentError rocSPARSE.sm2('N', 'N', 'U', 'N', dA, X, 'O')
+    @test_throws ArgumentError rocSPARSE.ic0(dA, 'O')
+    @test_throws ArgumentError rocSPARSE.ilu0(dA, 'O')
+end
