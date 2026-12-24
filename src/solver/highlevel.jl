@@ -2434,12 +2434,12 @@ end
 
 function LinearAlgebra.eigen(A::Symmetric{T,<:ROCMatrix}) where {T<:BlasReal}
     A2 = copy(A.data)
-    Eigen(syevd!('U', A2)...)
+    Eigen(syevd!(A.uplo, A2)...)
 end
 
 function LinearAlgebra.eigen(A::Hermitian{T,<:ROCMatrix}) where {T<:BlasComplex}
     A2 = copy(A.data)
-    Eigen(heevd!('U', A2)...)
+    Eigen(heevd!(A.uplo, A2)...)
 end
 
 function LinearAlgebra.eigen(A::Hermitian{T,<:ROCMatrix}) where {T<:BlasReal}

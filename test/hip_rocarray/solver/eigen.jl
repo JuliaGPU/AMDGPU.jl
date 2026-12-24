@@ -204,6 +204,24 @@ end
         end
     end
 
+    # the wrapper says which triangle of its parent holds the matrix
+    @testset "uplo, matrix type = $matrix_type" for (matrix_type, eltypes) in [
+        (Symmetric, [Float32, Float64]),
+        (Hermitian, [Float32, Float64, ComplexF32, ComplexF64]),
+    ]
+        @testset "elty = $elty, uplo = $uplo" for elty in eltypes, uplo in (:U, :L)
+            # the two triangles of the parent hold different matrices
+            M = rand(elty, m, m)
+            A = matrix_type(M, uplo)
+
+            E = eigen(matrix_type(ROCMatrix(M), uplo))
+
+            @test Array(E.values) ≈ eigvals(A)
+            V = Array(E.vectors)
+            @test Matrix(A) * V ≈ V * Diagonal(Array(E.values))
+        end
+    end
+
     @testset "generalized matrix type = $matrix_type" for (matrix_type, eltypes) in [
         (Symmetric, [Float32, Float64]),
         (Hermitian, [Float32, Float64, ComplexF32, ComplexF64]),
