@@ -486,7 +486,7 @@ end
     end
 
     # The scaling itself is exact: the largest absolute real or imaginary part goes to [1, 2).
-    absmax(A) = maximum(rocSOLVER.svd_absmax, A)
+    absmax(A) = maximum(rocSOLVER.scale_absmax, A)
     normalized(A) = scale2(A, -exponent(absmax(A)))
     es = R === Float32 ? (-100, -3, 0, 5, 126) : (-960, -3, 0, 5, 1022)
     As = [scale2(rand(elty, m, n), e) for e in es]
@@ -495,12 +495,12 @@ end
         dA = ROCMatrix(A)
         anrm = rocSOLVER.svd_scale!(dA)
         @test Array(dA) == normalized(A) && 1 ≤ absmax(Array(dA)) < 2
-        @test Array(rocSOLVER.svd_unscale!(ROCArray(ones(R, 2)), anrm)) == [c, c]
+        @test Array(rocSOLVER.unscale!(ROCArray(ones(R, 2)), anrm)) == [c, c]
     end
     d3 = ROCArray(stack(As))
     anrm = rocSOLVER.svd_scale!(d3)
     @test Array(d3) == stack(normalized.(As))
-    @test Array(rocSOLVER.svd_unscale!(ROCArray(ones(R, 2, length(As))), anrm)) == [back'; back']
+    @test Array(rocSOLVER.unscale!(ROCArray(ones(R, 2, length(As))), anrm)) == [back'; back']
     # a vector of matrices, here views with a leading dimension larger than their number of rows
     parents = [ROCMatrix([A; A]) for A in As]
     dAs = [view(P, 1:m, :) for P in parents]
@@ -508,7 +508,7 @@ end
     anrm = rocSOLVER.svd_scale!(dAs, args, m, n)
     rocSOLVER.free_batch_args(dAs, args)
     @test all(Array(P) == [normalized(A); A] for (P, A) in zip(parents, As))
-    @test Array(rocSOLVER.svd_unscale!(ROCArray(ones(R, 2, length(As))), anrm)) == [back'; back']
+    @test Array(rocSOLVER.unscale!(ROCArray(ones(R, 2, length(As))), anrm)) == [back'; back']
     # and matrices wide enough to be scaled by columns instead of rows
     Ws = [scale2(rand(elty, 2, 20), e) for e in es]
     dWs = ROCMatrix.(Ws)
@@ -522,26 +522,26 @@ end
         dA = ROCMatrix(A)
         anrm = rocSOLVER.svd_scale!(dA)
         @test isequal(Array(dA), A)
-        @test Array(rocSOLVER.svd_unscale!(ROCArray(ones(R, 2)), anrm)) == [1, 1]
+        @test Array(rocSOLVER.unscale!(ROCArray(ones(R, 2)), anrm)) == [1, 1]
         # nor does it change the factor of its neighbour in a vector of matrices
         dAs = [ROCMatrix(A), ROCMatrix(A1)]
         args = rocSOLVER.batch_args(dAs, m)
         anrm = rocSOLVER.svd_scale!(dAs, args, m, n)
         rocSOLVER.free_batch_args(dAs, args)
         @test isequal(Array(dAs[1]), A) && Array(dAs[2]) == normalized(A1)
-        @test Array(rocSOLVER.svd_unscale!(ROCArray(ones(R, 1, 2)), anrm)) == [1 ldexp(one(R), exponent(absmax(A1)))]
+        @test Array(rocSOLVER.unscale!(ROCArray(ones(R, 1, 2)), anrm)) == [1 ldexp(one(R), exponent(absmax(A1)))]
     end
 end
 
 @testset "scale factors, $R" for R in [Float32, Float64]
     for a in (nextfloat(zero(R)), prevfloat(floatmin(R)), floatmin(R), R(0.75), one(R), R(1.5), floatmax(R))
-        c1, c2 = rocSOLVER.svd_factors(a)
+        c1, c2 = rocSOLVER.scale_factors(a)
         @test significand(c1) == 1 && significand(c2) == 1 && !issubnormal(c1) && !issubnormal(c2)
         @test 1 ≤ a * c1 * c2 < 2
-        @test rocSOLVER.svd_scaled(a, a) * rocSOLVER.svd_inverse(a) == a
+        @test rocSOLVER.scaled(a, a) * rocSOLVER.scale_inverse(a) == a
     end
     for a in R[0, NaN, Inf]
-        @test rocSOLVER.svd_factors(a) == (1, 1) && rocSOLVER.svd_inverse(a) == 1
+        @test rocSOLVER.scale_factors(a) == (1, 1) && rocSOLVER.scale_inverse(a) == 1
     end
 end
 
