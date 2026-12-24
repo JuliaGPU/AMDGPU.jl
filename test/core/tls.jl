@@ -15,6 +15,9 @@ using AMDGPU: ROCArray, HIPDevice, HIPStream
 
     x = AMDGPU.device!(() -> ROCArray{Int}(undef, 16), d1)
     @test AMDGPU.device(x) ≡ d1
+
+    @test AMDGPU.device!(() -> 42, d1) == 42
+    @test_throws ErrorException AMDGPU.device!(() -> error("scoped device"), d1)
 end
 
 @testset "GC finalizers leave task-local state alone" begin

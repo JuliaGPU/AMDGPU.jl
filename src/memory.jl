@@ -281,7 +281,7 @@ end
 
 ## pool activity tracking
 
-const POOL_STATUS = AMDGPU.LockedObject(Dict{Int, Ref{Bool}}())
+const POOL_STATUS = AMDGPU.LockedObject(Dict{Int, Base.RefValue{Bool}}())
 
 function pool_mark(dev::HIPDevice)
     ps = POOL_STATUS.payload
