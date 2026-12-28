@@ -113,13 +113,6 @@ end
 
 KI.argconvert(::ROCBackend, arg) = rocconvert(arg)
 
-# a compiled kernel, and the callable it was compiled from. the kernel only holds pointers
-# to the arrays the callable captures, so the callable has to be kept alive.
-struct ROCKernel{F, K <: AMDGPU.Runtime.HIPKernel}
-    f::F
-    kernel::K
-end
-
 function KI.kernel_function(backend::ROCBackend, f::F, tt::TT=Tuple{};
                             name=nothing, sub_group_size=nothing, kwargs...) where {F,TT}
     # kernels are compiled for the device's wavefront size, the only one `KI.sub_group_sizes`
@@ -131,7 +124,7 @@ function KI.kernel_function(backend::ROCBackend, f::F, tt::TT=Tuple{};
         throw(ArgumentError("`wavefrontsize64=$(kwargs[:wavefrontsize64])` conflicts with the wavefront size of the device, $ws"))
     end
     kernel = hipfunction(rocconvert(f), tt; name, kwargs...)
-    return KI.Kernel(backend, ROCKernel(f, kernel))
+    return KI.Kernel(backend, AMDGPU.Runtime.with_source(kernel, f))
 end
 
 @noinline function check_sub_group_size(backend::ROCBackend, width)
@@ -147,25 +140,17 @@ function KI.launch(obj::KI.Kernel{ROCBackend}, groups::Dims{3}, items::Dims{3},
     if haskey(kwargs, :groupsize) || haskey(kwargs, :gridsize)
         throw(ArgumentError("KernelInterface kernels take `numgroups`, `workgroupsize` or `ndrange`, not `groupsize` or `gridsize`"))
     end
-    f = obj.kern.f
-    kernel = obj.kern.kernel
-    stream = get(kwargs, :stream, AMDGPU.stream())
-    GC.@preserve f begin
-        # convert the callable again, like the arguments, which makes the arrays it captures
-        # available to the stream
-        kernel = typeof(kernel)(rocconvert(f, stream), kernel.fun)
-        AMDGPU.Runtime.launch_tuple(kernel, args; groupsize=items, gridsize=groups, kwargs..., stream)
-    end
+    AMDGPU.Runtime.launch_tuple(obj.kern, args; groupsize=items, gridsize=groups, kwargs...)
     return
 end
 
 # these queries are compiled for every kernel, so they forward to functions of the
 # `HIPFunction` that are compiled only once
 KI.max_work_group_size(kernel::KI.Kernel{ROCBackend})::Int =
-    HIP.max_threads_per_block(kernel.kern.kernel.fun)
+    HIP.max_threads_per_block(kernel.kern.fun)
 KI.launch_configuration(kernel::KI.Kernel{ROCBackend}; nitems::Union{Integer,Nothing}=nothing,
                         max_work_group_size::Integer=typemax(Int)) =
-    (; workgroupsize=launch_threads(kernel.kern.kernel.fun, nitems, max_work_group_size))
+    (; workgroupsize=launch_threads(kernel.kern.fun, nitems, max_work_group_size))
 
 @noinline function launch_threads(fun::HIP.HIPFunction, nitems, max_work_group_size)
     max_items = min(max_work_group_size, something(nitems, typemax(Int)),

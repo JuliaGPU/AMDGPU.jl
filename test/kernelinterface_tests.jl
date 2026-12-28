@@ -96,10 +96,10 @@ end
     tt = Tuple{typeof(KI.argconvert(backend, A))}
     # requesting the device's width compiles the same kernel as not requesting one
     unrequested = KI.kernel_function(backend, ki_fill!, tt)
-    @test KI.kernel_function(backend, ki_fill!, tt; sub_group_size = nothing).kern.kernel.fun ===
-          unrequested.kern.kernel.fun
-    @test KI.kernel_function(backend, ki_fill!, tt; sub_group_size = ws).kern.kernel.fun ===
-          unrequested.kern.kernel.fun
+    @test KI.kernel_function(backend, ki_fill!, tt; sub_group_size = nothing).kern.fun ===
+          unrequested.kern.fun
+    @test KI.kernel_function(backend, ki_fill!, tt; sub_group_size = ws).kern.fun ===
+          unrequested.kern.fun
     @test_throws ArgumentError KI.kernel_function(backend, ki_fill!, tt; sub_group_size = 96 - ws)
     @test_throws ArgumentError KI.kernel_function(backend, ki_fill!, tt; sub_group_size = 16)
 
