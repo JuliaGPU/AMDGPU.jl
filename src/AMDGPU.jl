@@ -6,7 +6,7 @@ using CEnum
 using GPUCompiler
 using GPUArrays
 using GPUArrays: allowscalar
-using GPUToolbox: Callback
+using GPUToolbox: Callback, @public
 using Libdl
 using LLVM
 using Preferences
@@ -67,6 +67,7 @@ using .HIP
 using .HIP: HIPContext, HIPDevice, HIPStream
 export HIPContext, HIPDevice, HIPStream
 
+include("reclaim.jl")
 include("cache.jl")
 
 include("runtime/Runtime.jl")
