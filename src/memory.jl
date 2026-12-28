@@ -559,7 +559,7 @@ end
 # regular tasks free what is on it while no stream is capturing (see `drain_retired`).
 
 mutable struct Retired
-    const release::Any
+    const release::Callback
     next::Union{Nothing, Retired}
 end
 
@@ -571,8 +571,8 @@ const retired = RetiredList(nothing)
 
 # can be called from a finalizer: takes no lock, doesn't switch tasks or call into HIP.
 # `release()` is called later on, by a regular task, while no stream is capturing.
-function retire!(release)
-    node = Retired(release, nothing)
+function retire!(release::F) where {F}
+    node = Retired(Callback(release), nothing)
     head = Base.@atomic :monotonic retired.head
     while true
         node.next = head

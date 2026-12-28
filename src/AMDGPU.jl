@@ -6,6 +6,7 @@ using CEnum
 using GPUCompiler
 using GPUArrays
 using GPUArrays: allowscalar
+using GPUToolbox: Callback
 using Libdl
 using LLVM
 using Preferences
