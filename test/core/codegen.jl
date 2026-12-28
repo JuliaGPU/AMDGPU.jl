@@ -8,8 +8,7 @@ using KernelAbstractions: @atomic
 
 # Only the default toolchain supports generating code with Julia's LLVM.
 has_inprocess_backend() = :AMDGPU in LLVM.backends() &&
-    (!isdefined(GPUCompiler, :toolchain_library) ||
-     GPUCompiler.toolchain_library() === LLVM.Library(:julia))
+    GPUCompiler.toolchain_library() === LLVM.Library(:julia)
 
 # compile for a GPU other than the local one
 function compile_offline(f, tt, format; dev_isa="gfx90a", backend=:external,

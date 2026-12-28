@@ -83,19 +83,34 @@ GPUCompiler.kernel_state_type(@nospecialize(::HIPCompilerJob)) = AMDGPU.KernelSt
 # Nothing session-local ends up in `obj`, which is what lets `HIPResults` persist across sessions.
 GPUCompiler.relocation_lowering(@nospecialize(::HIPCompilerJob)) = :patch
 
-function GPUCompiler.link_libraries!(@nospecialize(job::HIPCompilerJob), mod::LLVM.Module)
-    invoke(GPUCompiler.link_libraries!, Tuple{CompilerJob{GCNCompilerTarget},typeof(mod)}, job, mod)
+GPUCompiler.device_libraries(@nospecialize(job::HIPCompilerJob)) =
+    (GPUCompiler.runtime_library(AMDGPU),
+     rocm_device_libraries(job.config.target, job.config.params.wavefrontsize64)...)
 
-    # Detect global hostcalls before optimization and cleanup. Reflection also runs
-    # this hook, so only record them if `compile_object` has set up an array for them.
+function GPUCompiler.prepare_device_ir!(@nospecialize(job::HIPCompilerJob), mod::LLVM.Module)
+    fold_wavefrontsize!(mod, job.config.params.wavefrontsize64)
+
+    for f in mod.functions
+        isdeclaration(f) && continue
+        # FIXME: We should be able to inline this, that we can't means
+        #        we are inserting calls to it late.
+        startswith(f.name, "__ockl_hsa_signal") && delete!(f.function_attributes, :alwaysinline)
+        isempty(UNKNOWN_TARGET_FEATURES) || drop_unknown_target_features!(f)
+        merge_target_features!(f, job.config.target.features)
+    end
+    return
+end
+
+# Look for hostcalls before cleanup removes the globals that identify them. GPUCompiler runs
+# this hook before linking the runtime, and again after optimization. Looking right after
+# linking would start host tasks for calls that get optimized away, such as the `malloc` for
+# a boxed exception.
+function GPUCompiler.link_libraries!(@nospecialize(job::HIPCompilerJob), mod::LLVM.Module)
+    # Reflection also runs this hook, so only record hostcalls if `compile_object` has set up
+    # an array for them.
     early_hostcalls = get(task_local_storage(), :amdgpu_early_hostcalls, nothing)
     early_hostcalls === nothing || append!(early_hostcalls, find_global_hostcalls(mod))
-
-    # Only the final kernel module needs the device libraries.
-    job.config.toplevel || return
-    link_device_libs!(
-        job.config.target, mod;
-        wavefrontsize64=job.config.params.wavefrontsize64)
+    return
 end
 
 function GPUCompiler.finish_module!(
@@ -104,13 +119,6 @@ function GPUCompiler.finish_module!(
     entry = invoke(GPUCompiler.finish_module!,
         Tuple{CompilerJob{GCNCompilerTarget}, typeof(mod), typeof(entry)},
         job, mod, entry)
-
-    # Re-link device libs to resolve references introduced by the GPUCompiler runtime,
-    # e.g. boxing → malloc → hostcall → __ockl_hsa_signal*
-    # which are added after link_libraries! has already run.
-    job.config.toplevel && link_device_libs!(
-        job.config.target, mod;
-        wavefrontsize64=job.config.params.wavefrontsize64)
 
     fold_wavefrontsize!(mod, job.config.params.wavefrontsize64)
 
@@ -195,26 +203,11 @@ function annotate_atomics!(mod::LLVM.Module, job::HIPCompilerJob)
     end
 end
 
-# LLVM version of the external back-end, as `libamdgpu` reports it. Asking the library
-# keeps this independent of how AMDGPU_LLVM_Backend_jll is versioned.
-function external_llvm_version()
-    major, minor, patch = Ref{Cuint}(), Ref{Cuint}(), Ref{Cuint}()
-    @ccall libamdgpu.AMDGPUGetLLVMVersion(major::Ref{Cuint}, minor::Ref{Cuint},
-                                          patch::Ref{Cuint})::Cvoid
-    return VersionNumber(major[], minor[], patch[])
-end
-
 # LLVM 24 renamed the metadata (llvm/llvm-project#217585) and only upgrades the old name
 # when reading IR, which the in-process back-end doesn't do.
-function denormal_metadata_name(target::GCNCompilerTarget)
-    llvm = if isdefined(GPUCompiler, :toolchain_library)
-        # With the llvmgpu toolchain, :external uses libLLVMGPU instead of libamdgpu.
-        GPUCompiler.backend_llvm_version(target)
-    else
-        target.backend === :external ? external_llvm_version() : Base.libllvm_version
-    end
-    llvm >= v"24" ? "atomic.ignore.denormal.mode" : "amdgpu.ignore.denormal.mode"
-end
+denormal_metadata_name(target::GCNCompilerTarget) =
+    GPUCompiler.backend_llvm_version(target) >= v"24" ? "atomic.ignore.denormal.mode" :
+                                                        "amdgpu.ignore.denormal.mode"
 
 # LLVM only folds `llvm.amdgcn.wavefrontsize` during instruction selection, which then
 # fails on branches for the other wavefront size (e.g. in `ballot`), so fold it here.
