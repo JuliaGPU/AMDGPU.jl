@@ -1,19 +1,16 @@
 # a cache for library handles
 # Copied from CUDA.jl/lib/utils/cache.jl
 
-# TODO:
-# - clean cache when under memory pressure
-
 export HandleCache
 
 # An idle handle, its destructor, and the insertion order used for eviction.
 struct IdleHandle{V}
     handle::V
-    dtor::Any
+    dtor::Callback
     seq::Int
 end
 
-struct HandleCache{K, V}
+struct HandleCache{K, V} <: Reclaimable
     active_handles::Set{Pair{K, V}}
     idle_handles::Dict{K, Vector{IdleHandle{V}}}
     lock::Base.ThreadSynchronizer
@@ -53,7 +50,7 @@ end
 # least-recently-cached order, returning the evicted destructors to run
 # outside the lock. Must hold `cache.lock`.
 function _evict_idle!(cache::HandleCache{K, V}) where {K, V}
-    evicted = Any[]
+    evicted = Callback[]
     total = total_idle(cache)
     while total > cache.max_idle
         victim, oldest = nothing, typemax(Int)
@@ -70,6 +67,41 @@ function _evict_idle!(cache::HandleCache{K, V}) where {K, V}
         total -= 1
     end
     return evicted
+end
+
+# the context that the handles for a key belong to, if any
+handle_context(key::HIPContext) = key
+handle_context(key::Tuple{HIPContext, Vararg}) = key[1]
+handle_context(key) = nothing
+
+# destroy all idle handles
+function purge!(cache::HandleCache)
+    dtors = Dict{Union{Nothing, HIPContext}, Vector{Callback}}()
+    Base.@lock cache.lock begin
+        for (key, entries) in cache.idle_handles
+            append!(get!(() -> Callback[], dtors, handle_context(key)),
+                    (entry.dtor for entry in entries))
+        end
+        empty!(cache.idle_handles)
+    end
+    for (ctx, dtors) in dtors
+        # the last work that uses the handles may still be running. if waiting for it fails,
+        # it's not safe to destroy them.
+        try
+            ctx === nothing || AMDGPU.context!(HIP.wait_for_device, ctx)
+        catch err
+            @error "Failed to wait for the last use of cached handles; leaking them" exception=(err, catch_backtrace())
+            continue
+        end
+        for dtor in dtors
+            try
+                dtor()
+            catch err
+                @error "Failed to destroy a cached handle" exception=(err, catch_backtrace())
+            end
+        end
+    end
+    return
 end
 
 # remove a handle from the cache, or create a new one
@@ -95,7 +127,8 @@ function Base.pop!(f::Function, cache::HandleCache{K, V}, key) where {K, V}
 end
 
 # put a handle in the cache, or destroy it if it doesn't fit
-function Base.push!(f::Function, cache::HandleCache{K, V}, key::K, handle::V) where {K, V}
+function Base.push!(f::F, cache::HandleCache{K, V}, key::K, handle::V) where {F <: Function, K, V}
+    destroy = Callback(f)
     dtors = Base.@lock cache.lock begin
         (key => handle) ∉ cache.active_handles && error(
             """Trying to free active handle that is not managed by cache.
@@ -109,11 +142,11 @@ function Base.push!(f::Function, cache::HandleCache{K, V}, key::K, handle::V) wh
         if saved
             entries ≡ nothing &&
                 (entries = cache.idle_handles[key] = IdleHandle{V}[])
-            push!(entries, IdleHandle{V}(handle, f, (cache.seq[] += 1)))
+            push!(entries, IdleHandle{V}(handle, destroy, (cache.seq[] += 1)))
         end
 
         to_destroy = _evict_idle!(cache)
-        saved || push!(to_destroy, f)
+        saved || push!(to_destroy, destroy)
         to_destroy
     end
 
@@ -131,7 +164,7 @@ function Base.push!(f::Function, cache::HandleCache{K, V}, key::K, handle::V) wh
 end
 
 # shorthand version to put a handle back without having to remember the key
-function Base.push!(f::Function, cache::HandleCache{K, V}, handle::V) where {K, V}
+function Base.push!(f::F, cache::HandleCache{K, V}, handle::V) where {F <: Function, K, V}
     key = Base.@lock cache.lock begin
         key = nothing
         for entry in cache.active_handles
@@ -156,7 +189,7 @@ function library_state(
 ) where HandleType
     tls = AMDGPU.task_local_state!()
 
-    LibraryState = @NamedTuple{handle::HandleType, stream::HIPStream}
+    LibraryState = @NamedTuple{handle::HandleType, stream::HIPStream, captured::Base.RefValue{Bool}}
     states = get!(task_local_storage(), library_key) do
         Dict{HIPContext, LibraryState}()
     end::Dict{HIPContext, LibraryState}
@@ -168,7 +201,11 @@ function library_state(
         new_handle = pop!(
             () -> create_handle(), idle_handles, ctx)::HandleType
 
+        captured = Ref(false)
         finalizer(current_task()) do task
+            # graphs keep using memory that belongs to the handle, and we don't know for how
+            # long, so never reuse or destroy it
+            captured[] && return
             push!(idle_handles, ctx, new_handle) do
                 AMDGPU.context!(ctx) do
                     destroy_handle(new_handle)
@@ -176,16 +213,19 @@ function library_state(
             end
         end
         set_stream(new_handle, tls.stream)
-        return (; handle=new_handle, tls.stream)
+        return (; handle=new_handle, tls.stream, captured)
     end
     state = get!(() -> new_state(tls), states, tls.context)
 
     @noinline function update_stream(tls, state)
         set_stream(state.handle, tls.stream)
-        return (; state.handle, tls.stream)
+        return (; state.handle, tls.stream, state.captured)
     end
     if state.stream != tls.stream
         states[tls.context] = state = update_stream(tls, state)
+    end
+    if HIP.active_captures[] > 0 && HIP.is_capturing(tls.stream)
+        state.captured[] = true
     end
     return state
 end

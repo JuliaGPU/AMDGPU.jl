@@ -209,6 +209,13 @@ function __init__()
     force_emulated = parse(Bool, get(ENV, "JULIA_AMDGPU_FORCE_EMULATED_SIGNALS", "0"))
     Device.EMULATED_SIGNALS[] = force_emulated || isempty(libhsa_runtime64)
 
+    register_reclaimable!(rocBLAS.IDLE_HANDLES)
+    register_reclaimable!(rocSPARSE.IDLE_HANDLES)
+    register_reclaimable!(hipTENSOR.IDLE_HANDLES)
+    register_reclaimable!(rocRAND.IDLE_RNGS)
+    register_reclaimable!(rocFFT.IDLE_HANDLES)
+    register_reclaimable!(MIOpen.IDLE_HANDLES)
+
     # Used to shutdown hostcalls if any is running.
     atexit(() -> begin Runtime.RT_EXITING[] = true end)
 

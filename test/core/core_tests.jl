@@ -172,6 +172,28 @@ end
     @test allunique(destroyed)
 end
 
+@testset "HandleCache is purged when reclaiming memory" begin
+    destroyed = Int[]
+    cache = AMDGPU.register_reclaimable!(HandleCache{Int, Int}())
+    checkout(h) = pop!(() -> h, cache, h)
+    putback(h) = push!(() -> (h == 2 && error("destroying failed"); push!(destroyed, h)), cache, h, h)
+
+    foreach(checkout, 1:4)
+    foreach(putback, 1:3)
+    # also when destroying one of them fails
+    @test_logs (:error, r"Failed to destroy a cached handle") match_mode=:any AMDGPU.reclaim()
+    @test sort(destroyed) == [1, 3]
+    AMDGPU.reclaim()
+    @test sort(destroyed) == [1, 3]
+
+    # handles that are in use are not destroyed, and can still be returned
+    putback(4)
+    @test checkout(4) == 4
+    putback(4)
+    AMDGPU.reclaim()
+    @test sort(destroyed) == [1, 3, 4]
+end
+
 @testset "HandleCache randomized invariants" begin
     rng = Xoshiro(0x1070)
     for _ in 1:200
