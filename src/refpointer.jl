@@ -61,9 +61,8 @@ function Base.setindex!(r::ROCRef{T}, x) where T
     return r
 end
 
-# Write a single value to device memory, as memsets of its words: unlike a copy from
-# (pageable) host memory, which blocks until the stream is idle, these are ordered on the
-# stream without blocking the host, and capture the value when recorded into a graph.
+# Write a single value to device memory, as memsets of its words: unlike a copy from host
+# memory, which a capturing stream refuses, these capture the value when recorded into a graph.
 function memset_value!(ptr::Ptr{T}, x::T, stm::HIPStream) where T
     U = sizeof(T) % 4 == 0 ? UInt32 : sizeof(T) % 2 == 0 ? UInt16 : UInt8
     cpu = Ref(x)
