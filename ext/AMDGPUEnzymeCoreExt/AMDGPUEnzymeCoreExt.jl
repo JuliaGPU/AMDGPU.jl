@@ -112,21 +112,25 @@ function EnzymeRules.reverse(
     return (nothing,)
 end
 
+# the function to pass to the meta-kernels, whose launch converts it like their arguments
+host_function(kernel::AMDGPU.Runtime.HIPKernel) =
+    kernel.source === nothing ? kernel.f : kernel.source
+
 function EnzymeRules.forward(
-    config, fn::EnzymeCore.Annotation{AMDGPU.Runtime.HIPKernel{F, TT}},
+    config, fn::EnzymeCore.Annotation{<:AMDGPU.Runtime.HIPKernel{F, TT}},
     ::Type{Const{Nothing}}, args...; kwargs...,
 ) where {F, TT}
     GC.@preserve args begin
         kernel_args = ((rocconvert(a) for a in args)...,)
         kernel_tt = Tuple{(typeof(config), F, (typeof(a) for a in kernel_args)...)...}
         kernel = AMDGPU.hipfunction(meta_fn, kernel_tt)
-        kernel(config, fn.val.f, kernel_args...; kwargs...)
+        kernel(config, host_function(fn.val), kernel_args...; kwargs...)
     end
     return
 end
 
 function EnzymeRules.reverse(
-    config, ofn::EnzymeCore.Annotation{AMDGPU.Runtime.HIPKernel{F, TT}},
+    config, ofn::EnzymeCore.Annotation{<:AMDGPU.Runtime.HIPKernel{F, TT}},
     ::Type{Const{Nothing}}, subtape, args...;
     groupsize::AMDGPU.Runtime.ROCDim = 1,
     gridsize::AMDGPU.Runtime.ROCDim = 1,
@@ -152,7 +156,7 @@ function EnzymeRules.reverse(
         kernel_tt2 = Tuple{
             (typeof(config), F, typeof(subtape_cc), kernel_tt...)...}
         kernel = AMDGPU.hipfunction(meta_revf, kernel_tt2)
-        kernel(config, ofn.val.f, subtape_cc, kernel_args...;
+        kernel(config, host_function(ofn.val), subtape_cc, kernel_args...;
             groupsize, gridsize, kwargs...)
     end
 
@@ -188,7 +192,7 @@ function EnzymeRules.augmented_primal(
 end
 
 function EnzymeRules.augmented_primal(
-    config, fn::EnzymeCore.Annotation{AMDGPU.Runtime.HIPKernel{F,TT}},
+    config, fn::EnzymeCore.Annotation{<:AMDGPU.Runtime.HIPKernel{F,TT}},
     ::Type{Const{Nothing}}, args...;
     groupsize::AMDGPU.Runtime.ROCDim = 1,
     gridsize::AMDGPU.Runtime.ROCDim = 1, kwargs...,
@@ -218,7 +222,7 @@ function EnzymeRules.augmented_primal(
         kernel_tt2 = Tuple{
             (typeof(config), F, typeof(subtape_cc), kernel_tt...)...}
         kernel = AMDGPU.hipfunction(meta_augf, kernel_tt2)
-        kernel(config, fn.val.f, subtape_cc, kernel_args...;
+        kernel(config, host_function(fn.val), subtape_cc, kernel_args...;
             groupsize, gridsize, kwargs...)
     end
     return EnzymeRules.AugmentedReturn{Nothing, Nothing, ROCArray}(nothing, nothing, subtape)

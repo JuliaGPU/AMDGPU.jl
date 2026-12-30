@@ -147,14 +147,16 @@ macro roc(ex...)
 
     # FIXME: macro hygiene wrt. escaping kwarg values (this broke with 1.5)
     #        we esc() the whole thing now, necessitating gensyms...
-    @gensym kernel_f kernel_args kernel_tt kernel
+    @gensym source kernel_f kernel_args kernel_tt kernel
     push!(code.args,
         quote
             GC.@preserve $(vars...) begin
-                local $kernel_f = $rocconvert($f)
+                local $source = $f
+                local $kernel_f = $rocconvert($source)
                 local $kernel_args = $(Runtime._tmap)($rocconvert, ($(var_exprs...),))
                 local $kernel_tt = $(Runtime.argument_types)($kernel_args)
-                local $kernel = $hipfunction($kernel_f, $kernel_tt; $(compiler_kwargs...))
+                local $kernel = $(Runtime.with_source)(
+                    $hipfunction($kernel_f, $kernel_tt; $(compiler_kwargs...)), $source)
 
                 if $launch
                     $kernel($(var_exprs...); $(launch_kwargs...))

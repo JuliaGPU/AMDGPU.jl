@@ -27,16 +27,25 @@ The following kwargs are supported:
 - `shmem::Integer = 0`: Amount of dynamically-allocated shared memory in bytes.
 - `stream::HIP.HIPStream = AMDGPU.stream()`: Stream on which to launch the kernel.
 """
-struct HIPKernel{F, TT} <: AbstractKernel{F, TT}
+struct HIPKernel{F, TT, S} <: AbstractKernel{F, TT}
     f::F
+    # the function that `f` was converted from. launches convert it again, like their
+    # arguments, which makes the arrays it captures available to the launch's stream. it
+    # also keeps them alive. `nothing` for a kernel compiled from a converted function.
+    source::S
     fun::HIP.HIPFunction
 end
+HIPKernel{F, TT}(f, fun::HIP.HIPFunction) where {F, TT} =
+    HIPKernel{F, TT, Nothing}(f, nothing, fun)
+
+@inline with_source(ker::HIPKernel{F, TT}, source::S) where {F, TT, S} =
+    HIPKernel{F, TT, S}(ker.f, source, ker.fun)
 
 # the tuple type and the argument expressions of the call that `call` generates, built on
 # vectors so that this compiles once for all argument counts
 function call_arguments(@nospecialize(F), @nospecialize(TT), nargs::Int)
     params = Any[F, TT.parameters...]   # Base.signature_type with a function type
-    exprs = Any[:(kernel.f); Any[:(args[$i]) for i in 1:nargs]]
+    exprs = Any[:f; Any[:(args[$i]) for i in 1:nargs]]
     call_t = Type[AMDGPU.KernelState]
     call_args = Any[:(AMDGPU.KernelState(stream.device, kernel.fun))]
     for (dt, ex) in zip(params, exprs)
@@ -49,7 +58,7 @@ function call_arguments(@nospecialize(F), @nospecialize(TT), nargs::Int)
 end
 
 @inline @generated function call(
-    kernel::HIPKernel{F, TT}, args::Tuple;
+    kernel::HIPKernel{F, TT}, f::F, args::Tuple;
     stream::HIP.HIPStream, call_kwargs...,
 ) where {F, TT}
     call_tt, call_args = call_arguments(F, TT, fieldcount(args))
@@ -68,9 +77,11 @@ function launch_tuple(
 )
     # Check if previous kernels threw an exception.
     AMDGPU.throw_if_exception(stream.device)
-    GC.@preserve args begin
+    source = ker.source
+    GC.@preserve source args begin
+        f = source === nothing ? ker.f : AMDGPU.rocconvert(source, stream)
         converted = _tmap(arg -> AMDGPU.rocconvert(arg, stream), args)
-        call(ker, converted; stream, call_kwargs...)
+        call(ker, f, converted; stream, call_kwargs...)
     end
 end
 

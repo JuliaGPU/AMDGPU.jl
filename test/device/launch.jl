@@ -1,5 +1,6 @@
 using Test
 using AMDGPU
+import KernelInterface as KI
 using AMDGPU: Device, Runtime, ROCArray, @roc, @ROCStaticLocalArray, HIPStream
 using AMDGPU.Device: workitemIdx, workgroupIdx, workgroupDim, gridItemDim, gridGroupDim
 
@@ -122,6 +123,68 @@ end
             @test err isa ArgumentError
             @test occursin("ROCArray", sprint(showerror, err))
         end
+    end
+end
+
+@testset "Captured arrays" begin
+    copy_first(dst, src) = (dst[1] = src[1]; return)
+    copy_from(src) = dst -> copy_first(dst, src)
+
+    # a kernel keeps the arrays it captures alive
+    dst = ROCArray([0f0])
+    @noinline function capturing_kernel()
+        src = ROCArray([1f0])
+        kernel = @roc launch=false copy_from(src)(dst)
+        return kernel, WeakRef(src)
+    end
+    kernel, src = capturing_kernel()
+    GC.gc(true)
+    @test src.value !== nothing
+    kernel(dst)
+    @test Array(dst) == [1f0]
+
+    # captures are converted again at every launch, but can't change the kernel's type
+    scale = Ref(2f0)
+    kernel = @roc launch=false (dst -> (dst[1] = scale[]; return))(dst)
+    scale[] = 3f0
+    kernel(dst)
+    @test Array(dst) == [3f0]
+    T = Ref{DataType}(Int32)
+    kernel = @roc launch=false (dst -> (dst[1] = sizeof(T[]); return))(dst)
+    T[] = Int64
+    @test_throws MethodError kernel(dst)
+
+    # launches are ordered after other uses of captured arrays
+    function slow_write(a, n)
+        x = 0.5f0
+        for _ in 1:n
+            x = 3.7f0 * x * (1f0 - x)   # chaotic, so that the loop can't be folded
+        end
+        a[1] = x == 7f0 ? 2f0 : 1f0
+        return
+    end
+    write_zero(a) = (a[1] = 0f0; return)
+    stream = HIPStream()
+    launch_roc(dst, src) = @roc stream=stream copy_from(src)(dst)
+    launch_kernel(dst, src) = (@roc launch=false copy_from(src)(dst))(dst; stream)
+    launch_ki(dst, src) =
+        (KI.@launch ROCBackend() launch=false copy_from(src)(dst))(dst; ndrange=1, stream)
+    for launch in (launch_roc, launch_kernel, launch_ki)
+        # compile up front, so that compiling during the test can't outlast the delay
+        launch(ROCArray([0f0]), ROCArray([0f0]))
+        @roc slow_write(ROCArray([0f0]), 1)
+
+        # `dst` is only used on `stream`, so that it doesn't order the launch by itself
+        src = ROCArray([0f0])
+        dst = ROCArray{Float32}(undef, 1)
+        @roc stream=stream write_zero(dst)
+        AMDGPU.synchronize()
+        AMDGPU.synchronize(stream)
+        @roc slow_write(src, 30_000_000)
+        launch(dst, src)
+        @test src.buf[].stream === stream
+        AMDGPU.synchronize(stream)
+        @test Array(dst) == [1f0]
     end
 end
 
