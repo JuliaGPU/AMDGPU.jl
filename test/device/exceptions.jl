@@ -67,21 +67,36 @@ end
     @test err isa AMDGPU.KernelException
     @test err.site.name == "BoundsError"
     @test err.site.reason == "Out-of-bounds array access"
-    @test isempty(err.site.frames)
     @test (err.workgroup, err.workitem) == ((2, 1, 1), (3, 1, 1))
-    @test sprint(showerror, err) == """
+    @test startswith(sprint(showerror, err), """
         KernelException: BoundsError during kernel execution on work-item (3, 1, 1) of \
         work-group (2, 1, 1): Out-of-bounds array access
-        Run Julia on debug level 2 for a device stack trace."""
+        Stacktrace:
+         [1] """)
 
     # with a backtrace that reaches the kernel
-    err = throw_at(2; debug_level=2)
-    @test err.site.name == "BoundsError"
-    @test (err.workgroup, err.workitem) == ((1, 1, 1), (2, 1, 1))
-    @test occursin("throw_at_kernel", last(err.site.frames).func)
-    # JuliaLowering (Julia ≥ 1.14) puts the line in a `macro expansion` frame
-    @test any(frame -> frame.file == (@__FILE__) && frame.line == line + 2, err.site.frames)
-    @test occursin("Stacktrace:", sprint(showerror, err))
+    for debug_level in (1, 2)
+        err = throw_at(2; debug_level)
+        @test err.site.name == "BoundsError"
+        @test (err.workgroup, err.workitem) == ((1, 1, 1), (2, 1, 1))
+        @test occursin("throw_at_kernel", last(err.site.frames).func)
+        # JuliaLowering (Julia ≥ 1.14) puts the line in a `macro expansion` frame
+        @test any(frame -> frame.file == (@__FILE__) && frame.line == line + 2, err.site.frames)
+    end
+
+    # when there are several places it can come from, only level 2 knows which one it was
+    function throw_twice_kernel(X, i)
+        X[i] = 1
+        X[i + 1] = 2
+        return
+    end
+    err = kernel_exception(throw_twice_kernel, X, 1; debug_level=1)
+    @test length(err.site.callers) == 2
+    @test all(caller -> occursin("throw_twice_kernel", last(caller).func), err.site.callers)
+    @test endswith(sprint(showerror, err), "Run Julia on debug level 2 to tell these apart.")
+    err = kernel_exception(throw_twice_kernel, X, 1; debug_level=2)
+    @test isempty(err.site.callers)
+    @test occursin("throw_twice_kernel", last(err.site.frames).func)
 end
 
 @testset "Exception codegen" begin
