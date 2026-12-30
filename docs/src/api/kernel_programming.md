@@ -290,31 +290,44 @@ tiles_m, tiles_n = M ÷ WMMA_RDNA4.M, N ÷ WMMA_RDNA4.N
 ## Matrix Fused Multiply-Add (MFMA)
 
 On CDNA, a wavefront of 64 lanes computes `D = A * B + C` with
-`AMDGPU.Device.MFMA_CDNA`. The inputs have dimensions 16×K and K×16.
+`AMDGPU.Device.MFMA_CDNA`. By default the inputs have dimensions 16×K and K×16.
 Use `MFMA_CDNA.K(T)` for the step along the reduction dimension for input type `T`.
+Pass a `MFMA_CDNA.Shape{M, N, K}` as the last argument of the loads to select another
+instruction, with inputs M×K and K×N:
 
-| Input type | K | Elements of each input per lane | Targets |
-|:-----------|--:|--------------------------------:|:--------|
-| `Float16` | 16 | 4 | gfx908, gfx90a, gfx942, gfx950 |
-| `BFloat16` | 16 | 4 | gfx90a, gfx942, gfx950 |
-| `Float32` | 4 | 1 | gfx908, gfx90a, gfx942, gfx950 |
+| Input type | Accumulator | M×N×K | Targets |
+|:-----------|:------------|:------|:--------|
+| `Float16` | `Float32` | 16×16×16 (default) | gfx908, gfx90a, gfx942, gfx950 |
+| `Float16` | `Float32` | 32×32×8 | gfx90a, gfx942, gfx950 |
+| `Float16` | `Float32` | 16×16×32, 32×32×16 | gfx950 (Julia 1.13) |
+| `BFloat16` | `Float32` | 16×16×16 (default), 32×32×8 | gfx90a, gfx942, gfx950 |
+| `BFloat16` | `Float32` | 16×16×32, 32×32×16 | gfx950 (Julia 1.13) |
+| `Float32` | `Float32` | 16×16×4 (default) | gfx908, gfx90a, gfx942, gfx950 |
+| `Float32` | `Float32` | 32×32×2 | gfx90a, gfx942, gfx950 |
+| `Float32`, multiplied at reduced precision (XF32) | `Float32` | 16×16×8, 32×32×4 | gfx942 |
+| `Float64` | `Float64` | 16×16×4 (default) | gfx90a, gfx942, gfx950 |
+| `Int8` | `Int32` | 16×16×16, 32×32×8 | gfx90a |
+| `Int8` | `Int32` | 16×16×32, 32×32×16 | gfx942, gfx950 |
+| `Int8` | `Int32` | 16×16×64, 32×32×32 | gfx950 (Julia 1.13) |
 
-Accumulation uses `Float32`, and the 16×16 memory buffers for `C` and `D` can hold
-either `Float32` or `Float16`. The caller must select an instruction supported by
-the target. In particular, the BF16 variant uses the 1K instruction unavailable on gfx908.
+The memory buffers for `C` and `D` hold the accumulator type, or `Float16` or `BFloat16`
+for a `Float32` accumulator. The caller must select an instruction supported by the target.
+For any other, compiling the kernel fails.
 
 All 64 lanes must execute every load, store and `mma`. For each load or store, every
 lane passes the same tile base pointer, leading dimension (in elements) and layout
 (`MFMA_CDNA.ColMajor` or `MFMA_CDNA.RowMajor`). The whole tile must be accessible.
 Each lane passes its own fragments to `mma`.
 
-With zero-based lanes and coordinates, lane `l` holds row `l % 16` of `A` and column
-`l % 16` of `B` for `k = n * (l ÷ 16) .+ (0:n-1)`, where `n = K ÷ 4`. For all three
-instructions it holds column `l % 16` of `C` and `D` at rows `4 * (l ÷ 16) .+ (0:3)`.
-See the register layouts in AMD's
+With zero-based lanes and coordinates, lane `l` holds row `l % M` of `A` and column
+`l % N` of `B` for `k = L * (l ÷ M) .+ (0:L-1)`, where `L = M * K ÷ 64`. It holds column
+`l % N` of `C` and `D`, for a 16×16 `Float32` or `Int32` accumulator at rows
+`4 * (l ÷ 16) .+ (0:3)`. See the register layouts in AMD's
 [Matrix Instruction Calculator](https://github.com/ROCm/amd_matrix_instruction_calculator/blob/94b1f16bf3a2c7089f0f3ec0b3eb303396a18776/matrix_calculator.py#L5401-L5530).
 
 ```@docs
+AMDGPU.Device.MFMA_CDNA.INSTRUCTIONS
+AMDGPU.Device.MFMA_CDNA.Shape
 AMDGPU.Device.MFMA_CDNA.K
 AMDGPU.Device.MFMA_CDNA.Fragment
 AMDGPU.Device.MFMA_CDNA.fill_c
