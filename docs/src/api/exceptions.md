@@ -17,7 +17,11 @@ julia> @roc ker!(x);
 
 julia> AMDGPU.synchronize()
 ERROR: KernelException: BoundsError during kernel execution on work-item (1, 1, 1) of work-group (1, 1, 1): Out-of-bounds array access
-Run Julia on debug level 2 for a device stack trace.
+Stacktrace:
+ [1] throw_boundserror at ~/.julia/dev/AMDGPU/src/device/quirks.jl:33
+ [2] checkbounds at ./abstractarray.jl:702
+ [3] setindex! at ~/.julia/dev/AMDGPU/src/device/gcn/array.jl:167
+ [4] ker! at ./REPL[1]:2
 Stacktrace:
  [1] throw_if_exception(dev::HIPDevice)
    @ AMDGPU ~/.julia/dev/AMDGPU/src/exception_handler.jl:77
@@ -29,8 +33,9 @@ Stacktrace:
 
 Kernel-thrown exceptions are thrown as an [`AMDGPU.KernelException`](@ref) during the
 host synchronization [`AMDGPU.synchronize`](@ref) or on the next kernel launch.
-Which exception was thrown, and why, is reported at the default debug level; with
-`julia -g2` the exception also has a device stack trace, and with `-g0` only the
+At the default debug level, it names the exception and has a device stack trace. If the
+kernel can throw the same exception in several places, the stack trace lists up to four of
+them; `julia -g2` reports the exact one, but can make kernels slower. With `-g0`, only the
 work-item that threw is known.
 
 The first work-item to throw records where it threw, and on which work-item, into a

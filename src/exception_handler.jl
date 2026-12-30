@@ -23,8 +23,7 @@ end
 
 An exception thrown during kernel execution on device `dev`, by work-item `workitem` of
 work-group `workgroup`. If the debug level is 1 or higher (see Julia's `-g` option), `site`
-describes what was thrown: the exception's name, the reason, and at debug level 2 a
-backtrace.
+describes what was thrown: the exception's name, the reason, and a backtrace.
 """
 struct KernelException <: Exception
     dev::HIPDevice
@@ -37,20 +36,17 @@ function Base.showerror(io::IO, err::KernelException)
     site = err.site
     if site === nothing
         print(io, "KernelException: exception thrown during kernel execution on work-item ",
-              err.workitem, " of work-group ", err.workgroup, " on ", err.dev)
+              err.workitem, " of work-group ", err.workgroup, " on ", err.dev,
+              "\nRun Julia on debug level 1 for more details.")
         return
     end
     print(io, "KernelException: ", site.name, " during kernel execution on work-item ",
           err.workitem, " of work-group ", err.workgroup)
     isempty(site.reason) || print(io, ": ", site.reason)
-    if isempty(site.frames)
-        print(io, "\nRun Julia on debug level 2 for a device stack trace.")
-    else
-        print(io, "\nStacktrace:")
-        for (i, frame) in enumerate(site.frames)
-            print(io, "\n [", i, "] ", frame.func, " at ", frame.file, ":", frame.line)
-        end
-    end
+    GPUCompiler.show_backtrace(io, site)
+    # throw sites only have an id of their own at level 2
+    isempty(site.callers) || print(io, "\nRun Julia on debug level 2 to tell these apart.")
+    return
 end
 
 # TODO RT_LOCK?
