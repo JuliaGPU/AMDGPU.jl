@@ -1,6 +1,7 @@
 using Test
 using AMDGPU
 using GPUArrays
+using LinearAlgebra
 
 @testset "HIP Graphs" begin
     @testset "+1" begin
@@ -153,6 +154,29 @@ using GPUArrays
         AMDGPU.launch(exec)
         AMDGPU.synchronize()
         @test all(==(3.0f0), Array(z))
+    end
+
+    @testset "handles of libraries used by a graph" begin
+        n = 256
+        A = UpperTriangular(ROCArray(Matrix(UpperTriangular(rand(Float32, n, n) + n * I))))
+        B = ROCArray(rand(Float32, n, n))
+        expected = Array(ldiv!(A, copy(B)))
+        x = copy(B)
+        AMDGPU.synchronize()
+        task = @async begin
+            ldiv!(A, x)     # creates the handle, which isn't possible during a capture
+            AMDGPU.synchronize()
+            AMDGPU.capture(() -> ldiv!(A, x))
+        end
+        exec = AMDGPU.instantiate(fetch(task))
+
+        # the task that captured the graph is gone, but its handle isn't destroyed
+        finalize(task)
+        AMDGPU.reclaim()
+        copyto!(x, B)
+        AMDGPU.launch(exec)
+        AMDGPU.synchronize()
+        @test Array(x) ≈ expected
     end
 
     @testset "draining leaves what a release retires again" begin

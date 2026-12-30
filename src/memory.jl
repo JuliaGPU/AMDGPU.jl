@@ -307,18 +307,6 @@ function pool_mark!(dev::HIPDevice, val::Bool)
 end
 
 
-## reclaim hooks
-
-"""
-    reclaim_hooks
-
-A list of callables that are invoked when memory needs to be reclaimed.
-Downstream packages can push functions into this list to free cached resources
-(e.g., workspace buffers, FFT plans, etc.) when GPU memory is scarce.
-"""
-const reclaim_hooks = Any[]
-
-
 ## pool cleanup
 
 const _pool_cleanup_task = Ref{Task}()
@@ -349,10 +337,8 @@ function pool_cleanup()
             pool_mark!(dev, false)
 
             if get(idle_counters, did, 0) >= 5
-                # `reclaim` trims the pool of the task-local device.
-                AMDGPU.device!(dev) do
-                    reclaim()
-                end
+                # not `reclaim`, as that also empties caches that other devices are using
+                AMDGPU.device!(trim_pool!, dev)
             end
         end
     end
@@ -364,18 +350,23 @@ end
 """
     reclaim([sz=typemax(Int)])
 
-Reclaims `sz` bytes of cached memory. Use this to free GPU memory before
-calling into functionality that does not use the memory pool. Returns the
-number of bytes actually reclaimed.
+Reclaims cached memory. Use this to free GPU memory before calling into
+functionality that does not use the memory pool. Returns the number of bytes
+that the memory pool of the current device released. `sz` is ignored.
+
+This also releases idle resources in other caches, like the handles of libraries. Packages can
+add theirs using [`AMDGPU.register_reclaimable!`](@ref).
 """
 function reclaim(sz::Int=typemax(Int))
-    dev = AMDGPU.device()
-    for hook in reclaim_hooks
-        hook()
-    end
+    purge_reclaimables!()
+    return trim_pool!()
+end
+
+# release the unused memory of the current device's pool, returning how much that was
+function trim_pool!()
     drain_retired()
     HIP.device_synchronize()
-    pool = Mem.pool_create(dev)
+    pool = Mem.pool_create(AMDGPU.device())
     before = HIP.reserved_memory(pool)
     HIP.trim(pool)
     after = HIP.reserved_memory(pool)
@@ -559,7 +550,7 @@ end
 # regular tasks free what is on it while no stream is capturing (see `drain_retired`).
 
 mutable struct Retired
-    const release::Any
+    const release::Callback
     next::Union{Nothing, Retired}
 end
 
@@ -571,8 +562,8 @@ const retired = RetiredList(nothing)
 
 # can be called from a finalizer: takes no lock, doesn't switch tasks or call into HIP.
 # `release()` is called later on, by a regular task, while no stream is capturing.
-function retire!(release)
-    node = Retired(release, nothing)
+function retire!(release::F) where {F}
+    node = Retired(Callback(release), nothing)
     head = Base.@atomic :monotonic retired.head
     while true
         node.next = head

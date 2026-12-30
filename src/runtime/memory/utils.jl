@@ -19,9 +19,11 @@ function alloc_or_retry!(f, isfailed; stream::HIP.HIPStream)
         elseif phase == 5
             HIP.trim(HIP.memory_pool(stream.device))
         elseif phase == 6
-            for hook in AMDGPU.reclaim_hooks
-                hook()
-            end
+            AMDGPU.purge_reclaimables!()
+            # what was purged may have been returned to the pool, or freed on a stream
+            AMDGPU.drain_retired()
+            HIP.device_synchronize()
+            HIP.trim(HIP.memory_pool(stream.device))
         else
             break
         end
