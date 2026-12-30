@@ -58,3 +58,40 @@ set2!(a) = (a[1] = 2; nothing)
     AMDGPU.synchronize(a)
     @test AMDGPU.HIP.isdone(s1)
 end
+
+@testset "Copies from host memory" begin
+    stm = AMDGPU.stream()
+    n = 300_000  # for about a second
+    w = AMDGPU.zeros(Int, 1)
+    @roc nap!(w, 1)
+    AMDGPU.synchronize()
+
+    # pageable memory has been read when `copyto!` returns, so the source can be changed
+    # right away. on Linux with ROCm 10.2 or newer, small copies are staged, so `copyto!`
+    # returns while the kernel is still running. HIP waits for large copies, from a size that
+    # depends on the version.
+    staged = Sys.islinux() && AMDGPU.HIP.runtime_version() >= v"7.17"
+    for bytes in (8, 2^16, 2^25)
+        a = collect(1:(bytes ÷ sizeof(Int)))
+        b = ROCArray{Int}(undef, length(a))
+        @roc nap!(w, n)
+        copyto!(b, a)
+        staged && bytes <= 2^16 && @test !AMDGPU.HIP.isdone(stm)
+        fill!(a, 0)
+        @test Array(b) == 1:length(a)
+    end
+
+    # pinned memory is only read when the copy executes, so `copyto!` waits for it
+    a = collect(1:128)
+    b = ROCArray{Int}(undef, length(a))
+    AMDGPU.Mem.pin(pointer(a), sizeof(a))
+    try
+        @roc nap!(w, n)
+        copyto!(b, a)
+        @test AMDGPU.HIP.isdone(stm)
+        fill!(a, 0)
+        @test Array(b) == 1:length(a)
+    finally
+        AMDGPU.Mem.unpin(pointer(a))
+    end
+end

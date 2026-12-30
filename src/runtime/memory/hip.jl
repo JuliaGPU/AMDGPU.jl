@@ -123,8 +123,21 @@ function memcpy!(dst, src, bytesize::Int; stream::HIP.HIPStream)
     # a copy within the device of the stream is queued on it, like a kernel: HIP doesn't
     # wait for such a copy on the host anyway. one that involves another device is waited
     # for: memory that is freed after it could be handed out again before it has been read.
-    async = kind == HIP.hipMemcpyDeviceToDevice &&
-        dst_attrs.device == src_attrs.device == HIP.device_id(stream.device)
+    #
+    # a copy from pageable host memory is queued too: HIP has read that memory when the call
+    # returns, by staging it, or by waiting for the copy if it is large or on Windows. pinned
+    # memory is only read when the copy executes, so that is waited for. a capture would record
+    # the pointer instead of the data, so a capturing stream still refuses the copy.
+    dev = HIP.device_id(stream.device)
+    async = if kind == HIP.hipMemcpyDeviceToDevice
+        dst_attrs.device == src_attrs.device == dev
+    elseif kind == HIP.hipMemcpyHostToDevice
+        # before ROCm 10.2, HIP can lose small copies like this (ROCm/rocm-systems#14886)
+        dst_attrs.device == dev && src_attrs.type == HIP.hipMemoryTypeUnregistered &&
+            HIP.runtime_version() >= v"7.17" && !HIP.is_capturing(stream)
+    else
+        false
+    end
     HIP.memcpy(dst, src, bytesize, kind, stream; async)
     return
 end
