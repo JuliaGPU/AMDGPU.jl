@@ -103,6 +103,29 @@ if enzyme_available
         @test all(dx .≈ (2:2:128))
     end
 
+    @testset "Forward reshape" begin
+        A = ROCArray(ones(Float64, 64))
+        dA = ROCArray(fill(3.0, 64))
+        df = Enzyme.autodiff(Forward, x -> sum(reshape(x, 8, 8)), Duplicated(A, dA))[1]
+        @test df ≈ 192.0
+        GC.gc(true)
+        @test A.buf.rc.count[] == 1
+        @test dA.buf.rc.count[] == 1
+
+        fwd_reshape_only(X, dX) =
+            Enzyme.autodiff(Forward, x -> reshape(x, 8, 8), Duplicated, Duplicated(X, dX))[1]
+        B = ROCArray(ones(Float64, 64))
+        dB = ROCArray(fill(3.0, 64))
+        dres = fwd_reshape_only(B, dB)
+        GC.gc(true)
+        @test B.buf.rc.count[] == 1
+        @test dB.buf.rc.count[] == 2
+        dres = nothing
+        GC.gc(true)
+        @test B.buf.rc.count[] == 1
+        @test dB.buf.rc.count[] == 1
+    end
+
     end # @testset "enzyme"
 else
     @info "Skipping Enzyme tests (Enzyme not installed)"
