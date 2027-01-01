@@ -71,6 +71,15 @@ end
     end
     @test AMDGPU.functional(:hip)
 
+    # a HIP library that can't be loaded disables HIP too
+    try
+        @test (@test_logs (:warn, r"HIP could not be initialized") match_mode=:any AMDGPU.init_hip!(() -> error("could not load library"))) == false
+        @test AMDGPU.HIP_INIT_ERROR[] == "could not load library"
+    finally
+        AMDGPU.HIP_INIT_ERROR[] = nothing
+    end
+    @test_throws ArgumentError AMDGPU.init_hip!(() -> throw(ArgumentError("unexpected")))
+
     # for real: a fresh process without a visible GPU
     if Sys.islinux()
         function load(must_load)
@@ -170,6 +179,28 @@ end
     @test isempty(cache.active_handles)
     @test idle + length(destroyed) == n_created == 100
     @test allunique(destroyed)
+end
+
+@testset "HandleCache is purged when reclaiming memory" begin
+    destroyed = Int[]
+    cache = AMDGPU.register_reclaimable!(HandleCache{Int, Int}())
+    checkout(h) = pop!(() -> h, cache, h)
+    putback(h) = push!(() -> (h == 2 && error("destroying failed"); push!(destroyed, h)), cache, h, h)
+
+    foreach(checkout, 1:4)
+    foreach(putback, 1:3)
+    # also when destroying one of them fails
+    @test_logs (:error, r"Failed to destroy a cached handle") match_mode=:any AMDGPU.reclaim()
+    @test sort(destroyed) == [1, 3]
+    AMDGPU.reclaim()
+    @test sort(destroyed) == [1, 3]
+
+    # handles that are in use are not destroyed, and can still be returned
+    putback(4)
+    @test checkout(4) == 4
+    putback(4)
+    AMDGPU.reclaim()
+    @test sort(destroyed) == [1, 3, 4]
 end
 
 @testset "HandleCache randomized invariants" begin

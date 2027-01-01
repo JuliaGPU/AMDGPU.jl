@@ -246,16 +246,27 @@ function compiler_config(dev::HIP.HIPDevice; kwargs...)
     end
 end
 
+function default_wavefrontsize64(arch::AbstractString)
+    any(prefix -> startswith(arch, prefix), ("gfx6", "gfx7", "gfx8", "gfx9")) && return true
+    any(prefix -> startswith(arch, prefix), ("gfx10", "gfx11", "gfx12")) && return false
+    throw(ArgumentError("AMDGPU doesn't know the GPU architecture $arch"))
+end
+
 function _compiler_config(dev::HIP.HIPDevice;
+    wavefrontsize64::Bool = HIP.wavefrontsize(dev) == 64, kwargs...)
+    _compiler_config(HIP.gcn_arch(dev); wavefrontsize64, kwargs...)
+end
+
+function _compiler_config(arch::String;
     name::Union{String, Nothing} = nothing, kernel::Bool = true,
     unsafe_fp_atomics::Bool = true, atomic_memory_assumptions::Bool = true,
-    wavefrontsize64::Bool = HIP.wavefrontsize(dev) == 64,
+    wavefrontsize64::Bool = default_wavefrontsize64(first(split(arch, ':'))),
     minthreads::Union{Nothing, Int, Dims} = nothing,
     maxthreads::Union{Nothing, Int, Dims} = nothing,
     waves_per_eu::Int = 0,
 )
     waves_per_eu >= 0 || throw(ArgumentError("`waves_per_eu` must be non-negative, got $waves_per_eu"))
-    dev_isa, features = parse_llvm_features(HIP.gcn_arch(dev))
+    dev_isa, features = parse_llvm_features(arch)
     if !isempty(features)
         features = "$features,"
     end
@@ -355,7 +366,10 @@ function hipfunction_lookup(
         cached_dev == dev && return cached_fun
     end
 
-    fun = hiplink(job, res.obj::Vector{UInt8}, res.entry::String, res.global_hostcalls,
+    if !isempty(res.global_hostcalls)
+        AMDGPU.hostcall_state_handler[] = AMDGPU.hostcall_kernel_state()
+    end
+    fun = hiplink(res.obj::Vector{UInt8}, res.entry::String, res.global_hostcalls,
                   res.relocations, res.exception_sites)
     # Don't cache session-local handles while generating output: the results
     # struct is serialized into the package image along with its CodeInstance,
@@ -506,6 +520,7 @@ function patch_relocations!(mod::HIP.HIPModule, relocations::GPUCompiler.Relocat
         ptr, size = try
             HIP.module_global(mod, rec.name)
         catch err
+            err isa HIP.HIPError || rethrow()
             error("Loaded kernel has no relocation site `$(rec.name)`: $(sprint(showerror, err))")
         end
         rec.offset + sizeof(UInt) ≤ size ||
@@ -521,7 +536,7 @@ end
 
 # link a compiled shared object into a session-local `HIPFunction` on the active device,
 # filling in the host addresses the object was compiled to expect.
-function hiplink(@nospecialize(job::CompilerJob), obj, entry, global_hostcalls, relocations,
+function hiplink(obj, entry, global_hostcalls, relocations,
                  exception_sites)
     mod = HIP.HIPModule(obj)
     patch_relocations!(mod, relocations)

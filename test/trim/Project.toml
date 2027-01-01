@@ -1,0 +1,16 @@
+name = "TrimTest"
+uuid = "4c8aa69d-96fb-4f94-bdb6-6b8f4671830b"
+version = "0.1.0"
+
+[deps]
+AMDGPU = "21141c5a-9bdb-4563-92ae-f87d6854732e"
+KernelAbstractions = "63c18a36-062a-441e-b654-da1e3ab1ce7c"
+
+[sources]
+AMDGPU = {path = "../.."}
+ROCm_Runtime = {path = "../../ROCm_Runtime"}
+ROCm_Runtime_Discovery = {path = "../../ROCm_Runtime_Discovery"}
+
+[extras]
+ROCm_Runtime = "3129f4d2-de71-4ff3-9833-76037e3ea355"
+ROCm_Runtime_Discovery = "0bf8d700-1fac-4a41-93ae-0195dedb3a15"

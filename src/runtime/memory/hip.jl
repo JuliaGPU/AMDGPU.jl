@@ -249,7 +249,7 @@ function register(ptr::Ptr{Cvoid}, sz::Integer)
         if count > 0
             # the existing registration can't be extended
             sz > __pinned_memory[ptr] && error("""
-                Cannot register $(Base.format_bytes(sz)) at $ptr, which is still registered with a smaller size of $(Base.format_bytes(__pinned_memory[ptr])).
+                Cannot register $(Base.format_bytes(sz)) at address 0x$(string(UInt(ptr); base=16)), which is still registered with a smaller size of $(Base.format_bytes(__pinned_memory[ptr])).
                 Make sure that previous wrappers of this memory have been freed, and that their release has finished (it is postponed while the stream that last used them is being captured).""")
             __pin_count[ptr] = count + 1
             return
@@ -283,7 +283,7 @@ function unregister(ptr::Ptr{Cvoid})
 
     Base.@lock __pin_lock begin
         count = get(__pin_count, ptr, 0)
-        count == 0 && error("Cannot unregister untracked pointer $ptr.")
+        count == 0 && error("Cannot unregister untracked pointer at address 0x$(string(UInt(ptr); base=16)).")
 
         if count == 1
             # unregister while holding the lock, or a concurrent `register` could see the

@@ -18,21 +18,9 @@ if :AMDGPU in LLVM.backends() && AMDGPU_LLVM_Backend_jll.is_available()
                 return
             end
 
-            # Build a device-free compiler config for a baseline GCN target.
-            # `gfx1030` (RDNA2, wavefront 32) is a representative baseline that exercises
-            # the full pipeline. GPU artifacts remain correctly partitioned by target ISA;
-            # the reusable benefit here is precompiled host-side compiler machinery.
-            #
-            # NOTE: the ISA must be RDNA/CDNA, not pre-RDNA. The `wavefrontsize*`
-            # LLVM features only exist on gfx10+, so pairing them with e.g. gfx900
-            # (GCN3) yields an inconsistent target that miscompiles the
-            # wavefront-sensitive exception/bounds-error path (manifests under
-            # `--check-bounds=yes`/`--code-coverage`, where `@inbounds` is ignored).
-            target = GPUCompiler.GCNCompilerTarget(;
-                dev_isa="gfx1030", features="+wavefrontsize32,-wavefrontsize64")
-            params = Compiler.HIPCompilerParams(false, true, true)
-            config = GPUCompiler.CompilerConfig(target, params;
-                kernel=true, name=nothing, always_inline=true)
+            # exercise the compiler with a wave32 target without querying a device;
+            # gfx9 targets require wave64
+            config = Compiler._compiler_config("gfx1030")
 
             tt = Tuple{ROCDeviceArray{Float32, 1, AS.Global}}
             source = GPUCompiler.methodinstance(typeof(_precompile_kernel), tt)
@@ -68,7 +56,7 @@ let HIPCompilerJob = Compiler.HIPCompilerJob
     # as called by `KernelInterface.kernel_function`
     precompile(Tuple{typeof(Compiler.hipfunction_link), Core.MethodInstance, HIPDevice,
                      NamedTuple{(:name,), Tuple{Nothing}}})
-    precompile(Tuple{typeof(Compiler.hiplink), HIPCompilerJob,
+    precompile(Tuple{typeof(Compiler.hiplink),
         Vector{UInt8}, String, Vector{Symbol}, GPUCompiler.Relocations,
         Vector{GPUCompiler.ExceptionSite}})
 

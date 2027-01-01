@@ -77,7 +77,7 @@ end
 
 context!(context::HIPContext) = context!(context.context)
 context!(context::hipCtx_t) = hipCtxSetCurrent(context)
-function context!(f::Base.Callable, context::HIPContext)
+function context!(f::F, context::HIPContext) where {F}
     old_context_ref = Ref{hipCtx_t}()
     hipCtxGetCurrent(old_context_ref)
     context!(context)
@@ -101,17 +101,23 @@ function worker_device_synchronize(dev::HIPDevice)
     @gcsafe_ccall(libamdhip64.hipDeviceSynchronize()::hipError_t)
 end
 
-"""
-Blocks until all kernels on all streams have completed.
-Uses currently active device.
-"""
-function device_synchronize(; blocking::Bool = false)
+# wait for all work on the active device, without reporting errors from kernels
+function wait_for_device(; blocking::Bool = false)
     if use_nonblocking_synchronize && !blocking && !GC.in_finalizer()
         res = cooperative_wait(worker_device_synchronize, AMDGPU.device())
         check(something(res))
     else
         hipDeviceSynchronize()
     end
+    return
+end
+
+"""
+Blocks until all kernels on all streams have completed.
+Uses currently active device.
+"""
+function device_synchronize(; blocking::Bool = false)
+    wait_for_device(; blocking)
     AMDGPU.synchronize() # To trigger any Julia-kernel exception.
     AMDGPU.maybe_collect(; blocking=true)
     return

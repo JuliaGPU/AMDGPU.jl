@@ -39,11 +39,19 @@ function create_handle()
     handle_ref[]
 end
 
+# (not the checked version, which reclaims memory and tries again when running out of it)
+function destroy_handle!(handle)
+    AMDGPU.prepare_state()
+    res = unchecked_hiptensorDestroy(handle)
+    res == HIPTENSOR_STATUS_SUCCESS || throw_api_error(res)
+    return
+end
+
 const IDLE_HANDLES = HandleCache{HIPContext,hiptensorHandle_t}()
 
 lib_state() = library_state(
     :hipTENSOR, hiptensorHandle_t, IDLE_HANDLES,
-    create_handle, hiptensorDestroy, (handle, stream) -> 0 )
+    create_handle, destroy_handle!, (handle, stream) -> 0 )
 
 handle() = lib_state().handle
 stream() = lib_state().stream

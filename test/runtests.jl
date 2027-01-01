@@ -28,6 +28,7 @@ AMDGPU.versioninfo()
 
 # Autodiscovered tests
 testsuite = find_tests(@__DIR__)
+filter!(((name, _),) -> !startswith(name, "trim/"), testsuite)
 
 include("setup.jl")
 delete!(testsuite, "setup")
