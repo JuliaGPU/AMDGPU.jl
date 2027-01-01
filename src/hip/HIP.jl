@@ -77,7 +77,7 @@ end
 
 context!(context::HIPContext) = context!(context.context)
 context!(context::hipCtx_t) = hipCtxSetCurrent(context)
-function context!(f::Base.Callable, context::HIPContext)
+function context!(f::F, context::HIPContext) where {F}
     old_context_ref = Ref{hipCtx_t}()
     hipCtxGetCurrent(old_context_ref)
     context!(context)

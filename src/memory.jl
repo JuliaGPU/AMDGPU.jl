@@ -651,10 +651,9 @@ function pool_release(managed::Managed)
         Base.@atomic alloc_stats.free_bytes += sz
         Base.@atomic alloc_stats.total_time += time
     catch ex
+        # not logged: trimmed programs disable logging. the backtrace needs dynamic calls.
         Base.showerror_nostdio(ex,
             "WARNING: Error while freeing $(Base.format_bytes(sz)) of GPU memory")
-        Base.show_backtrace(Core.stdout, catch_backtrace())
-        Core.println()
     end
     return
 end

@@ -1,4 +1,4 @@
-function alloc_or_retry!(f, isfailed; stream::HIP.HIPStream)
+function alloc_or_retry!(f::F, isfailed::P; stream::HIP.HIPStream) where {F,P}
     res = f()
     isfailed(res) || return res
 
