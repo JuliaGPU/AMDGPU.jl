@@ -197,7 +197,29 @@ end
 const NAMED_PERDEVICE_HOSTCALLS = Dict{
     HIP.HIPDevice, Dict{Symbol, Tuple{HostCallHolder, Mem.HostBuffer}}}()
 
-function named_perdevice_hostcall(func, dev::HIP.HIPDevice, name::Symbol)
+const stop_hostcalls_handler = Ref{Ptr{Cvoid}}(C_NULL)
+
+function stop_hostcalls!(dev::HIP.HIPDevice)
+    handler = stop_hostcalls_handler[]
+    handler == C_NULL || ccall(handler, Cvoid, (Any,), dev)
+    return
+end
+
+function stop_named_hostcalls!(dev::HIP.HIPDevice)
+    for name in (:malloc_hostcall, :free_hostcall, :print_hostcall, :printf_hostcall)
+        hc = get_named_perdevice_hostcall(dev, name)
+        hc === nothing && continue
+        hc[1].finish[] && continue
+        finish!(hc[1])
+        remove_perdevice_hostcall!(dev, name)
+        free!(hc[1])
+        @info "Stopped global hostcall: `$name`."
+    end
+    return
+end
+
+function named_perdevice_hostcall(func::F, dev::HIP.HIPDevice, name::Symbol) where {F}
+    stop_hostcalls_handler[] = @cfunction(stop_named_hostcalls!, Cvoid, (Ref{HIP.HIPDevice},))
     Base.@lock Runtime.RT_LOCK begin
         hcs = get!(
             () -> Dict{Symbol, Tuple{HostCallHolder, Mem.HostBuffer}}(),

@@ -78,7 +78,17 @@ function throw_if_exception(dev::HIPDevice)
                           Int.(info.workgroup), Int.(info.workitem)))
 end
 
-function KernelState(dev::HIPDevice, fun::HIP.HIPFunction)
+const hostcall_state_handler = Ref{Ptr{Cvoid}}(C_NULL)
+
+@noinline function KernelState(dev::HIPDevice, fun::HIP.HIPFunction)
+    if isempty(fun.global_hostcalls)
+        return KernelState(exception_info(dev), fun.handle, C_NULL, C_NULL, C_NULL,
+                           C_NULL, launch_seed())
+    end
+    return ccall(hostcall_state_handler[], KernelState, (Any, Any), dev, fun)
+end
+
+function kernel_state_with_hostcalls(dev::HIPDevice, fun::HIP.HIPFunction)
     global_hostcalls = fun.global_hostcalls
     malloc_ptr = :malloc_hostcall in global_hostcalls ?
         Compiler.create_malloc_hostcall!() : C_NULL
@@ -92,6 +102,9 @@ function KernelState(dev::HIPDevice, fun::HIP.HIPFunction)
     return KernelState(exception_info(dev), fun.handle, malloc_ptr, free_ptr, print_ptr,
                        printf_ptr, launch_seed())
 end
+
+hostcall_kernel_state() = @cfunction(kernel_state_with_hostcalls, KernelState,
+                                    (Ref{HIPDevice}, Ref{HIP.HIPFunction}))
 
 # a private RNG, so that kernel launches don't advance the user's default RNG
 launch_rng() = get!(Random.Xoshiro, task_local_storage(), :AMDGPU_launch_rng)::Random.Xoshiro
