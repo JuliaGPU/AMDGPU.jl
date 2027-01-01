@@ -26,4 +26,11 @@ using AMDGPU: HIP
     @testset "memory_pool_handle_type! argument check" begin
         @test_throws ArgumentError AMDGPU.memory_pool_handle_type!("cuda_ipc")
     end
+
+    @testset "activity status" begin
+        AMDGPU.pool_mark!(dev, false)
+        @test (@inferred Nothing AMDGPU.pool_mark(dev)) === false
+        AMDGPU.pool_mark!(dev, true)
+        @test (@inferred Nothing AMDGPU.pool_mark(dev)) === true
+    end
 end

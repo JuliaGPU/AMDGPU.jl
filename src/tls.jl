@@ -70,7 +70,7 @@ function device!(dev::HIPDevice)
     return dev
 end
 
-device!(f::Function, dev::HIPDevice) = context!(f, HIPContext(dev))
+device!(f::F, dev::HIPDevice) where {F<:Function} = context!(f, HIPContext(dev))
 
 """
     default_device()::HIPDevice
