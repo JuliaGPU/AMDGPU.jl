@@ -6,6 +6,7 @@ using CEnum
 using GPUCompiler
 using GPUArrays
 using GPUArrays: allowscalar
+using GPUToolbox: Callback, @public
 using Libdl
 using LLVM
 using Preferences
@@ -66,6 +67,7 @@ using .HIP
 using .HIP: HIPContext, HIPDevice, HIPStream
 export HIPContext, HIPDevice, HIPStream
 
+include("reclaim.jl")
 include("cache.jl")
 
 include("runtime/Runtime.jl")
@@ -167,17 +169,24 @@ function warn_foreign_rocm(; quiet::Bool = false)
     return true
 end
 
+init_error_message(err::HIP.HIPError) = sprint(showerror, err)
+# the message can be any string, but `ccall`'s are `String`s
+init_error_message(err::ErrorException) = (msg = err.msg) isa String ? msg : "unknown error"
+
 # Start the HIP runtime (by enumerating the devices) and return whether that worked.
-# A failure flags HIP as not functional (see `functional`) instead of failing the load,
+# A HIP failure flags HIP as not functional (see `functional`) instead of failing the load,
 # which would put `versioninfo()` out of reach and break precompiling dependents.
 function init_hip!(enumerate_devices = HIP.devices)
     failure = try
         enumerate_devices()
         nothing
     catch err
+        # `ccall` reports a HIP library that can't be loaded (e.g. a missing dependency, or
+        # one of another ROCm), or that lacks a function, with an `ErrorException`
+        err isa Union{HIP.HIPError, ErrorException} || rethrow()
         err
     end
-    failure === nothing || (HIP_INIT_ERROR[] = sprint(showerror, failure))
+    failure === nothing || (HIP_INIT_ERROR[] = init_error_message(failure))
 
     # precompilation workers stay quiet: the session loading the dependent reports
     quiet = ccall(:jl_generating_output, Cint, ()) != 0
@@ -206,6 +215,13 @@ end
 function __init__()
     force_emulated = parse(Bool, get(ENV, "JULIA_AMDGPU_FORCE_EMULATED_SIGNALS", "0"))
     Device.EMULATED_SIGNALS[] = force_emulated || isempty(libhsa_runtime64)
+
+    register_reclaimable!(rocBLAS.IDLE_HANDLES)
+    register_reclaimable!(rocSPARSE.IDLE_HANDLES)
+    register_reclaimable!(hipTENSOR.IDLE_HANDLES)
+    register_reclaimable!(rocRAND.IDLE_RNGS)
+    register_reclaimable!(rocFFT.IDLE_HANDLES)
+    register_reclaimable!(MIOpen.IDLE_HANDLES)
 
     # Used to shutdown hostcalls if any is running.
     atexit(() -> begin Runtime.RT_EXITING[] = true end)

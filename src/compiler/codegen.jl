@@ -355,7 +355,10 @@ function hipfunction_lookup(
         cached_dev == dev && return cached_fun
     end
 
-    fun = hiplink(job, res.obj::Vector{UInt8}, res.entry::String, res.global_hostcalls,
+    if !isempty(res.global_hostcalls)
+        AMDGPU.hostcall_state_handler[] = AMDGPU.hostcall_kernel_state()
+    end
+    fun = hiplink(res.obj::Vector{UInt8}, res.entry::String, res.global_hostcalls,
                   res.relocations, res.exception_sites)
     # Don't cache session-local handles while generating output: the results
     # struct is serialized into the package image along with its CodeInstance,
@@ -506,6 +509,7 @@ function patch_relocations!(mod::HIP.HIPModule, relocations::GPUCompiler.Relocat
         ptr, size = try
             HIP.module_global(mod, rec.name)
         catch err
+            err isa HIP.HIPError || rethrow()
             error("Loaded kernel has no relocation site `$(rec.name)`: $(sprint(showerror, err))")
         end
         rec.offset + sizeof(UInt) ≤ size ||
@@ -521,7 +525,7 @@ end
 
 # link a compiled shared object into a session-local `HIPFunction` on the active device,
 # filling in the host addresses the object was compiled to expect.
-function hiplink(@nospecialize(job::CompilerJob), obj, entry, global_hostcalls, relocations,
+function hiplink(obj, entry, global_hostcalls, relocations,
                  exception_sites)
     mod = HIP.HIPModule(obj)
     patch_relocations!(mod, relocations)

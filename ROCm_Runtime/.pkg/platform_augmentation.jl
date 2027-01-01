@@ -50,7 +50,8 @@ function rocm_arch_override(node::AbstractString, target::Integer, env = ENV)
         isempty(value) && continue
 
         m = match(r"^\s*(\d+)\.(\d+)\.(\d+)\z", value)
-        version = m === nothing ? nothing : map(s -> tryparse(Int, s), m.captures)
+        version = m === nothing ? nothing :
+            ntuple(i -> tryparse(Int, m[i]::SubString{String}), Val(3))
         if version === nothing || any(isnothing, version) ||
                 version[1] > 63 || version[2] > 255 || version[3] > 255
             @warn "Ignoring invalid $name '$value'; expected 'major.minor.stepping'" maxlog=1
@@ -110,7 +111,7 @@ function rocm_arch_linux(topology_root = "/sys/class/kfd/kfd/topology/nodes/", e
             m = match(r"^gfx_target_version (\d+)$", s)
             m === nothing && continue
 
-            target = parse(Int, m[1])
+            target = parse(Int, m[1]::SubString{String})
             target == 0 && continue
 
             override = rocm_arch_override(basename(dir), target, env)
@@ -233,7 +234,7 @@ function dxcore_adapter(adapter::Ptr{Cvoid})
                           integrated !== nothing && integrated[] != 0)
 end
 
-function dxcore_adapters()
+function dxcore_adapters()::Vector{DisplayAdapter}
     adapters = DisplayAdapter[]
     # COM calls below assume the x64/aarch64 calling convention (no stdcall on 32-bit)
     Sys.WORD_SIZE == 64 || return adapters
@@ -314,7 +315,7 @@ function rocm_arch_comparison_strategy(a::String, b::String, a_requested::Bool, 
 end
 
 function rocm_arch_core(arch::AbstractString)
-    return match(r"gfx(.*)", first(split(arch, r"[_-]", limit = 2)))[1]
+    return match(r"gfx(.*)", first(split(arch, r"[_-]", limit = 2)))[1]::SubString{String}
 end
 
 function rocm_arch_matches(pattern::AbstractString, arch::AbstractString)

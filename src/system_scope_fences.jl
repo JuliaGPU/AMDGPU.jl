@@ -112,11 +112,12 @@ global system_scope_fence_devices::Vector{NTuple{3,Int}} = NTuple{3,Int}[]
 global system_scope_fences::Bool = false
 global system_scope_fences_source::Symbol = :auto
 global amd_opt_flush::String = ""
+const system_scope_fences_preference = @load_preference("system_scope_fences", "auto")
 
 # Decide whether HIP should use system-scope fences on the given GPUs. Returns the PCI
 # locations of the GPUs that need them, whether to use them, and what decided that.
 function system_scope_fences_config(gpus; env=ENV,
-        preference=load_preference(@__MODULE__, "system_scope_fences", "auto"))
+        preference=system_scope_fences_preference)
     affected = filter(gpus) do node
         get(node, "gfx_target_version", 0) in SYSTEM_SCOPE_FENCE_TARGETS
     end
@@ -128,7 +129,7 @@ function system_scope_fences_config(gpus; env=ENV,
     if haskey(env, "AMD_OPT_FLUSH")
         # HIP parses the value with `atoi`, so e.g. "" and "false" mean 0
         m = match(r"^\s*[+-]?(\d+)", env["AMD_OPT_FLUSH"])
-        return devices, m === nothing || all(==('0'), m[1]), :environment
+        return devices, m === nothing || all(==('0'), m[1]::SubString{String}), :environment
     elseif preference isa Bool
         return devices, preference, :preference
     else
@@ -162,7 +163,7 @@ which enables them only when all AMD GPUs in the system need them. Setting the
 `AMD_OPT_FLUSH` environment variable overrides this preference.
 
 HIP reads this setting at initialization, for all GPUs, so the change takes effect
-after restarting Julia.
+after restarting Julia, which recompiles AMDGPU first.
 """
 function system_scope_fences!(value::Union{Bool,String})
     value isa String && value != "auto" &&
