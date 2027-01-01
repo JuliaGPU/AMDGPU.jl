@@ -1,0 +1,6 @@
+# the GPU that runs this test has to be in both; change them to test on another one
+[AMDGPU]
+prebuilt_arch = ["gfx942", "gfx1200"]
+
+[ROCm_Runtime]
+arch = "gfx1200"

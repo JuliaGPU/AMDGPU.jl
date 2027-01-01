@@ -21,11 +21,13 @@ import ..Runtime
 import ..Device
 import ..HIP
 import ..Mem
+import ..Preferences
 
 include("zeroinit_lds.jl")
 include("device_libs.jl")
 include("output_context.jl")
 include("dynamic_memory.jl")
 include("codegen.jl")
+include("prebuilt.jl")
 
 end
