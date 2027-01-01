@@ -71,6 +71,15 @@ end
     end
     @test AMDGPU.functional(:hip)
 
+    # a HIP library that can't be loaded disables HIP too
+    try
+        @test (@test_logs (:warn, r"HIP could not be initialized") match_mode=:any AMDGPU.init_hip!(() -> error("could not load library"))) == false
+        @test AMDGPU.HIP_INIT_ERROR[] == "could not load library"
+    finally
+        AMDGPU.HIP_INIT_ERROR[] = nothing
+    end
+    @test_throws ArgumentError AMDGPU.init_hip!(() -> throw(ArgumentError("unexpected")))
+
     # for real: a fresh process without a visible GPU
     if Sys.islinux()
         function load(must_load)

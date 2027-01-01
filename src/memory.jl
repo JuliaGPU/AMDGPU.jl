@@ -108,7 +108,7 @@ Set the export handle type of the memory pools from which device memory (`ROCArr
 - `"none"` (default on Windows): the pools are created without export handle type. On ROCm 7.1 and later, their memory
   is backed by a virtual-memory heap that cannot be exported.
 
-The setting is persisted via Preferences.jl and takes effect in new Julia sessions.
+The setting is persisted via Preferences.jl and takes effect in new Julia sessions, which recompile AMDGPU first.
 See also [`AMDGPU.memory_pool_exportable`](@ref).
 """
 function memory_pool_handle_type!(type::String)
@@ -117,8 +117,9 @@ function memory_pool_handle_type!(type::String)
     @set_preferences!("memory_pool_handle_type" => type)
 end
 
-memory_pool_handle_type()::String = @load_preference(
-    "memory_pool_handle_type", Sys.iswindows() ? "none" : "posix_fd")
+const MEMORY_POOL_HANDLE_TYPE = @load_preference(
+    "memory_pool_handle_type", Sys.iswindows() ? "none" : "posix_fd")::String
+memory_pool_handle_type() = MEMORY_POOL_HANDLE_TYPE
 
 """
     memory_pool_exportable(dev::HIPDevice = AMDGPU.device())::Bool

@@ -167,17 +167,24 @@ function warn_foreign_rocm(; quiet::Bool = false)
     return true
 end
 
+init_error_message(err::HIP.HIPError) = sprint(showerror, err)
+# the message can be any string, but `ccall`'s are `String`s
+init_error_message(err::ErrorException) = (msg = err.msg) isa String ? msg : "unknown error"
+
 # Start the HIP runtime (by enumerating the devices) and return whether that worked.
-# A failure flags HIP as not functional (see `functional`) instead of failing the load,
+# A HIP failure flags HIP as not functional (see `functional`) instead of failing the load,
 # which would put `versioninfo()` out of reach and break precompiling dependents.
 function init_hip!(enumerate_devices = HIP.devices)
     failure = try
         enumerate_devices()
         nothing
     catch err
+        # `ccall` reports a HIP library that can't be loaded (e.g. a missing dependency, or
+        # one of another ROCm), or that lacks a function, with an `ErrorException`
+        err isa Union{HIP.HIPError, ErrorException} || rethrow()
         err
     end
-    failure === nothing || (HIP_INIT_ERROR[] = sprint(showerror, failure))
+    failure === nothing || (HIP_INIT_ERROR[] = init_error_message(failure))
 
     # precompilation workers stay quiet: the session loading the dependent reports
     quiet = ccall(:jl_generating_output, Cint, ()) != 0
