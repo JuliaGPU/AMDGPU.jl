@@ -246,16 +246,27 @@ function compiler_config(dev::HIP.HIPDevice; kwargs...)
     end
 end
 
+function default_wavefrontsize64(arch::AbstractString)
+    any(prefix -> startswith(arch, prefix), ("gfx6", "gfx7", "gfx8", "gfx9")) && return true
+    any(prefix -> startswith(arch, prefix), ("gfx10", "gfx11", "gfx12")) && return false
+    throw(ArgumentError("AMDGPU doesn't know the GPU architecture $arch"))
+end
+
 function _compiler_config(dev::HIP.HIPDevice;
+    wavefrontsize64::Bool = HIP.wavefrontsize(dev) == 64, kwargs...)
+    _compiler_config(HIP.gcn_arch(dev); wavefrontsize64, kwargs...)
+end
+
+function _compiler_config(arch::String;
     name::Union{String, Nothing} = nothing, kernel::Bool = true,
     unsafe_fp_atomics::Bool = true, atomic_memory_assumptions::Bool = true,
-    wavefrontsize64::Bool = HIP.wavefrontsize(dev) == 64,
+    wavefrontsize64::Bool = default_wavefrontsize64(first(split(arch, ':'))),
     minthreads::Union{Nothing, Int, Dims} = nothing,
     maxthreads::Union{Nothing, Int, Dims} = nothing,
     waves_per_eu::Int = 0,
 )
     waves_per_eu >= 0 || throw(ArgumentError("`waves_per_eu` must be non-negative, got $waves_per_eu"))
-    dev_isa, features = parse_llvm_features(HIP.gcn_arch(dev))
+    dev_isa, features = parse_llvm_features(arch)
     if !isempty(features)
         features = "$features,"
     end
