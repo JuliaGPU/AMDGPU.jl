@@ -68,7 +68,7 @@ let HIPCompilerJob = Compiler.HIPCompilerJob
     # as called by `KernelInterface.kernel_function`
     precompile(Tuple{typeof(Compiler.hipfunction_link), Core.MethodInstance, HIPDevice,
                      NamedTuple{(:name,), Tuple{Nothing}}})
-    precompile(Tuple{typeof(Compiler.hiplink), HIPCompilerJob,
+    precompile(Tuple{typeof(Compiler.hiplink),
         Vector{UInt8}, String, Vector{Symbol}, GPUCompiler.Relocations,
         Vector{GPUCompiler.ExceptionSite}})
 
