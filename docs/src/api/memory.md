@@ -209,10 +209,45 @@ AMDGPU.total()  # total bytes
 AMDGPU.used()   # used bytes (total - free)
 ```
 
-To manually release all cached pool memory back to the system:
+To manually release cached memory back to the system, along with other idle resources like the
+handles of libraries, call `AMDGPU.reclaim()`:
+
+```@docs
+AMDGPU.reclaim
+```
+
+### Caching resources in packages
+
+Packages that cache GPU resources, like buffers or plans, can have them released when an
+allocation runs out of memory, or when calling `AMDGPU.reclaim()`. Define a type for the cache,
+a method of `AMDGPU.purge!` that releases what isn't in use, and register the cache when the
+package is loaded:
 
 ```julia
-AMDGPU.HIP.reclaim()
+using AMDGPU
+
+struct WorkspaceCache <: AMDGPU.Reclaimable
+    lock::ReentrantLock
+    idle::Vector{ROCVector{UInt8}}
+end
+const workspaces = WorkspaceCache(ReentrantLock(), [])
+
+function AMDGPU.purge!(cache::WorkspaceCache)
+    # other tasks may be using the cache. (work on the GPU that still uses the arrays is not
+    # affected, as their memory is only freed after that)
+    idle = @lock cache.lock splice!(cache.idle, eachindex(cache.idle))
+    foreach(AMDGPU.unsafe_free!, idle)
+end
+
+__init__() = AMDGPU.register_reclaimable!(workspaces)
+```
+
+CUDA.jl has the same interface.
+
+```@docs
+AMDGPU.Reclaimable
+AMDGPU.purge!
+AMDGPU.register_reclaimable!
 ```
 
 ### Exportable memory pool (IPC, GPU-aware MPI)

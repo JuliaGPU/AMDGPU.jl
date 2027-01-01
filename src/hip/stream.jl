@@ -31,12 +31,16 @@ function HIPStream(priority::Symbol = :normal)
     hipStreamCreateWithPriority(stream_ref, 0, priority_int)
     d = device()
     stream = HIPStream(stream_ref[], priority, d, HIPContext(d), true, 0)
-    return finalizer(stream) do s
-        Base.@atomic s.valid = false
-        AMDGPU.context!(s.ctx) do
-            hipStreamDestroy(s.stream)
-        end
+    Core.finalizer(finalize_stream, stream)
+    return stream
+end
+
+function finalize_stream(s::HIPStream)
+    Base.@atomic s.valid = false
+    AMDGPU.context!(s.ctx) do
+        hipStreamDestroy(s.stream)
     end
+    return
 end
 
 # Every task gets its own default stream, but HIP streams are expensive: creating one
@@ -115,7 +119,7 @@ end
 # some API calls, like querying a stream, are prohibited while another stream is being
 # captured in global mode, even when they don't interfere with the capture. `f` must not
 # yield, because the capture mode is a property of the thread.
-function relaxed_capture_mode(f)
+function relaxed_capture_mode(f::F) where {F}
     mode = Ref(hipStreamCaptureModeRelaxed)
     hipThreadExchangeStreamCaptureMode(mode)
     try

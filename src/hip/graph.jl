@@ -26,6 +26,36 @@ capture
 const active_captures = Threads.Atomic{Int}(0)
 const capture_lock = ReentrantLock()
 
+# number of tasks that are purging caches, protected by `capture_lock`. that also excludes
+# captures, but can take a while and calls into packages, so doesn't hold the lock.
+const active_purges = Ref(0)
+
+function begin_capture()
+    while true
+        Base.@lock capture_lock begin
+            if active_purges[] == 0
+                Threads.atomic_add!(active_captures, 1)
+                return
+            end
+        end
+        yield()
+    end
+end
+
+# call `f`, which purges caches, unless a capture is in progress
+function purging(f::F) where {F}
+    Base.@lock capture_lock begin
+        active_captures[] > 0 && return
+        active_purges[] += 1
+    end
+    try
+        f()
+    finally
+        Base.@lock capture_lock active_purges[] -= 1
+    end
+    return
+end
+
 mutable struct HIPGraph
     handle::hipGraph_t
 
@@ -48,7 +78,7 @@ mutable struct HIPGraph
         task = current_task()
         sticky = task.sticky
         flags == hipStreamCaptureModeRelaxed || (task.sticky = true)
-        Base.@lock capture_lock Threads.atomic_add!(active_captures, 1)
+        begin_capture()
         gc_state = GC.enable(false)
         handle_ref = Ref{hipGraph_t}(C_NULL)
         st = try

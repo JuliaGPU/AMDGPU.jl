@@ -92,10 +92,12 @@ end
 #    (handled by us, see `typetagdata`)
 # As well as "mutable singleton" types like `Symbol` that use pointer-identity
 
-function valid_type(@nospecialize(T))
+Base.@assume_effects :foldable function valid_type(@nospecialize(T))
   if Base.allocatedinline(T)
     if hasfieldcount(T)
-      return all(valid_type, fieldtypes(T))
+      for i in 1:fieldcount(T)
+        valid_type(fieldtype(T, i)) || return false
+      end
     end
     return true
   elseif Base.ismutabletype(T)
