@@ -506,6 +506,7 @@ function patch_relocations!(mod::HIP.HIPModule, relocations::GPUCompiler.Relocat
         ptr, size = try
             HIP.module_global(mod, rec.name)
         catch err
+            err isa HIP.HIPError || rethrow()
             error("Loaded kernel has no relocation site `$(rec.name)`: $(sprint(showerror, err))")
         end
         rec.offset + sizeof(UInt) ≤ size ||

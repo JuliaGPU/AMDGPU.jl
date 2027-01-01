@@ -316,16 +316,35 @@ Use this to guard code that specifically requires GPU hardware; for a general
 """
 has_rocm_gpu() = functional(:hip) && length(devices()) > 0
 
+# the name of group `gid`, or its number if it has none
+function group_name(gid::Integer)
+    # `struct group` starts with `char *gr_name`
+    group = ccall(:getgrgid, Ptr{Ptr{UInt8}}, (Cuint,), gid)
+    return group == C_NULL ? string(gid) : unsafe_string(unsafe_load(group))
+end
+
 function print_build_diagnostics()
-    println("Diagnostics:")
-    println("-- permissions")
+    println(Core.stdout, "Diagnostics:")
+    println(Core.stdout, "-- permissions")
+    function permissions(path)
+        info = stat(path)
+        println(Core.stdout, path, ": mode=", string(info.mode; base=8),
+                " uid=", info.uid, " group=", group_name(info.gid))
+    end
     # /dev/kfd and /dev/dri/renderD* on native Linux, /dev/dxg on WSL2
     for path in ("/dev/kfd", "/dev/dxg", "/dev/dri")
         ispath(path) || continue
-        run(`ls -lah $path`)
-        isdir(path) && foreach(file -> run(`ls -lah $(joinpath(path, file))`), readdir(path))
+        permissions(path)
+        isdir(path) && foreach(file -> permissions(joinpath(path, file)), readdir(path))
     end
-    run(`id`)
+    if Sys.isunix()
+        # access needs membership of the group that owns the devices (often render or video)
+        groups = Vector{Cuint}(undef, max(0, ccall(:getgroups, Cint, (Cint, Ptr{Cuint}), 0, C_NULL)))
+        resize!(groups, max(0, ccall(:getgroups, Cint, (Cint, Ptr{Cuint}), length(groups), groups)))
+        print(Core.stdout, "-- uid=", Libc.getuid(), " groups=", group_name(ccall(:getgid, Cuint, ())))
+        foreach(gid -> print(Core.stdout, ",", group_name(gid)), groups)
+        println(Core.stdout)
+    end
 end
 
 function check end
